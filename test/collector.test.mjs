@@ -251,3 +251,19 @@ test('satellite: overlapping footprint rings still count as covered', async () =
   const r = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
   assert.equal(inRings({ rings: [r(-96, 28, -94, 30), r(-95.5, 28.5, -94.5, 29.5)] }, [29, -95]), true);
 });
+
+test('finder feedback: latest verdict per user, counts only', async () => {
+  const { summarize } = await import('../collector/feedback.mjs');
+  const cands = [{ id: 'c1', type: 'cut' }, { id: 'c2', type: 'shell_edge' }];
+  const fb = [
+    { user_id: 'u1', spot_id: 'c1', data: { verdict: 'down', at: '2026-12-05T01:00:00Z' } },
+    { user_id: 'u1', spot_id: 'c2', data: { verdict: 'down', at: '2026-12-05T01:00:00Z' } },
+    { user_id: 'u1', spot_id: 'c2', data: { verdict: 'up', at: '2026-12-05T02:00:00Z' } },
+    { user_id: 'u1', spot_id: 'mine-1', data: { verdict: 'down', at: '2026-12-05T02:00:00Z' } }
+  ];
+  const rs = [{ data: { spotType: 'cut', species: 'redfish', result: 2 } }, { data: { spotType: 'cut', species: 'redfish', result: 0 } }, { deleted: true, data: { spotType: 'cut', result: 2 } }];
+  const s = summarize(fb, rs, cands);
+  assert.deepEqual(s.downIds, ['c1']);
+  assert.deepEqual(s.thumbsByType, { cut: { up: 0, down: 1 }, shell_edge: { up: 1, down: 0 } });
+  assert.deepEqual(s.resultsByType, [{ type: 'cut', species: 'redfish', n: 2, mean: 1 }]);
+});
