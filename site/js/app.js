@@ -21,7 +21,7 @@
   var log = readLS(LS.log, []);
   var mine = readLS(LS.mine, []);
   var feedback = readLS(LS.fb, {}); // { spotId: [{at, verdict: 'up'|'down', result: null|0|1|2, species, day, window}] }
-  var MAP = null, LAY = {};
+  var MAP = null, LAY = {}, OPEN_SHEET = null;
   var SHORE = null, FETCH = {}; // shoreline polylines (OSM) and per-spot fetch cache
 
   function readLS(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
@@ -345,7 +345,7 @@
       aerial: { name: 'Aerial, land only (USGS)', url: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}', opts: { maxNativeZoom: 16, maxZoom: 18, attribution: 'Imagery: <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank" rel="noopener">USGS The National Map</a> (USDA NAIP)' } }
     };
     var key = CONFIG.map && CONFIG.map.esriApiKey;
-    if (key) BASES.esri = { name: 'Aerial (Esri World Imagery)', url: 'https://static-map-tiles-api.arcgis.com/arcgis/rest/services/static-basemap-tiles-service/v1/arcgis/imagery/static/tile/{z}/{y}/{x}?token=' + encodeURIComponent(key), opts: { maxZoom: 19, attribution: 'Imagery: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, Maxar, Earthstar Geographics' } };
+    if (key) BASES.esri = { name: 'Aerial (Esri World Imagery)', url: 'https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token=' + encodeURIComponent(key), opts: { maxZoom: 19, attribution: 'Imagery: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, Maxar, Earthstar Geographics' } };
     MAP = L.map('map', { zoomControl: false, tap: true });
     L.control.zoom({ position: 'bottomleft' }).addTo(MAP);
     var base = {};
@@ -438,7 +438,14 @@
       ['name', 'type', 'bottom', 'depthShallowFt', 'depthDeepFt', 'orientationDeg', 'fetchMi', 'drain'].forEach(function (k) { if (spot[k] != null) form.elements[k].value = spot[k]; });
       form.querySelector('[data-delete]').hidden = false;
     }
-    var pop = L.popup({ maxWidth: 300, closeOnClick: false, autoClose: true }).setLatLng([spot.lat, spot.lng]).setContent(form).openOn(MAP);
+    // A fixed sheet instead of a map popup: on a phone the popup was taller than the visible map and Save sat under the bottom panel.
+    var sheet = document.createElement('div'); sheet.className = 'pinsheet'; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-label', existing ? 'Edit spot' : 'New spot');
+    var head = document.createElement('div'); head.className = 'pinhead'; head.innerHTML = '<b>' + (existing ? 'Edit spot' : 'New spot') + '</b><span class="muted num">' + spot.lat.toFixed(4) + ', ' + spot.lng.toFixed(4) + '</span>';
+    sheet.appendChild(head); sheet.appendChild(form); document.body.appendChild(sheet);
+    var mark = L.circleMarker([spot.lat, spot.lng], { radius: 9, color: '#fff', weight: 3, fillColor: '#0e7c86', fillOpacity: 1 }).addTo(MAP);
+    if (OPEN_SHEET) OPEN_SHEET.close();
+    var pop = OPEN_SHEET = { close: function () { sheet.remove(); MAP.removeLayer(mark); if (OPEN_SHEET === pop) OPEN_SHEET = null; } };
+    setTimeout(function () { if (!existing) form.elements.name.focus(); }, 50);
     form.addEventListener('submit', function (ev) {
       ev.preventDefault();
       var f = form.elements;
@@ -450,12 +457,12 @@
       };
       if (s.depthDeepFt < s.depthShallowFt) { var t = s.depthDeepFt; s.depthDeepFt = s.depthShallowFt; s.depthShallowFt = t; }
       mine = mine.filter(function (x) { return x.id !== s.id; }).concat([s]);
-      writeLS(LS.mine, mine); MAP.closePopup(pop);
+      writeLS(LS.mine, mine); pop.close();
       loadSpots(); state.spot = s.id; render();
     });
-    form.querySelector('[data-cancel]').addEventListener('click', function () { MAP.closePopup(pop); });
+    form.querySelector('[data-cancel]').addEventListener('click', function () { pop.close(); });
     form.querySelector('[data-delete]').addEventListener('click', function () {
-      mine = mine.filter(function (x) { return x.id !== spot.id; }); writeLS(LS.mine, mine); MAP.closePopup(pop); loadSpots(); state.spot = null; render();
+      mine = mine.filter(function (x) { return x.id !== spot.id; }); writeLS(LS.mine, mine); pop.close(); loadSpots(); state.spot = null; render();
     });
   }
 
