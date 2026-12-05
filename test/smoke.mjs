@@ -32,6 +32,14 @@ try {
   await p.waitForTimeout(800);
   await p.click('[data-sp="flounder"]'); await p.waitForTimeout(500);
   out.flounderRegion = await p.locator('#spots .spot').count();
+  // Latest satellite overlay (display only): offered when data/satellite.json has a pass; turn it on and count tiles.
+  out.satellite = await p.evaluate(() => window.__bpSat ? { label: window.__bpSat.label, ids: window.__bpSat.pass.ids.length } : null);
+  if (out.satellite) {
+    await p.evaluate(() => { const m = window.__bpMap; m.addLayer(window.__bpSat.layer); m.setView([29.25, -94.9], 11); });
+    await p.waitForFunction(() => { let n = 0; document.querySelectorAll('.leaflet-tile-loaded').forEach((t) => { if (/Sentinel2\/ImageServer/.test(t.src)) n++; }); return n >= 2; }, null, { timeout: 30000 }).catch(() => {});
+    out.satellite.tiles = await p.evaluate(() => [...document.querySelectorAll('.leaflet-tile-loaded')].filter((t) => /Sentinel2\/ImageServer/.test(t.src)).length);
+    await p.evaluate(() => window.__bpMap.removeLayer(window.__bpSat.layer));
+  }
   if (wantSw) out.sw = await p.evaluate(() => Promise.race([navigator.serviceWorker.ready.then((r) => !!r.active), new Promise((res) => setTimeout(() => res(false), 15000))]));
 } catch (e) { errors.push('smoke: ' + e.message); }
 out.errors = errors; out.thirdPartyTileFails = tileFails.length;
@@ -44,6 +52,7 @@ if (wantSw && !out.sw) fails.push('no service worker');
 if (/Old data/.test(out.alerts || '')) fails.push('stale data banner');
 if (/Esri imagery did not load/.test(out.alerts || '') && /github\.io/.test(url)) fails.push('Esri fell back on the live site');
 if ((out.baseMenu || []).some((x) => /USGS/.test(x))) fails.push('USGS in layer menu');
+if (out.satellite && !(out.satellite.tiles >= 2)) fails.push('satellite layer drew no tiles');
 out.result = fails.length ? 'FAIL: ' + fails.join(', ') : 'PASS';
 console.log(JSON.stringify(out, null, 1));
 await b.close();

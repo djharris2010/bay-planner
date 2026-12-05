@@ -38,6 +38,8 @@ jobs:
         run: node collector/candidates.mjs --force
       - name: Live collector run
         run: node collector/collect.mjs
+      - name: Latest satellite pass (Sentinel-2, display only)
+        run: node collector/satellite.mjs
       - name: Browser smoke check (this build, live data, headless Chromium)
         run: |
           set -o pipefail

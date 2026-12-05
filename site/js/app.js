@@ -469,6 +469,42 @@
     $('lsum').textContent = m.length ? m.length + ' trips logged, ' + hits + ' with fish.' : 'No trips logged yet. Rankings use the model alone.';
   }
 
+  /* ---------- Latest satellite (Sentinel-2), DISPLAY ONLY (DJ, Dec 5) ----------
+   * data/satellite.json (collector/satellite.mjs) names the newest mostly-clear pass over the bays. The layer is locked
+   * to that pass's scenes so everything shown is from the one labeled date; areas that pass missed stay see-through.
+   * Nothing here feeds the spot finder or the score. Tiles are cross-origin, so the service worker never caches them. */
+  function satDateLabel(d) { var p = d.split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2])).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' }); }
+  function addSatellite(ctrl) {
+    getJSON('data/satellite.json').then(function (j) {
+      if (!j || !j.pass || !j.pass.ids || !j.pass.ids.length || !j.source) return;
+      var pass = j.pass, short = function (d) { return satDateLabel(d).replace(/, \d{4}$/, ''); };
+      var label = 'Latest satellite (Sentinel-2, ' + (pass.oldest && pass.oldest !== pass.date ? short(pass.oldest) + ' to ' : '') + satDateLabel(pass.date) + ')';
+      // Only the chosen clear scenes; where two overlap, the newer one is on top.
+      var mosaic = JSON.stringify({ mosaicMethod: 'esriMosaicAttribute', sortField: 'acquisitiondate', sortValue: '2099/01/01', ascending: true, where: 'objectid IN (' + pass.ids.join(',') + ')' });
+      var render = JSON.stringify({ rasterFunction: 'Natural Color' });
+      var S2 = L.TileLayer.extend({
+        getTileUrl: function (c) {
+          var b = this._tileCoordsToBounds(c), sw = L.CRS.EPSG3857.project(b.getSouthWest()), ne = L.CRS.EPSG3857.project(b.getNorthEast());
+          return j.source + '/exportImage?bbox=' + [sw.x, sw.y, ne.x, ne.y].map(function (v) { return v.toFixed(1); }).join(',') +
+            '&bboxSR=3857&imageSR=3857&size=256,256&format=jpgpng&f=image&mosaicRule=' + encodeURIComponent(mosaic) + '&renderingRule=' + encodeURIComponent(render);
+        }
+      });
+      var bnd = CONFIG.region && CONFIG.region.bounds;
+      var layer = new S2('', { minZoom: 8, maxZoom: 19, bounds: bnd ? L.latLngBounds(bnd) : undefined, opacity: 1, zIndex: 5,
+        attribution: 'Satellite: Copernicus Sentinel-2, newest clear pass per zone (' + esc((pass.oldest && pass.oldest !== pass.date ? short(pass.oldest) + ' to ' : '') + satDateLabel(pass.date)) + ', max ' + pass.maxCloudPct + '% cloud) via <a href="' + esc(j.source) + '" target="_blank" rel="noopener">Esri Sentinel-2 Views</a>. Display only.' });
+      ctrl.addOverlay(layer, label);
+      window.__bpSat = { layer: layer, pass: pass, label: label }; // for the CI smoke check
+      MAP.on('overlayadd', function (e) {
+        if (e.layer !== layer) return;
+        var n = document.createElement('div'); n.className = 'mapnote';
+        var z = zoneOf(MAP.getCenter().lat, MAP.getCenter().lng), d = pass.byZone && pass.byZone[z];
+        n.textContent = (d ? 'Satellite image here (' + zoneById[z].name + ') is from ' + satDateLabel(d) + '.' : 'No clear satellite pass over ' + zoneById[z].name + ' in the last 45 days.') +
+          ' Older than the forecast: use it for mud lines, color changes and shoreline shape, not today\'s water.' + (MAP.getZoom() < 8 ? ' Zoom in to see it.' : '');
+        $('map').appendChild(n); setTimeout(function () { n.remove(); }, 9000);
+      });
+    }).catch(function () { /* no satellite file this run: the layer is simply not offered */ });
+  }
+
   function render() {
     renderAlerts(); renderSpecies(); renderTop(); renderDays(); renderSummary();
     var list = ranked();
@@ -521,7 +557,8 @@
     LAY.spots = L.layerGroup().addTo(MAP);
     LAY.cands = L.layerGroup().addTo(MAP);
     var menu = {}; Object.keys(BASES).forEach(function (k) { if (k !== 'aerial') menu[BASES[k].name] = base[BASES[k].name]; });
-    L.control.layers(menu, { 'Your spots': LAY.spots, 'Suggested spots': LAY.cands, 'Public ramps': LAY.ramps, 'NOAA stations': LAY.stations, 'Zone labels': LAY.zones }, { collapsed: true, position: 'topright' }).addTo(MAP);
+    var ctrl = L.control.layers(menu, { 'Your spots': LAY.spots, 'Suggested spots': LAY.cands, 'Public ramps': LAY.ramps, 'NOAA stations': LAY.stations, 'Zone labels': LAY.zones }, { collapsed: true, position: 'topright' }).addTo(MAP);
+    addSatellite(ctrl);
     L.control.scale({ imperial: true, metric: false, position: 'bottomright' }).addTo(MAP);
 
     CONFIG.areas.forEach(function (a) {

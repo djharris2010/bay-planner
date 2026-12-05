@@ -230,3 +230,24 @@ test('structure tip: the end farthest from shore', async () => {
   assert.equal(t.lat, 29.01); assert.ok(t.lengthMi > 0.6 && t.lengthMi < 0.8);
   assert.equal(structureTip({ geometry: [] }, idx), null);
 });
+
+test('satellite: newest clear scene per zone', async () => {
+  const { pickPass, inRings } = await import('../collector/satellite.mjs');
+  const sq = (x0, y0, x1, y1) => ({ rings: [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]] });
+  const areas = [{ id: 'west_bay', center: [29.2, -95.0] }, { id: 'bolivar_east', center: [29.5, -94.7] }, { id: 'mat_west', center: [28.5, -96.4] }];
+  const f = (day, cloud, g, id) => ({ attributes: { objectid: id, acquisitiondate: Date.parse(day + 'T17:00:00Z'), cloudcover: cloud }, geometry: g });
+  const all = sq(-97, 28, -94, 30), east = sq(-95.5, 29, -94, 30), west = sq(-97, 28, -95.5, 29.4);
+  assert.equal(inRings(all, [29.2, -95.0]), true); assert.equal(inRings(east, [28.5, -96.4]), false);
+  const cov = (x, c) => inRings(x.geometry, c);
+  // Dec 4 cloudy everywhere; Dec 3 clear over the east only; Dec 1 clear over the west; Nov 20 clear everywhere.
+  const r = pickPass([f('2026-12-04', 0.8, all, 1), f('2026-12-03', 0.05, east, 2), f('2026-12-01', 0.03, west, 3), f('2026-11-20', 0, all, 4)], areas, cov);
+  assert.deepEqual(r.byZone, { west_bay: '2026-12-03', bolivar_east: '2026-12-03', mat_west: '2026-12-01' });
+  assert.equal(r.date, '2026-12-03'); assert.equal(r.oldest, '2026-12-01'); assert.deepEqual(r.ids.sort(), [2, 3]);
+  assert.equal(pickPass([f('2026-12-04', 0.8, all, 1)], areas, cov), null);
+});
+
+test('satellite: overlapping footprint rings still count as covered', async () => {
+  const { inRings } = await import('../collector/satellite.mjs');
+  const r = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
+  assert.equal(inRings({ rings: [r(-96, 28, -94, 30), r(-95.5, 28.5, -94.5, 29.5)] }, [29, -95]), true);
+});
