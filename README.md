@@ -43,6 +43,18 @@ Each day card shows the number of tide changes, hours of moving water from 06:00
 - **Sun, moon, sky**: sunrise/sunset (NOAA solar equations), moon phase and % lit (mean synodic month, about half a day accuracy), and window cloud cover from NWS. Display only, no score weight.
 - **Offline**: installable (Add to Home Screen). `sw.js` caches the page and last data (network first), app files (cache first, versioned at deploy) and up to 600 recently viewed map tiles.
 
+### Spot finder (suggested spots, Dec 5)
+
+`collector/candidates.mjs` runs weekly in the deploy (cached like the shoreline) and writes `data/candidates.json`:
+
+- **Habitat:** TPWD oyster reef polygons (Galveston Bay 2008-2016, East Matagorda 2007, Lavaca/Tres Palacios 2020) become *reef edge* spots. The TPWD merged 2021 seagrass map becomes *grass edge* spots.
+- **Where on the patch:** the edge point with the most open water around it, measured from the OSM shoreline.
+- **Depth:** NOAA ENC chart depth bands (`encdirect` Depth_Area). The shallow side is the band at the point. The deep side is the deepest band within about 0.25 mi. Coarse or missing chart depth is flagged in the spot's basis.
+- **Thresholds:** patches of 1 acre or more, at least 0.75 mi apart, at most 12 per zone, largest first. These are judgment calls, not sourced.
+- **On the page:** suggestions show as their own map layer ("Suggested spots"). Each card lists its basis and sources.
+- **Feedback:** a thumbs-down hides a suggestion. Thumbs-up and thumbs-down verdicts, plus trip-log results, tune the ranking by spot type and species (0.85-1.15 multiplier).
+- **Not yet used:** imagery is not analyzed. Esri is display only, and NAIP and Sentinel-2 analysis is a later step.
+
 ## What DJ needs to set
 
 Everything below runs on clearly marked placeholders today. The page shows a yellow "Placeholders in use" banner until they're replaced.

@@ -263,3 +263,49 @@ export function overpassToLines(json, tol = 0.0003) {
     .filter((l) => l.length > 1);
 }
 const round4 = (v) => Math.round(v * 1e4) / 1e4;
+
+/* ---------- Polygon helpers for the spot generator (rings are [[lat, lng], ...]) ---------- */
+// Planar area in m^2 (equirectangular at the ring's latitude; fine for reef-size polygons).
+export function ringArea(ring) {
+  if (!ring || ring.length < 3) return 0;
+  const lat0 = ring[0][0] * Math.PI / 180, kx = 111320 * Math.cos(lat0), ky = 110540;
+  let a = 0;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) a += (ring[j][1] * kx) * (ring[i][0] * ky) - (ring[i][1] * kx) * (ring[j][0] * ky);
+  return Math.abs(a / 2);
+}
+export function ringCentroid(ring) {
+  const n = ring.length;
+  return [ring.reduce((s, p) => s + p[0], 0) / n, ring.reduce((s, p) => s + p[1], 0) / n];
+}
+export function pointInRing([lat, lng], ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [yi, xi] = ring[i], [yj, xj] = ring[j];
+    if ((yi > lat) !== (yj > lat) && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+// Single-link clustering of polygons by centroid distance (miles).
+export function clusterPolys(rings, mi) {
+  const cs = rings.map(ringCentroid), parent = rings.map((_, i) => i);
+  const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  for (let i = 0; i < rings.length; i++) for (let j = i + 1; j < rings.length; j++) {
+    if (Math.abs(cs[i][0] - cs[j][0]) > mi / 60 || Math.abs(cs[i][1] - cs[j][1]) > mi / 50) continue;
+    if (milesBetween(cs[i], cs[j]) <= mi) parent[find(i)] = find(j);
+  }
+  const g = {};
+  rings.forEach((r, i) => { (g[find(i)] = g[find(i)] || []).push(r); });
+  return Object.values(g);
+}
+
+// Keep a candidate only if it is at least `mi` from every kept one. Returns true when kept would accept it.
+export function thinBySpacing(kept, c, mi) {
+  return kept.every((k) => milesBetween([k.lat, k.lng], [c.lat, c.lng]) >= mi);
+}
+// 16-point compass direction from a to b.
+export function bearingName(a, b) {
+  const r = Math.PI / 180, y = Math.sin((b[1] - a[1]) * r) * Math.cos(b[0] * r);
+  const x = Math.cos(a[0] * r) * Math.sin(b[0] * r) - Math.sin(a[0] * r) * Math.cos(b[0] * r) * Math.cos((b[1] - a[1]) * r);
+  const deg = (Math.atan2(y, x) / r + 360) % 360;
+  return ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'][Math.round(deg / 22.5) % 16];
+}
