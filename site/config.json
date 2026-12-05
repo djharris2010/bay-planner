@@ -43,6 +43,11 @@
       "marineZoneName": "Matagorda Bay"
     }
   ],
+  "map": {
+    "defaultBase": "aerial",
+    "esriApiKey": "",
+    "_note": "Bases: aerial = USGS NAIP (default, no key), chart = NOAA nautical chart. Paste an ArcGIS Location Platform API key in esriApiKey to add Esri World Imagery (2M tiles/month free). The key is public in the page: restrict it to https://djharris2010.github.io/ in the ArcGIS dashboard."
+  },
   "stationSearchMiles": 30,
   "_stations": "tideStation / waterTempStation null = auto-pick the nearest NOAA CO-OPS station each run. Set a station id string to pin DJ's pick."
 }

@@ -6,6 +6,7 @@
 <title>Bay Spot Planner</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -44,15 +45,15 @@
 
   <div class="cols">
     <section class="spots" id="spots" aria-label="Ranked spots"></section>
-    <aside class="panel chart">
-      <h2 id="charttitle">Chart</h2>
-      <div id="chart"></div>
+    <aside class="panel mapwrap">
+      <div id="map" role="region" aria-label="Map of the planning areas"></div>
       <div class="legend">
         <span id="sleg" style="display:contents"></span>
-        <span>Outer ring = nearly as good for another species</span>
-        <span>Marker number = rank for this window</span><span>Arrow = where the wind is going</span>
-        <span>Positions are a schematic, not coordinates</span>
+        <span>Number = rank for this window; ring = nearly as good for another species</span>
+        <span><i class="dot" style="background:#0e7c86"></i>NOAA station in use</span>
+        <span>Layers button (top right) switches aerial / NOAA chart</span>
       </div>
+      <p class="notice" id="mapnote"></p>
     </aside>
   </div>
 
@@ -79,6 +80,7 @@
 
   <p class="notice">Advisory only. The NWS marine forecast wins on go/stay. Spots are invented samples until real ones are loaded; candidates are not promises, and unmarked pipelines, shell and shallows are real hazards. Check TPWD regulations before keeping fish.</p>
 </div>
+<script src="vendor/leaflet/leaflet.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/app.js"></script>
 </body>

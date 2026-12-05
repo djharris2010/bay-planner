@@ -12,7 +12,7 @@ for (const a of cfg.areas) {
   out.areas[a.id] = {
     id: a.id, name: a.name, problems: ['DEMO DATA: synthetic, not a forecast'],
     sources: { forecast: { name: 'DEMO', office: 'DEMO', issued: out.generatedAt }, tides: { station: 'DEMO', stationName: 'Demo station', miles: 3 }, waterTemp: { station: 'DEMO', stationName: 'Demo gauge', miles: 3, f: 61, t: '2026-12-05 06:00' } },
-    nearbyStations: [{ id: 'DEMO', name: 'Demo station', miles: 3, tidePredictions: true, waterLevel: true, waterTempListed: true }],
+    nearbyStations: [{ id: 'DEMO', name: 'Demo station', miles: 3, lat: a.center[0] + 0.02, lng: a.center[1] + 0.02, tidePredictions: true, waterLevel: true, waterTempListed: true }],
     hourly: r.hourly, rain: r.rain, tides, waterF: projectWater(61, r.hourly, 7)
   };
 }

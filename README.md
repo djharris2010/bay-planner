@@ -24,6 +24,9 @@ GitHub Pages serves site/  (static: index.html, js/engine.js, js/app.js)
 ### Tide-day highlight (decided Dec 5)
 Each day card shows the number of tide changes, hours of moving water from 06:00 to 17:59 (each hour more than 45 min from a turn), and the day's largest high-to-low range. Days with **two highs and two lows** are highlighted as "4-tide day", including dimmed days 4-7. No score weight was added; the tide-movement factor (18) already covers it. If six or more hours that day have a northerly wind (290°-70°) of 15 mph or more, the card adds "North wind may drain the flats". That is a rule of thumb, not a measured wind-driven offset.
 
+### Map (added Dec 5)
+Leaflet map (vendored in `site/vendor/leaflet`, BSD-2) replaces the schematic. Base layers: **USGS aerial** (NAIP 1 m, public domain, default) and **NOAA nautical chart** (Office of Coast Survey chart display service, not for navigation). **Esri World Imagery** appears as a third option only when `map.esriApiKey` is set in `site/config.json` (ArcGIS Location Platform: 2M basemap tiles/month free, then $0.15 per 1,000; restrict the key to `https://djharris2010.github.io/` since it is visible in the page). Overlays: spots (species color, rank number), launches, NOAA stations (filled = in use; popup shows what it reports and the water temp reading), area labels. Pins and spot cards are linked both ways. Spots and launches only appear once they have `lat`/`lng` in `site/data/spots.json`; the invented samples have none and are not placed on real water.
+
 ## What DJ needs to set
 
 Everything below runs on clearly marked placeholders today. The page shows a yellow "Placeholders in use" banner until they're replaced.
@@ -31,8 +34,8 @@ Everything below runs on clearly marked placeholders today. The page shows a yel
 | # | Setting | Where | Placeholder now |
 |---|---|---|---|
 | 1 | ~~Boat wind limits~~ **Set Dec 5:** 15 mph sustained = good up to, above 20 mph sustained = stay home (not gusts) | `site/config.json` → `boat` | Done |
-| 2 | Launches you use in each area | `site/data/spots.json` → `launches` | Launch A-D (sample) |
-| 3 | Known spots (ranking test + gem-score exclusion list) | `site/data/spots.json` → `spots` | 16 invented spots from the prototype |
+| 2 | Launches you use in each area (name, `lat`, `lng`) | `site/data/spots.json` → `launches` | Launch A-D (sample, no coordinates) |
+| 3 | Known spots with `lat`/`lng` (ranking test + gem-score exclusion list) | `site/data/spots.json` → `spots` | 16 invented spots from the prototype, no coordinates |
 | 4 | Tide and water-temp station per area | `site/config.json` → `tideStation`, `waterTempStation` (station ID as a string) | `null` = auto-pick nearest. Use the "NOAA stations near each area" table at the bottom of the page or the CI run summary to choose. |
 | 5 | Area center points | `site/config.json` → `center`, `forecastPoint` | Rough points I picked from the map; good enough for the forecast grid, but check them |
 | 6 | Species rules and depth targets | `site/js/engine.js` → `SPECIES` | Prototype values (SOURCED/INFERRED/GUESS as tagged in SPEC.md) |
@@ -48,7 +51,7 @@ Also unverified: whether San Luis Pass falls under marine zone GMZ335 (Galveston
 - Pressure trend (not in NWS gridded data; candidate: CO-OPS barometer observations).
 - River inflow (USGS), solunar, regulations line, spot plans with lures.
 - Hourly scoring with time slider; Basic/Advanced views.
-- Real structure: lidar coverage check, candidate spot generation, real map with tiles (build steps 4-6).
+- Real structure: lidar coverage check, candidate spot generation (build steps 4-5). Map layers still to add: TPWD oyster, seagrass, reef closures, depth contours.
 
 ## Run locally
 
