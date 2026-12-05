@@ -98,7 +98,9 @@ async function depthAt(encLayers, lat, lng) {
       const lo = v(a.DRVAL1), hi = v(a.DRVAL2);
       // Deep side = the shallowest guaranteed depth of the deepest chart band within ~0.25 mi.
       const deepest = Math.max(lo, ...(near.features || []).map((f) => v(f.attributes.DRVAL1)));
-      const shallowest = Math.min(lo, ...(near.features || []).map((f) => v(f.attributes.DRVAL1)));
+      // Shallowest band nearby that is under water at chart datum (drying bands are mud, not the flat beside an edge).
+      const wet = (near.features || []).filter((f) => v(f.attributes.DRVAL2) > 0).map((f) => v(f.attributes.DRVAL1));
+      const shallowest = wet.length ? Math.min(...wet) : lo;
       let deepM = deepest, quality = 'chart';
       if (deepest <= lo) {
         // No deeper band nearby: use this band's own range if it is narrow, else flag it as coarse (shallow + 3 ft).
@@ -252,15 +254,17 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
     } catch (e) { problems.push(`Drain mouths: ${e.message}`); }
     try {
       const j = await overpass(`[out:json][timeout:120];nwr["natural"="strait"](${s},${w},${n},${e});out tags center;`, 'passes');
-      let nPass = 0;
+      let nPass = 0; const seen = new Set();
       for (const el of j.elements) {
         const c = el.center || { lat: el.lat, lon: el.lon }; if (c.lat == null) continue;
         const lat = c.lat, lng = c.lon, area = zoneOf(cfg, lat, lng), name = (el.tags && el.tags.name) || 'Unnamed pass';
-        const d = enc.length ? await depthAt(enc, lat, lng) : null, b = bottomFor(lat, lng), f16 = P.fetchByDir(lat, lng, shore, 15);
+        if (seen.has(name)) continue; seen.add(name); // a pass mapped as several pieces
+        let d = enc.length ? await depthAt(enc, lat, lng) : null; if (d && d.atM[1] <= 0) d = null; // drying center: depth unknown
+        const b = bottomFor(lat, lng), f16 = P.fetchByDir(lat, lng, shore, 15);
         nPass++;
-        out.push({ kind: 'pass', lat, lng, area, f16, label: `Pass, ${name}`, type: 'cut', bottom: b ? b.bottom : 'mixed',
+        out.push({ kind: 'pass', lat, lng, area, f16, label: /pass|cut|roads/i.test(name) ? name : `${name} (narrows)`, type: 'cut', bottom: b ? b.bottom : 'mixed',
           depthShallowFt: d ? d.shallowFt : 3, depthDeepFt: d ? d.deepFt : 8, depthKnown: !!d && d.quality === 'chart', depthQuality: d ? d.quality : 'none', vintage: 'weekly',
-          basis: `${name} (OSM strait) links bay and Gulf; ` + (d ? `NOAA chart band ${ftR(d.atM)} ft, deepest nearby ${round1(d.nearDeepM * M_TO_FT)} ft` : 'no chart depth (placeholder 3-8 ft)') + '; ' + (b ? `chart bottom ${b.natsur} ${round1(b.mi)} mi away` : 'no charted bottom within 1 mi'),
+          basis: `${name} (OSM strait): a constriction where tide current runs; ` + (d ? `NOAA chart band ${ftR(d.atM)} ft` + (d.nearDeepM > d.atM[0] ? `, deepest nearby ${round1(d.nearDeepM * M_TO_FT)} ft` : '') : 'no usable chart depth (placeholder 3-8 ft)') + '; ' + (b ? `chart bottom ${b.natsur} ${round1(b.mi)} mi away` : 'no charted bottom within 1 mi'),
           sources: [{ layer: 'OpenStreetMap straits', date: 'weekly' }].concat(d ? [{ layer: `NOAA ENC ${d.chart} Depth_Area`, date: 'current' }] : []).concat(b ? [{ layer: 'NOAA ENC seabed soundings', date: 'current' }] : []) });
       }
       sources.osm_straits = { label: 'OpenStreetMap passes (natural=strait)', url: 'https://www.openstreetmap.org', features: nPass, year: 'weekly' };

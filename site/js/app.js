@@ -398,7 +398,7 @@
     };
     var key = CONFIG.map && CONFIG.map.esriApiKey;
     if (key) BASES.esri = { name: 'Aerial (Esri World Imagery)', url: 'https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token=' + encodeURIComponent(key), opts: { maxZoom: 19, referrerPolicy: 'no-referrer-when-downgrade', attribution: 'Imagery: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, Maxar, Earthstar Geographics' } };
-    MAP = L.map('map', { zoomControl: false, tap: true });
+    MAP = L.map('map', { zoomControl: false, tap: true }); window.__bpMap = MAP; // for the CI smoke check
     L.control.zoom({ position: 'bottomleft' }).addTo(MAP);
     var base = {};
     Object.keys(BASES).forEach(function (k) { var b = BASES[k]; base[b.name] = b.wms ? L.tileLayer.wms(b.url, b.opts) : L.tileLayer(b.url, b.opts); });

@@ -1,0 +1,43 @@
+// Headless browser smoke check of the page, for CI before merge (local build) and after deploy (live site).
+// Usage: node test/smoke.mjs <url> [--sw]
+// Fails (exit 1) on: any page error or console error (other than third-party tile loads), no map tiles drawn,
+// no ranked spots, no flounder suggestions, or (with --sw) no active service worker.
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const url = process.argv[2], wantSw = process.argv.includes('--sw');
+const b = await chromium.launch();
+const p = await b.newPage({ viewport: { width: 1300, height: 850 } });
+const errors = [], tileFails = [];
+p.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push('console: ' + m.text()); });
+p.on('requestfailed', (r) => { const u = r.url(); if (!/^https?:\/\/[^/]*github\.io|localhost|127\.0\.0\.1/.test(u)) tileFails.push(u.slice(0, 120)); else errors.push('requestfailed: ' + u); });
+p.on('response', (r) => { const u = r.url(); if (/localhost|127\.0\.0\.1|github\.io/.test(u) && r.status() >= 400 && !/favicon/.test(u)) errors.push(`HTTP ${r.status()} ${u}`); });
+const out = { url };
+try {
+  await p.goto(url, { waitUntil: 'load', timeout: 60000 });
+  await p.waitForFunction(() => document.querySelectorAll('.leaflet-tile-loaded').length >= 4, null, { timeout: 30000 }).catch(() => {});
+  out.tiles = await p.locator('.leaflet-tile-loaded').count();
+  out.base = await p.evaluate(() => { const a = document.querySelector('.leaflet-control-attribution'); return a ? a.textContent.slice(0, 80) : null; });
+  await p.waitForTimeout(1500);
+  for (const sp of ['trout', 'redfish', 'flounder']) {
+    await p.click(`[data-sp="${sp}"]`); await p.waitForTimeout(500);
+    out[sp] = { cards: await p.locator('#spots .spot').count(), pins: await p.locator('.spotpin').count() };
+  }
+  // Zoom out to the whole region so every zone's suggestions are in view.
+  await p.evaluate(() => { const m = window.__bpMap; if (m) m.setZoom(8); });
+  await p.waitForTimeout(800);
+  await p.click('[data-sp="flounder"]'); await p.waitForTimeout(500);
+  out.flounderRegion = await p.locator('#spots .spot').count();
+  if (wantSw) out.sw = await p.evaluate(() => Promise.race([navigator.serviceWorker.ready.then((r) => !!r.active), new Promise((res) => setTimeout(() => res(false), 15000))]));
+} catch (e) { errors.push('smoke: ' + e.message); }
+out.errors = errors; out.thirdPartyTileFails = tileFails.length;
+const fails = [];
+if (errors.length) fails.push('errors');
+if (!(out.tiles >= 4)) fails.push('no map tiles');
+if (!out.trout || !(out.trout.cards + out.redfish.cards > 0)) fails.push('no ranked spots');
+if (!(out.flounderRegion > 0) && !(out.flounder && out.flounder.cards > 0)) fails.push('no flounder spots');
+if (wantSw && !out.sw) fails.push('no service worker');
+out.result = fails.length ? 'FAIL: ' + fails.join(', ') : 'PASS';
+console.log(JSON.stringify(out, null, 1));
+await b.close();
+process.exit(fails.length ? 1 : 0);
