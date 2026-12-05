@@ -305,7 +305,7 @@
     }
     if (!list.length) {
       var sp = cfg.species === 'both' ? null : P.SPECIES[cfg.species];
-      $('spots').innerHTML = '<p class="empty">No spots in this map view' + (sp ? ' fit ' + esc(sp.label.toLowerCase()) + '. Suggested spots are mapped reef and grass edges only, so some species have none yet' : '') + '. Zoom out, pan, or pick another species.</p>';
+      $('spots').innerHTML = '<p class="empty">No spots in this map view' + (sp ? ' fit ' + esc(sp.label.toLowerCase()) + '. Suggested spots come from mapped reefs, grass, channel edges, drain mouths and passes' : '') + '. Zoom out, pan, or pick another species.</p>';
       return;
     }
     $('spots').innerHTML = list.slice(0, TOP_N).map(function (r, i) {
@@ -320,6 +320,7 @@
       return '<button class="spot" data-s="' + esc(s.id) + '" aria-pressed="' + open + '">' +
         '<span class="rank ' + r.species + '">' + (i + 1) + '</span>' +
         '<span><h3>' + esc(s.name) + '</h3><span class="meta">' + (cfg.species === 'both' ? '<b>' + P.SPECIES[r.species].label + '</b> &middot; ' : '') + esc(zoneById[s.area].name) + ' &middot; ' + P.TYPE_LABEL[s.type] + ' &middot; ' + s.depthShallowFt + '-' + s.depthDeepFt + ' ft</span>' +
+        (function () { var dt = new Date(dayMs(state.day)), sn = P.seasonNote(r.species, dt.getUTCMonth() + 1, dt.getUTCDate()); return sn ? '<br><span class="meta season-tag">' + esc(sn) + '</span>' : ''; })() +
         (s.source === 'candidate' ? '<br><span class="meta cand-tag">Suggested, unverified' + (open && s.basis ? ': ' + esc(s.basis) : '') + '</span>' +
           (open && s.sources ? '<br><span class="meta">Sources: ' + s.sources.map(function (x) { return esc(x.layer) + (x.date ? ' (' + esc(x.date) + ')' : ''); }).join('; ') + '</span>' : '') : '') +
         (s.stations && s.stations.length > 1 ? '<br><span class="meta">Best side for this window: <b>' + esc(s.side || '') + ' edge</b> (' + s.stations.length + ' sides mapped; the pin moves when wind, water temp or front timing favors another side)</span>' : '') +
@@ -397,7 +398,7 @@
     };
     var key = CONFIG.map && CONFIG.map.esriApiKey;
     if (key) BASES.esri = { name: 'Aerial (Esri World Imagery)', url: 'https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token=' + encodeURIComponent(key), opts: { maxZoom: 19, referrerPolicy: 'no-referrer-when-downgrade', attribution: 'Imagery: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, Maxar, Earthstar Geographics' } };
-    MAP = L.map('map', { zoomControl: false, tap: true });
+    MAP = L.map('map', { zoomControl: false, tap: true }); window.__bpMap = MAP; // for the CI smoke check
     L.control.zoom({ position: 'bottomleft' }).addTo(MAP);
     var base = {};
     Object.keys(BASES).forEach(function (k) { var b = BASES[k]; base[b.name] = b.wms ? L.tileLayer.wms(b.url, b.opts) : L.tileLayer(b.url, b.opts); });

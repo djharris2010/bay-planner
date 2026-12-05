@@ -46,8 +46,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .cache/candidates.json
-          key: candidates-v3-${{ steps.week.outputs.w }}
-          restore-keys: candidates-v3-
+          key: candidates-v4-${{ steps.week.outputs.w }}
+          restore-keys: candidates-v4-
       - name: Spot generator (suggested spots from habitat maps, refreshed weekly)
         run: node collector/candidates.mjs
       - name: Collect forecast, tides, water temp
@@ -65,3 +65,20 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+  smoke:
+    # Re-check the live site after every deploy: page errors, map tiles, ranked spots, service worker.
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Live site smoke check
+        run: |
+          set -o pipefail
+          npm i --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+          sleep 30
+          node test/smoke.mjs "https://djharris2010.github.io/bay-planner/?smoke=${{ github.run_id }}" --sw | tee -a "$GITHUB_STEP_SUMMARY"

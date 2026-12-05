@@ -110,3 +110,15 @@ test('species fit gate: flounder stays off reefs and grass; trout leaves grass i
   assert.equal(P.fitsSpecies(grass, 'trout', 48), false);
   assert.equal(P.fitsSpecies(grass, 'redfish', 60), true);
 });
+
+test('flounder closed season: release-only note Nov 1 to Dec 14, never a score change', () => {
+  assert.match(P.seasonNote('flounder', 12, 5), /release only/);
+  assert.match(P.seasonNote('flounder', 11, 1), /release only/);
+  assert.equal(P.seasonNote('flounder', 12, 15), null);
+  assert.equal(P.seasonNote('flounder', 10, 31), null);
+  assert.equal(P.seasonNote('trout', 12, 5), null);
+  // Flounder structure fits flounder (and drains fit reds) so flounder always has suggestions.
+  assert.equal(P.fitsSpecies({ type: 'cut', bottom: 'mud' }, 'flounder', 60), true);
+  assert.equal(P.fitsSpecies({ type: 'drain_mouth', bottom: 'mixed' }, 'flounder', 60), true);
+  assert.equal(P.fitsSpecies({ type: 'drain_mouth', bottom: 'mixed' }, 'redfish', 60), true);
+});

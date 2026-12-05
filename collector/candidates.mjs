@@ -2,6 +2,7 @@
 // Spot generator (spec build step 5). Turns mapped habitat into suggested spots for DJ to rate:
 //   - TPWD oyster reef polygons -> "shell edge" candidates (one per reef cluster)
 //   - TPWD seagrass polygons    -> "flat edge" candidates at the grass edge facing the most open water
+//   - NOAA ENC dredged channels, OSM waterway mouths and passes -> channel edge, drain mouth and pass candidates (flounder structure)
 // Depth comes from NOAA ENC charts (Depth_Area bands, meters -> feet); wind exposure from the OSM shoreline.
 // Output: site/data/candidates.json, all marked origin 'candidate', status 'unverified', with basis + sources.
 // Cached weekly like the shoreline (the layers change rarely). Fails soft: a layer that is down is skipped and listed.
@@ -11,7 +12,8 @@ import { readFile, writeFile, mkdir, stat, copyFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps } from './lib.mjs';
+import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths } from './lib.mjs';
+import { overpass } from './overpass.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const P = createRequire(import.meta.url)('../site/js/engine.js');
@@ -96,12 +98,15 @@ async function depthAt(encLayers, lat, lng) {
       const lo = v(a.DRVAL1), hi = v(a.DRVAL2);
       // Deep side = the shallowest guaranteed depth of the deepest chart band within ~0.25 mi.
       const deepest = Math.max(lo, ...(near.features || []).map((f) => v(f.attributes.DRVAL1)));
+      // Shallowest band nearby that is under water at chart datum (drying bands are mud, not the flat beside an edge).
+      const wet = (near.features || []).filter((f) => v(f.attributes.DRVAL2) > 0).map((f) => v(f.attributes.DRVAL1));
+      const shallowest = wet.length ? Math.min(...wet) : lo;
       let deepM = deepest, quality = 'chart';
       if (deepest <= lo) {
         // No deeper band nearby: use this band's own range if it is narrow, else flag it as coarse (shallow + 3 ft).
         if (hi - lo <= 2) deepM = hi; else { deepM = lo + 3 / M_TO_FT; quality = 'coarse'; }
       }
-      return { chart: L.svc, atM: [lo, hi], nearDeepM: deepest, quality,
+      return { chart: L.svc, atM: [lo, hi], nearDeepM: deepest, nearShallowM: shallowest, quality,
         shallowFt: round1(lo * M_TO_FT), deepFt: round1(deepM * M_TO_FT) };
     } catch (e) { /* try next chart scale */ }
   }
@@ -138,6 +143,134 @@ function placeName(lat, lng, ramps, zone) {
   for (const r of ramps) { const d = milesBetween([lat, lng], [r.lat, r.lng]); if (d < bd) { bd = d; best = r; } }
   // TPWD access names are sometimes a water body ("West Bay"), so the zone always leads; a ramp within 6 mi adds a bearing.
   return best && bd <= 6 ? `${zone}, ${bd.toFixed(1)} mi ${bearingName([best.lat, best.lng], [lat, lng])} of ${best.name}` : `${zone}, ${lat.toFixed(3)}, ${lng.toFixed(3)}`;
+}
+
+// ---------- Flounder structure: channel edges, drain mouths, passes ----------
+// TPWD: flounder lie on silt/clay bottoms and ambush from the mud; in the cold months they gather in channels,
+// passes and deep guts leading to the Gulf. So the finder also maps (judgment-call caps below, not sourced):
+//   - channel edges: NOAA ENC Dredged_Area polygon edges with a 3 ft or bigger drop to the charted flats beside them
+//   - drain mouths: OSM rivers, streams, canals and tidal channels whose end touches the bay shoreline
+//   - passes: OSM natural=strait features (San Luis Pass and the like)
+// Bottom comes from the nearest ENC seabed sounding within 1 mi; none nearby -> 'mixed' and the basis says so.
+const STRUCT_PER_ZONE = 5, MIN_DROP_FT = 3, SEABED_MI = 1;
+async function encLayer(svc, re) {
+  const j = await getJson(`${ENC}/${svc}/MapServer?f=json`);
+  const L = (j.layers || []).find((l) => re.test(l.name));
+  return L ? L.id : null;
+}
+async function encQuery(svc, id, bounds, outFields) {
+  const [[s, w], [n, e]] = bounds, out = [];
+  for (let offset = 0; offset < 20000; offset += 1000) {
+    const q = new URLSearchParams({ geometry: `${w},${s},${e},${n}`, geometryType: 'esriGeometryEnvelope', inSR: '4326', outSR: '4326', spatialRel: 'esriSpatialRelIntersects', outFields, returnGeometry: 'true', resultOffset: String(offset), resultRecordCount: '1000', f: 'json' });
+    const j = await getJson(`${ENC}/${svc}/MapServer/${id}/query?${q}`);
+    out.push(...(j.features || []));
+    if (!j.exceededTransferLimit || !(j.features || []).length) break;
+  }
+  return out;
+}
+async function seabedPoints(bounds, problems) {
+  const pts = [];
+  for (const [svc, re] of [['enc_harbour', /Harbor\.Seabed_Area_point$/], ['enc_coastal', /Coastal\.Seabed_Area_point$/]]) {
+    try {
+      const id = await encLayer(svc, re); if (id == null) continue;
+      for (const f of await encQuery(svc, id, bounds, 'NATSUR')) {
+        const b = seabedBottom(f.attributes.NATSUR), g = f.geometry || {};
+        if (b && g.x != null) pts.push({ lat: g.y, lng: g.x, bottom: b, natsur: f.attributes.NATSUR });
+      }
+    } catch (e) { problems.push(`ENC seabed ${svc}: ${e.message}`); }
+  }
+  return pts;
+}
+function nearestBottom(seabed, lat, lng) {
+  let best = null, bd = Infinity;
+  for (const p of seabed) { const d = milesBetween([lat, lng], [p.lat, p.lng]); if (d < bd) { bd = d; best = p; } }
+  return best && bd <= SEABED_MI ? { bottom: best.bottom, natsur: best.natsur, mi: bd } : null;
+}
+// Open Gulf check: fetch runs 15 mi (the cap) to the SE, S and SW -> not inside a bay.
+function inGulf(f16) { return !!f16 && [6, 8, 10].every((i) => f16[i] >= 14.9); }
+
+async function structureCandidates(cfg, shore, enc, problems, sources) {
+  const out = [], seabed = await seabedPoints(cfg.region.bounds, problems);
+  sources.enc_seabed = { label: 'NOAA ENC seabed soundings (NATSUR)', url: `${ENC}/enc_harbour/MapServer`, features: seabed.length, year: 'current' };
+  const bottomFor = (lat, lng) => nearestBottom(seabed, lat, lng);
+
+  // Channel edges
+  try {
+    const id = await encLayer('enc_harbour', /Harbor\.Dredged_Area$/);
+    const feats = id == null ? [] : await encQuery('enc_harbour', id, cfg.region.bounds, 'DRVAL1,OBJNAM');
+    sources.enc_dredged = { label: 'NOAA ENC dredged channels', url: `${ENC}/enc_harbour/MapServer/${id}`, features: feats.length, year: 'current' };
+    const idx = shore ? shoreIndex(shore) : null, verts = [];
+    for (const f of feats) {
+      const dM = Number(f.attributes.DRVAL1) || 0; if (dM < 2) continue;
+      const ring = ((f.geometry && f.geometry.rings) || [])[0] || [];
+      const step = Math.max(1, Math.floor(ring.length / 30));
+      for (let i = 0; i < ring.length; i += step) {
+        const [lng, lat] = ring[i];
+        verts.push({ lat, lng, dM, name: f.attributes.OBJNAM || null, shoreMi: idx ? distToShoreMi(idx, lat, lng) : 1 });
+      }
+    }
+    // Channels close to land first (cuts, pass channels, ICW along the marsh), then spread out and capped per zone.
+    verts.sort((a, b) => a.shoreMi - b.shoreMi);
+    const kept = [], perZone = {};
+    for (const v of verts) {
+      const area = zoneOf(cfg, v.lat, v.lng);
+      if ((perZone[area] || 0) >= STRUCT_PER_ZONE || !thinBySpacing(kept, v, SPACING_MI) || milesBetween([v.lat, v.lng], cfg.areas.find((a) => a.id === area).center) > 20) continue;
+      const f16 = shore ? P.fetchByDir(v.lat, v.lng, shore, 15) : null; if (inGulf(f16)) continue;
+      const d = enc.length ? await depthAt(enc, v.lat, v.lng) : null;
+      const deepFt = round1(Math.max(v.dM, d ? d.nearDeepM : 0) * M_TO_FT), shallowFt = d ? round1(d.nearShallowM * M_TO_FT) : null;
+      if (shallowFt == null || deepFt - shallowFt < MIN_DROP_FT) continue;
+      perZone[area] = (perZone[area] || 0) + 1; kept.push(v);
+      const b = bottomFor(v.lat, v.lng);
+      out.push({ kind: 'channel', lat: v.lat, lng: v.lng, area, f16, label: v.name ? `Channel edge, ${v.name}` : 'Channel edge', type: 'cut', bottom: b ? b.bottom : 'mixed',
+        depthShallowFt: shallowFt, depthDeepFt: deepFt, depthKnown: true, depthQuality: 'chart', vintage: 'current',
+        basis: `Dredged channel ${round1(v.dM * M_TO_FT)} ft beside charted flats from ${shallowFt} ft (${round1(deepFt - shallowFt)} ft drop); ` + (b ? `chart bottom ${b.natsur} ${round1(b.mi)} mi away` : 'no charted bottom within 1 mi'),
+        sources: [{ layer: 'NOAA ENC Dredged_Area', date: 'current' }, { layer: `NOAA ENC ${d.chart} Depth_Area`, date: 'current' }].concat(b ? [{ layer: 'NOAA ENC seabed soundings', date: 'current' }] : []) });
+    }
+  } catch (e) { problems.push(`Channel edges: ${e.message}`); }
+
+  // Drain mouths and passes from OSM
+  if (shore) {
+    const idx = shoreIndex(shore), [[s, w], [n, e]] = cfg.region.bounds;
+    try {
+      const j = await overpass(`[out:json][timeout:180];way["waterway"~"^(river|stream|canal|tidal_channel)$"](${s},${w},${n},${e});out tags geom;`, 'drains');
+      const mouths = waterwayMouths(j.elements, idx, 0.1).sort((a, b) => (b.name ? 1 : 0) - (a.name ? 1 : 0) || (a.kind === 'canal') - (b.kind === 'canal'));
+      sources.osm_waterways = { label: 'OpenStreetMap waterways (mouths at the bay shoreline)', url: 'https://www.openstreetmap.org', features: mouths.length, year: 'weekly' };
+      const kept = [], perZone = {};
+      for (const m of mouths) {
+        const area = zoneOf(cfg, m.lat, m.lng);
+        if ((perZone[area] || 0) >= STRUCT_PER_ZONE || !thinBySpacing(kept, m, SPACING_MI)) continue;
+        // Step 0.05 mi off the mouth toward the most open water so the point sits in the bay, not on the bank.
+        const f0 = P.fetchByDir(m.lat, m.lng, shore, 15), mx = f0.indexOf(Math.max(...f0)), r = (mx * 22.5 * Math.PI) / 180;
+        if (f0[mx] < 0.2) continue; // inland pond or ditch end
+        const lat = m.lat + (0.05 / 69) * Math.cos(r), lng = m.lng + (0.05 / (69 * Math.cos((m.lat * Math.PI) / 180))) * Math.sin(r);
+        const f16 = P.fetchByDir(lat, lng, shore, 15); if (inGulf(f16)) continue;
+        perZone[area] = (perZone[area] || 0) + 1; kept.push(m);
+        const d = enc.length ? await depthAt(enc, lat, lng) : null, b = bottomFor(lat, lng);
+        out.push({ kind: 'drain', lat, lng, area, f16, label: `Drain mouth, ${m.name || 'unnamed ' + m.kind.replace('_', ' ')}`, type: 'drain_mouth', bottom: b ? b.bottom : 'mixed',
+          depthShallowFt: d ? d.shallowFt : 1, depthDeepFt: d ? d.deepFt : 3, depthKnown: !!d && d.quality === 'chart', depthQuality: d ? d.quality : 'none', vintage: 'weekly',
+          basis: `${m.name || 'Unnamed ' + m.kind.replace('_', ' ')} (OSM ${m.kind}) reaches the bay here; ` + (d ? `NOAA chart band ${ftR(d.atM)} ft` : 'no chart depth (placeholder 1-3 ft)') + '; ' + (b ? `chart bottom ${b.natsur} ${round1(b.mi)} mi away` : 'no charted bottom within 1 mi'),
+          sources: [{ layer: 'OpenStreetMap waterways', date: 'weekly' }].concat(d ? [{ layer: `NOAA ENC ${d.chart} Depth_Area`, date: 'current' }] : []).concat(b ? [{ layer: 'NOAA ENC seabed soundings', date: 'current' }] : []) });
+      }
+    } catch (e) { problems.push(`Drain mouths: ${e.message}`); }
+    try {
+      const j = await overpass(`[out:json][timeout:120];nwr["natural"="strait"](${s},${w},${n},${e});out tags center;`, 'passes');
+      let nPass = 0; const seen = new Set();
+      for (const el of j.elements) {
+        const c = el.center || { lat: el.lat, lon: el.lon }; if (c.lat == null) continue;
+        const lat = c.lat, lng = c.lon, area = zoneOf(cfg, lat, lng), name = (el.tags && el.tags.name) || 'Unnamed pass';
+        if (seen.has(name)) continue; seen.add(name); // a pass mapped as several pieces
+        let d = enc.length ? await depthAt(enc, lat, lng) : null; if (d && d.atM[1] <= 0) d = null; // drying center: depth unknown
+        const b = bottomFor(lat, lng), f16 = P.fetchByDir(lat, lng, shore, 15);
+        nPass++;
+        out.push({ kind: 'pass', lat, lng, area, f16, label: /pass|cut|roads/i.test(name) ? name : `${name} (narrows)`, type: 'cut', bottom: b ? b.bottom : 'mixed',
+          depthShallowFt: d ? d.shallowFt : 3, depthDeepFt: d ? d.deepFt : 8, depthKnown: !!d && d.quality === 'chart', depthQuality: d ? d.quality : 'none', vintage: 'weekly',
+          basis: `${name} (OSM strait): a constriction where tide current runs; ` + (d ? `NOAA chart band ${ftR(d.atM)} ft` + (d.nearDeepM > d.atM[0] ? `, deepest nearby ${round1(d.nearDeepM * M_TO_FT)} ft` : '') : 'no usable chart depth (placeholder 3-8 ft)') + '; ' + (b ? `chart bottom ${b.natsur} ${round1(b.mi)} mi away` : 'no charted bottom within 1 mi'),
+          sources: [{ layer: 'OpenStreetMap straits', date: 'weekly' }].concat(d ? [{ layer: `NOAA ENC ${d.chart} Depth_Area`, date: 'current' }] : []).concat(b ? [{ layer: 'NOAA ENC seabed soundings', date: 'current' }] : []) });
+      }
+      sources.osm_straits = { label: 'OpenStreetMap passes (natural=strait)', url: 'https://www.openstreetmap.org', features: nPass, year: 'weekly' };
+    } catch (e) { problems.push(`Passes: ${e.message}`); }
+  }
+  return out;
 }
 
 async function main() {
@@ -232,14 +365,29 @@ async function main() {
     });
   }
 
+  // Flounder structure, kept apart from habitat patches (0.5 mi) so a drain beside a reef still shows as its own spot.
+  const struct = await structureCandidates(cfg, shore, enc, problems, sources);
+  for (const c of struct) {
+    if (!thinBySpacing(out, c, SPACING_MI * 0.5)) continue;
+    const mx = c.f16 ? c.f16.indexOf(Math.max(...c.f16)) : 0;
+    const lat = Math.round(c.lat * 1e5) / 1e5, lng = Math.round(c.lng * 1e5) / 1e5;
+    out.push({
+      id: `cand-${c.kind}-${lat.toFixed(4)}-${lng.toFixed(4)}`.replace(/\./g, '_'),
+      name: `${c.label}, ${placeName(lat, lng, ramps, zoneName[c.area])}`, lat, lng, type: c.type, bottom: c.bottom,
+      depthShallowFt: c.depthShallowFt, depthDeepFt: c.depthDeepFt, depthKnown: c.depthKnown, depthQuality: c.depthQuality,
+      orientationDeg: mx * 22.5, fetchMi: c.f16 ? c.f16[mx] : 3, drain: c.kind === 'drain' ? 1 : c.kind === 'pass' ? 1 : 0.5,
+      vintage: c.vintage, origin: 'candidate', status: 'unverified', confidence: 'low', basis: c.basis, sources: c.sources
+    });
+  }
+
   const doc = {
-    _readme: 'Generated by collector/candidates.mjs. Suggested spots from mapped habitat (TPWD oyster and seagrass layers), NOAA ENC chart depth and the OSM shoreline. Unverified: rate them on the page; a thumbs-down hides one, results tune the ranking by spot type. Placeholder depths (no chart coverage) are flagged depthKnown false.',
+    _readme: 'Generated by collector/candidates.mjs. Suggested spots from mapped habitat (TPWD oyster and seagrass layers), NOAA ENC dredged channels, seabed soundings and chart depth, and OSM shoreline, waterway mouths and passes. Unverified: rate them on the page; a thumbs-down hides one, results tune the ranking by spot type. Placeholder depths (no chart coverage) are flagged depthKnown false.',
     generated: new Date().toISOString(), rules: { spacingMi: SPACING_MI, minAcres: MIN_ACRES, perZone: PER_ZONE, maxStations: MAX_STATIONS, stationMinTurnDeg: STATION_MIN_TURN, stationMinMi: STATION_MIN_MI, note: 'Judgment-call thresholds, not sourced; tune with feedback.' },
     sources, problems, candidates: out
   };
   await mkdir(dirname(cachePath), { recursive: true });
   await writeFile(cachePath, JSON.stringify(doc));
-  console.log(`candidates: ${out.length} (${out.filter((c) => c.type === 'shell_edge').length} reef, ${out.filter((c) => c.type === 'flat_edge').length} grass), ${out.filter((c) => c.depthKnown).length} with chart depth, ${out.reduce((n, c) => n + c.stations.length, 0)} stations; problems: ${problems.join(' | ') || 'none'}`);
+  console.log(`candidates: ${out.length} (${out.filter((c) => c.type === 'shell_edge').length} reef, ${out.filter((c) => c.type === 'flat_edge').length} grass, ${out.filter((c) => /-channel-/.test(c.id)).length} channel, ${out.filter((c) => /-drain-/.test(c.id)).length} drain, ${out.filter((c) => /-pass-/.test(c.id)).length} pass), ${out.filter((c) => c.depthKnown).length} with chart depth, ${out.reduce((n, c) => n + (c.stations ? c.stations.length : 1), 0)} stations; problems: ${problems.join(' | ') || 'none'}`);
   await copyOut();
 }
 async function copyOut() {

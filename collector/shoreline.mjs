@@ -8,30 +8,13 @@ import { readFile, writeFile, mkdir, stat, copyFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { overpassToLines } from './lib.mjs';
+import { overpass } from './overpass.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (k, d) => { const a = process.argv.slice(2); return a.includes(k) ? a[a.indexOf(k) + 1] : d; };
 const cachePath = resolve(ROOT, arg('--cache', '.cache/shoreline.json'));
 const outPath = resolve(ROOT, arg('--out', 'site/data/shoreline.json'));
 const MAX_AGE_MS = 7 * 86400000;
-// Public Overpass servers; the main one sometimes answers 502/504 under load, so try the others in turn.
-const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
-
-async function overpass(q) {
-  let last;
-  for (let round = 0; round < 2; round++) {
-    for (const url of OVERPASS) {
-      try {
-        const r = await fetch(url, { method: 'POST', body: new URLSearchParams({ data: q }), headers: { 'User-Agent': 'bay-planner (https://github.com/djharris2010/bay-planner)' } });
-        if (!r.ok) throw new Error(`HTTP ${r.status} from ${new URL(url).host}`);
-        return await r.json();
-      } catch (e) { last = e; console.warn(`shoreline: ${e.message}`); }
-    }
-    await new Promise((res) => setTimeout(res, 10000));
-  }
-  throw last;
-}
-
 async function ageMs(p) { try { return Date.now() - (await stat(p)).mtimeMs; } catch { return Infinity; } }
 
 async function main() {
@@ -40,7 +23,7 @@ async function main() {
   if (await ageMs(cachePath) > MAX_AGE_MS) {
     try {
       const q = `[out:json][timeout:180];way["natural"="coastline"](${s},${w},${n},${e});out geom;`;
-      const lines = overpassToLines(await overpass(q));
+      const lines = overpassToLines(await overpass(q, 'shoreline'));
       if (!lines.length) throw new Error('no coastline ways returned');
       const pts = lines.reduce((t, l) => t + l.length, 0);
       await mkdir(dirname(cachePath), { recursive: true });
