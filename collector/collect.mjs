@@ -277,7 +277,15 @@ async function main() {
       if (Date.now() - Date.parse(at) > 2 * 86400000) throw new Error(`latest value is old (${at})`);
       const daily = await getJson(`${OGC}/daily/items?${q}&statistic_id=00003&time=P366D&limit=1000&f=json`);
       const days = (daily.features || []).map((x) => ({ t: x.properties.time, v: Number(x.properties.value) })).filter((x) => isFinite(x.v)).sort((a, b) => (a.t < b.t ? -1 : 1));
-      const weekAgo = days.length >= 7 ? days[days.length - 7].v : null;
+      let weekAgo = days.length >= 7 ? days[days.length - 7].v : null;
+      if (weekAgo == null) {
+        // Some gauges publish no daily means: take the reading closest to 7 days ago from the live series.
+        const cont = await getJson(`${OGC}/continuous/items?${q}&time=P8D&limit=2000&f=json`);
+        const target = Date.parse(at) - 7 * 86400000;
+        let best = null;
+        for (const x of cont.features || []) { const dt = Math.abs(Date.parse(x.properties.time) - target); if (isFinite(Number(x.properties.value)) && (!best || dt < best.dt)) best = { dt, v: Number(x.properties.value) }; }
+        if (best && best.dt < 86400000) weekAgo = best.v;
+      }
       const st = flowStats(days.map((x) => x.v), cfs, weekAgo);
       out.rivers.push({ ...g, cfs, at, ...st, source: `https://waterdata.usgs.gov/monitoring-location/USGS-${g.id}/` });
       console.log(`river ${g.river}: ${cfs} cfs at ${at}, ${st.pct}th pct of ${st.days} days, ${st.trend}`);
