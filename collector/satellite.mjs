@@ -54,11 +54,21 @@ async function main() {
     where: `cloudcover <= ${MAX_CLOUD} AND acquisitiondate >= DATE '${since}'`, geometry: [w, s, e, n].join(','), geometryType: 'esriGeometryEnvelope', inSR: '4326', outSR: '4326',
     spatialRel: 'esriSpatialRelIntersects', outFields: 'objectid,acquisitiondate,cloudcover,name', orderByFields: 'acquisitiondate DESC', returnGeometry: 'true', geometryPrecision: '4', resultRecordCount: '400', f: 'json'
   });
+  try {
+    const q2 = new URLSearchParams({ where: `acquisitiondate >= DATE '${new Date(Date.now() - 10 * 86400000).toISOString().slice(0, 10)}'`, geometry: [w, s, e, n].join(','), geometryType: 'esriGeometryEnvelope', inSR: '4326', spatialRel: 'esriSpatialRelIntersects', outFields: 'acquisitiondate,cloudcover,name', orderByFields: 'acquisitiondate DESC', returnGeometry: 'false', resultRecordCount: '30', f: 'json' });
+    const r2 = await (await fetch(`${S2_SERVICE}/query?${q2}`)).json();
+    console.log(`  last 10 days, any cloud: ${(r2.features || []).map((f) => new Date(f.attributes.acquisitiondate).toISOString().slice(0, 10) + ' ' + Math.round(f.attributes.cloudcover * 100) + '% ' + f.attributes.name).join('; ') || JSON.stringify(r2.error || 'none')}`);
+  } catch { /* diagnostics only */ }
   const out = { generated: new Date().toISOString(), source: S2_SERVICE, note: 'Display only. Not used by the spot finder or the score.', pass: null, problem: null };
   try {
     const r = await fetch(`${S2_SERVICE}/query?${q}`); if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const j = await r.json(); if (j.error) throw new Error(j.error.message || 'query error');
     out.pass = pickPass(j.features || [], centers, (f, c) => inRings(f.geometry, c));
+    // Log the newest days so a skipped recent pass can be explained (coverage or cloud).
+    const days = {};
+    for (const f of j.features || []) { const d = new Date(f.attributes.acquisitiondate).toISOString().slice(0, 10); const x = days[d] || (days[d] = { n: 0, cov: new Set(), cloud: [] }); x.n++; x.cloud.push(f.attributes.cloudcover); centers.forEach((c, i) => { if (inRings(f.geometry, c)) x.cov.add(i); }); }
+    Object.keys(days).sort().reverse().slice(0, 6).forEach((d) => console.log(`  ${d}: ${days[d].n} scenes, covers ${days[d].cov.size}/${centers.length} zones, cloud ${days[d].cloud.map((c) => Math.round(c * 100)).join('/')}%`));
+    console.log(`  query returned ${(j.features || []).length} scenes${j.exceededTransferLimit ? ' (limit hit)' : ''}`);
     if (!out.pass) out.problem = `No pass in the last ${LOOKBACK_DAYS} days with scenes under ${MAX_CLOUD * 100}% cloud over most of the bays`;
   } catch (err) { out.problem = `Sentinel-2 query: ${err.message}`; }
   await writeFile(resolve(ROOT, 'site/data/satellite.json'), JSON.stringify(out, null, 1));
