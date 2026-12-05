@@ -97,12 +97,13 @@ test('Open-Meteo pressure lands on the forecast hour grid', () => {
   assert.deepEqual(pressureToHourly(null, start, 2), [null, null]);
 });
 
-test('front lines pulled from a forecast discussion', () => {
-  const text = '.SHORT TERM...\nSoutheast winds continue tonight. A strong cold front\nmoves through Sunday afternoon with north winds behind it.\nRain chances stay low. Northerly winds 20 to 25 knots\nover the bays Monday morning.';
-  const l = frontLines(text);
-  assert.equal(l.length, 2);
-  assert.match(l[0], /cold front moves through Sunday afternoon/);
-  assert.match(l[1], /Northerly winds 20 to 25 knots over the bays/);
+test('front lines pulled from a forecast discussion (header, aviation and warnings skipped)', () => {
+  const text = '000\nFXUS64 KHGX 042314\nAFDHGX\n\nArea Forecast Discussion\nNational Weather Service Houston/Galveston TX\n514 PM CST Fri Dec 4 2026\n\n...New AVIATION...\n\n.KEY MESSAGES...\n\n- Dense fog is expected again tonight near the coast.\n- A cold front moves through\n  Sunday night with cooler and drier air behind it.\n\n&&\n\n.SHORT TERM...\n(Tonight through Saturday night)\nIssued at 245 PM CST Fri Dec 4 2026\n\nSoutheast winds continue. The front stalls near the coast Monday.\n\n&&\n\n.AVIATION...\n(00Z TAF Issuance)\nVFR until the front arrives.\n\n&&\n\n.MARINE...\nNortherly winds 20 to 25 knots follow the front Monday.\n\n&&\n\n.HGX WATCHES/WARNINGS/ADVISORIES...\nTX...None.\n$$\n';
+  assert.deepEqual(frontLines(text), [
+    'A cold front moves through Sunday night with cooler and drier air behind it.',
+    'The front stalls near the coast Monday.',
+    'Northerly winds 20 to 25 knots follow the front Monday.'
+  ]);
   assert.deepEqual(frontLines(''), []);
 });
 

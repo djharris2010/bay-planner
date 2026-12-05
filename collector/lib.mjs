@@ -226,10 +226,15 @@ export function pressureToHourly(om, startMs, nHours) {
 /* ---------- NWS Area Forecast Discussion: lines about fronts ---------- */
 export function frontLines(text, max = 4) {
   if (!text) return [];
-  const flat = text.replace(/\r/g, '').replace(/\n(?=\S)/g, ' ').replace(/\s+/g, ' ');
+  // Keep the forecast sections only: drop the product header (before the first ".SECTION..." line), the aviation
+  // and watches/warnings sections, "&&"/"$$" separators and section titles, and split bullets as sentences.
+  const sections = text.replace(/\r/g, '').split(/\n(?=\.[A-Z][A-Z /&]*\.\.\.)/).slice(1)
+    .filter((sec) => !/^\.(AVIATION|[A-Z]{3} WATCHES)/.test(sec));
+  const body = sections.map((sec) => sec.replace(/^\.[A-Z][A-Z /&]*\.\.\.(.*?\.\.\.)?/, '').replace(/^(&&|\$\$|Issued at .*|\(.*\))\s*$/gm, '')).join('\n\n');
+  const flat = body.replace(/\n\s*-\s+/g, '\n\n').replace(/([^.!?\s])\s*\n\s*\n/g, '$1.\n\n').replace(/\n\s*\n/g, ' ').replace(/\n(?=\S)/g, ' ').replace(/\s+/g, ' ');
   const sentences = flat.split(/(?<=[.!?])\s+(?=[A-Z])/);
   return sentences.filter((s) => /\bfronts?\b|\bfrontal\b|\bnortherly winds?\b|\bnorther\b/i.test(s))
-    .map((s) => s.trim()).filter((s) => s.length > 20)
+    .map((s) => s.replace(/^[.\s]+/, '').trim()).filter((s) => s.length > 20)
     .slice(0, max).map((s) => (s.length > 320 ? s.slice(0, 317) + '...' : s));
 }
 
