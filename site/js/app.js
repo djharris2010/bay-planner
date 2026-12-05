@@ -345,13 +345,32 @@
       aerial: { name: 'Aerial, land only (USGS)', url: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}', opts: { maxNativeZoom: 16, maxZoom: 18, attribution: 'Imagery: <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank" rel="noopener">USGS The National Map</a> (USDA NAIP)' } }
     };
     var key = CONFIG.map && CONFIG.map.esriApiKey;
-    if (key) BASES.esri = { name: 'Aerial (Esri World Imagery)', url: 'https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token=' + encodeURIComponent(key), opts: { maxZoom: 19, attribution: 'Imagery: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, Maxar, Earthstar Geographics' } };
+    if (key) BASES.esri = { name: 'Aerial (Esri World Imagery)', url: 'https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token=' + encodeURIComponent(key), opts: { maxZoom: 19, referrerPolicy: 'no-referrer-when-downgrade', attribution: 'Imagery: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, Maxar, Earthstar Geographics' } };
     MAP = L.map('map', { zoomControl: false, tap: true });
     L.control.zoom({ position: 'bottomleft' }).addTo(MAP);
     var base = {};
     Object.keys(BASES).forEach(function (k) { base[BASES[k].name] = L.tileLayer(BASES[k].url, BASES[k].opts); });
     var pick = readLS(LS.base, key ? 'esri' : (CONFIG.map && CONFIG.map.defaultBase) || 'chart');
-    base[(BASES[pick] || BASES.chart).name].addTo(MAP);
+    if (!BASES[pick]) pick = 'chart';
+    base[BASES[pick].name].addTo(MAP);
+    // Never leave a blank map: if the chosen base layer's tiles all fail, switch to the next one and say so.
+    var order = ['esri', 'chart', 'aerial'].filter(function (k) { return BASES[k]; }), tried = {};
+    function watchBase(k) {
+      var layer = base[BASES[k].name], ok = 0, bad = 0;
+      layer.on('tileload', function () { ok++; });
+      layer.on('tileerror', function () {
+        bad++;
+        if (ok === 0 && bad >= 6 && !tried[k] && MAP.hasLayer(layer)) {
+          tried[k] = true;
+          var next = order.filter(function (x) { return x !== k && !tried[x]; })[0];
+          if (!next) return;
+          MAP.removeLayer(layer); base[BASES[next].name].addTo(MAP);
+          var n = document.createElement('div'); n.className = 'mapnote'; n.textContent = BASES[k].name + ' did not load, so the map switched to ' + BASES[next].name + '.';
+          $('map').appendChild(n); setTimeout(function () { n.remove(); }, 8000);
+        }
+      });
+    }
+    order.forEach(watchBase);
     MAP.on('baselayerchange', function (e) { Object.keys(BASES).forEach(function (k) { if (BASES[k].name === e.name) writeLS(LS.base, k); }); });
     LAY.zones = L.layerGroup().addTo(MAP);
     LAY.stations = L.layerGroup().addTo(MAP);
