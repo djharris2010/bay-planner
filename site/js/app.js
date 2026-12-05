@@ -341,7 +341,8 @@
   function initMap() {
     if (!window.L) { $('map').innerHTML = '<p class="notice" style="padding:16px">Map library did not load.</p>'; return; }
     var BASES = {
-      chart: { name: 'NOAA nautical chart', url: 'https://gis.charttools.noaa.gov/arcgis/rest/services/MarineChart_Services/NOAACharts/MapServer/WMTS/tile/1.0.0/MarineChart_Services_NOAACharts/default/GoogleMapsCompatible/{z}/{y}/{x}.png', opts: { maxNativeZoom: 17, maxZoom: 18, attribution: 'Chart: <a href="https://nauticalcharts.noaa.gov/data/gis-data-and-services.html" target="_blank" rel="noopener">NOAA Office of Coast Survey</a>. Not for navigation.' } },
+      // NOAA Chart Display Service via WMS (the WMTS tile path answers 400 since NOAA's tile matrix set changed).
+      chart: { name: 'NOAA nautical chart', wms: true, url: 'https://gis.charttools.noaa.gov/arcgis/rest/services/MCS/NOAAChartDisplay/MapServer/exts/MaritimeChartService/WMSServer', opts: { layers: '0,1,2,3,4,5,6,7,8,9,10,11,12', format: 'image/png', transparent: false, version: '1.3.0', maxZoom: 18, attribution: 'Chart: <a href="https://nauticalcharts.noaa.gov/data/gis-data-and-services.html" target="_blank" rel="noopener">NOAA Chart Display Service</a>. Not for navigation.' } },
       aerial: { name: 'Aerial, land only (USGS)', url: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}', opts: { maxNativeZoom: 16, maxZoom: 18, attribution: 'Imagery: <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank" rel="noopener">USGS The National Map</a> (USDA NAIP)' } }
     };
     var key = CONFIG.map && CONFIG.map.esriApiKey;
@@ -349,7 +350,7 @@
     MAP = L.map('map', { zoomControl: false, tap: true });
     L.control.zoom({ position: 'bottomleft' }).addTo(MAP);
     var base = {};
-    Object.keys(BASES).forEach(function (k) { base[BASES[k].name] = L.tileLayer(BASES[k].url, BASES[k].opts); });
+    Object.keys(BASES).forEach(function (k) { var b = BASES[k]; base[b.name] = b.wms ? L.tileLayer.wms(b.url, b.opts) : L.tileLayer(b.url, b.opts); });
     var pick = readLS(LS.base, key ? 'esri' : (CONFIG.map && CONFIG.map.defaultBase) || 'chart');
     if (!BASES[pick]) pick = 'chart';
     base[BASES[pick].name].addTo(MAP);
