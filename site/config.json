@@ -1,7 +1,10 @@
 {
   "_readme": "Settings DJ owns. Anything with \"placeholder\": true is a stand-in until DJ sets it. See README 'What DJ needs to set'.",
   "timeZone": "America/Chicago",
-  "fishingWindow": [6, 17],
+  "fishingWindow": [
+    6,
+    17
+  ],
   "boat": {
     "placeholder": false,
     "greenMph": 15,
@@ -10,11 +13,85 @@
   },
   "areas": [
     {
+      "id": "bolivar_east",
+      "name": "East Bay / Bolivar",
+      "center": [
+        29.51,
+        -94.62
+      ],
+      "centerApprox": true,
+      "forecastPoint": [
+        29.51,
+        -94.62
+      ],
+      "tideStation": null,
+      "waterTempStation": null,
+      "marineZone": "GMZ335",
+      "marineZoneName": "Galveston Bay"
+    },
+    {
+      "id": "lower_gb",
+      "name": "Lower Galveston Bay",
+      "center": [
+        29.43,
+        -94.86
+      ],
+      "centerApprox": true,
+      "forecastPoint": [
+        29.43,
+        -94.86
+      ],
+      "tideStation": null,
+      "waterTempStation": null,
+      "marineZone": "GMZ335",
+      "marineZoneName": "Galveston Bay"
+    },
+    {
+      "id": "upper_gb",
+      "name": "Upper Galveston Bay",
+      "center": [
+        29.62,
+        -94.93
+      ],
+      "centerApprox": true,
+      "forecastPoint": [
+        29.62,
+        -94.93
+      ],
+      "tideStation": null,
+      "waterTempStation": null,
+      "marineZone": "GMZ335",
+      "marineZoneName": "Galveston Bay"
+    },
+    {
+      "id": "trinity",
+      "name": "Trinity Bay",
+      "center": [
+        29.69,
+        -94.76
+      ],
+      "centerApprox": true,
+      "forecastPoint": [
+        29.69,
+        -94.76
+      ],
+      "tideStation": null,
+      "waterTempStation": null,
+      "marineZone": "GMZ335",
+      "marineZoneName": "Galveston Bay"
+    },
+    {
       "id": "west_bay",
       "name": "West Bay",
-      "center": [29.19, -94.99],
+      "center": [
+        29.19,
+        -94.99
+      ],
       "centerApprox": true,
-      "forecastPoint": [29.19, -94.99],
+      "forecastPoint": [
+        29.19,
+        -94.99
+      ],
       "tideStation": null,
       "waterTempStation": null,
       "marineZone": "GMZ335",
@@ -23,20 +100,100 @@
     {
       "id": "san_luis",
       "name": "San Luis Pass",
-      "center": [29.08, -95.12],
+      "center": [
+        29.08,
+        -95.12
+      ],
       "centerApprox": true,
-      "forecastPoint": [29.08, -95.12],
+      "forecastPoint": [
+        29.08,
+        -95.12
+      ],
       "tideStation": null,
       "waterTempStation": null,
       "marineZone": "GMZ335",
-      "marineZoneName": "Galveston Bay (unverified for San Luis Pass)"
+      "marineZoneName": "Galveston Bay"
+    },
+    {
+      "id": "christmas",
+      "name": "Christmas / Bastrop / Chocolate",
+      "center": [
+        29.11,
+        -95.21
+      ],
+      "centerApprox": true,
+      "forecastPoint": [
+        29.11,
+        -95.21
+      ],
+      "tideStation": null,
+      "waterTempStation": null,
+      "marineZone": "GMZ335",
+      "marineZoneName": "Galveston Bay"
     },
     {
       "id": "east_mat",
       "name": "East Matagorda",
-      "center": [28.72, -95.82],
+      "center": [
+        28.72,
+        -95.82
+      ],
       "centerApprox": true,
-      "forecastPoint": [28.72, -95.82],
+      "forecastPoint": [
+        28.72,
+        -95.82
+      ],
+      "tideStation": null,
+      "waterTempStation": null,
+      "marineZone": "GMZ330",
+      "marineZoneName": "Matagorda Bay"
+    },
+    {
+      "id": "mat_east",
+      "name": "Matagorda Bay east",
+      "center": [
+        28.57,
+        -96.1
+      ],
+      "centerApprox": true,
+      "forecastPoint": [
+        28.57,
+        -96.1
+      ],
+      "tideStation": null,
+      "waterTempStation": null,
+      "marineZone": "GMZ330",
+      "marineZoneName": "Matagorda Bay"
+    },
+    {
+      "id": "mat_west",
+      "name": "Matagorda Bay west",
+      "center": [
+        28.47,
+        -96.4
+      ],
+      "centerApprox": true,
+      "forecastPoint": [
+        28.47,
+        -96.4
+      ],
+      "tideStation": null,
+      "waterTempStation": null,
+      "marineZone": "GMZ330",
+      "marineZoneName": "Matagorda Bay"
+    },
+    {
+      "id": "tres_palacios",
+      "name": "Tres Palacios Bay",
+      "center": [
+        28.66,
+        -96.24
+      ],
+      "centerApprox": true,
+      "forecastPoint": [
+        28.66,
+        -96.24
+      ],
       "tideStation": null,
       "waterTempStation": null,
       "marineZone": "GMZ330",
@@ -44,10 +201,38 @@
     }
   ],
   "map": {
-    "defaultBase": "aerial",
+    "defaultBase": "chart",
     "esriApiKey": "",
-    "_note": "Bases: aerial = USGS NAIP (default, no key), chart = NOAA nautical chart. Paste an ArcGIS Location Platform API key in esriApiKey to add Esri World Imagery (2M tiles/month free). The key is public in the page: restrict it to https://djharris2010.github.io/ in the ArcGIS dashboard."
+    "_note": "Bases: chart = NOAA nautical chart (default until an Esri key is set), aerial = USGS NAIP (land only; water shows dark), esri = Esri World Imagery (only when esriApiKey is set; becomes default). The key is public in the page: restrict it to https://djharris2010.github.io/ in the ArcGIS dashboard."
   },
   "stationSearchMiles": 30,
-  "_stations": "tideStation / waterTempStation null = auto-pick the nearest NOAA CO-OPS station each run. Set a station id string to pin DJ's pick."
+  "_stations": "tideStation / waterTempStation null = auto-pick the nearest NOAA CO-OPS station each run. Set a station id string to pin DJ's pick.",
+  "_zones": "Zones run Crystal Beach to Tres Palacios (DJ, Dec 5). Centers are approximate bay-water points picked from the map; the page uses the zone nearest the map center. Marine zone mapping (GMZ335/GMZ330) is unverified for the edges.",
+  "region": {
+    "bounds": [
+      [
+        28.38,
+        -96.62
+      ],
+      [
+        29.8,
+        -94.4
+      ]
+    ]
+  },
+  "scoring": {
+    "_note": "Fish behavior only (DJ, Dec 5): access/run distance is not scored. Trout first, then redfish.",
+    "speciesOrder": [
+      "trout",
+      "redfish",
+      "flounder",
+      "drum",
+      "sheepshead"
+    ],
+    "defaultSpecies": "trout"
+  },
+  "rampSearch": {
+    "source": "NOAA Gulf Data Atlas, Texas Boat Ramps (TPWD data)",
+    "url": "https://gis.ngdc.noaa.gov/arcgis/rest/services/GulfDataAtlas/RecFac_MarinasRamps/MapServer/9"
+  }
 }

@@ -9,7 +9,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  localDate, localMidnightMs, nearestStations, nwsToHourly, coopsHilo, projectWater, round1
+  localDate, localMidnightMs, nearestStations, nwsToHourly, coopsHilo, projectWater, round1, parseRamps
 } from './lib.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -73,6 +73,14 @@ async function waterTempFor(stationId) {
   const v = Number(last.v);
   if (!Number.isFinite(v)) throw new Error('blank reading');
   return { f: round1(v), t: last.t };
+}
+
+async function rampsIn(layerUrl, bounds) {
+  const [[s, w], [n, e]] = bounds;
+  const q = new URLSearchParams({ where: '1=1', geometry: `${w},${s},${e},${n}`, geometryType: 'esriGeometryEnvelope', inSR: '4326', outSR: '4326', spatialRel: 'esriSpatialRelIntersects', outFields: '*', returnGeometry: 'true', f: 'json' });
+  const j = await getJson(`${layerUrl}/query?${q}`);
+  if (j.error) throw new Error(j.error.message || 'query error');
+  return parseRamps(j.features);
 }
 
 async function main() {
@@ -163,6 +171,18 @@ async function main() {
     out.areas[area.id] = a;
     console.log(`${area.name}: forecast ${a.hourly ? 'ok' : 'MISSING'}, tides ${a.tides.length} events, water ${water ? water.f + ' F @ ' + water.stationName : 'MISSING'}, ${a.nearbyStations.length} stations nearby`);
     if (a.problems.length) console.log('  problems: ' + a.problems.join(' | '));
+  }
+
+  // Public boat ramps in the region (for "nearest ramp" on each spot). Fails soft.
+  out.ramps = [];
+  if (config.region && config.rampSearch) {
+    try {
+      out.ramps = await rampsIn(config.rampSearch.url, config.region.bounds);
+      out.rampsSource = config.rampSearch.source;
+      console.log(`ramps: ${out.ramps.length}`);
+    } catch (e) {
+      console.warn(`ramps: ${e.message}`);
+    }
   }
 
   await mkdir(dirname(outPath), { recursive: true });

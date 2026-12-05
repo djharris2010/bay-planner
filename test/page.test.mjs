@@ -19,3 +19,9 @@ test('script and stylesheet URLs carry a version stamp for cache-busting', () =>
 test('Leaflet loads before the page script', () => {
   assert.ok(html.indexOf('vendor/leaflet/leaflet.js') < html.indexOf('js/app.js'));
 });
+
+test('shared spot files are valid and every spot has coordinates and engine fields', () => {
+  const read = (f) => JSON.parse(readFileSync(new URL('../site/data/' + f, import.meta.url), 'utf8'));
+  const need = ['id', 'name', 'lat', 'lng', 'type', 'bottom', 'depthShallowFt', 'depthDeepFt', 'orientationDeg', 'fetchMi'];
+  for (const s of [...read('spots.json').spots, ...read('candidates.json').candidates]) for (const k of need) assert.ok(s[k] != null, `${s.id || '?'} missing ${k}`);
+});

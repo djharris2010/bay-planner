@@ -3,83 +3,113 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b171c">
 <title>Bay Spot Planner</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="css/app.css?v=dev">
 </head>
-<body>
-<div class="wrap">
-  <header>
+<body class="app">
+<header class="topbar">
+  <div class="tb-row">
     <h1>Bay Spot Planner</h1>
-    <p class="sub" id="asof">Loading forecast...</p>
-    <div class="honest" id="pills"></div>
-  </header>
+    <select id="zone" aria-label="Jump to zone"></select>
+    <span class="sub" id="asof">Loading forecast...</span>
+  </div>
+  <div class="cond" id="cond" aria-live="polite"></div>
+</header>
 
-  <div class="fatal" id="fatal" hidden></div>
-  <div class="banner" id="placeholders"></div>
+<div class="fatal" id="fatal" hidden></div>
 
-  <section>
+<main class="stage">
+  <div id="map" role="region" aria-label="Map, Crystal Beach to Tres Palacios"></div>
+  <button class="act addpin" id="addpin" type="button">+ Drop a spot</button>
+  <div class="pinhint" id="pinhint" hidden>Tap the map where the spot is. <button type="button" id="pincancel">Cancel</button></div>
+
+  <aside class="panel side" id="side" aria-label="Plan">
+    <button class="grab" id="grab" type="button" aria-label="Expand or collapse the list"><span></span></button>
+
     <section class="days" id="days" aria-label="Pick a day"></section>
     <p class="notice" id="daynote"></p>
-  </section>
 
-  <section class="panel">
     <div class="controls">
-      <div class="ctl"><span class="label">Target species</span><div class="seg" id="sp"></div></div>
-      <div class="ctl"><span class="label">Time of day</span>
-        <div class="seg" id="win">
-          <button data-w="dawn" aria-pressed="true">Dawn 06-09</button>
-          <button data-w="midday" aria-pressed="false">Midday 10-13</button>
-          <button data-w="afternoon" aria-pressed="false">Afternoon 14-17</button>
-        </div></div>
-      <div class="ctl"><label class="label" for="area">Area</label><select id="area"></select></div>
-      <div class="ctl"><label class="label" for="water" id="waterlbl">Water temp (F)</label><input id="water" type="number" min="40" max="90" step="1"></div>
-      <div class="ctl"><label class="label" for="g">Good boating wind, up to (mph)</label><input id="g" type="number" min="5" max="30" step="1"></div>
-      <div class="ctl"><label class="label" for="a">Too windy, stay home above (mph)</label><input id="a" type="number" min="5" max="35" step="1"></div>
-    </div>
-    <p class="notice" style="margin-top:10px">Boat status uses the day's average sustained wind (not gusts) from 06:00 to 17:00; the peak hour is shown for reference. At or below the first number it says "Good to run". Between the two it says "Rough, be careful". Above the second it says "Too windy, stay home". Your limits are 15 and 20 mph; changes in these boxes save to this browser only. Wind only: waves, wind direction and run length are not included.</p>
-    <div class="summary" id="summary" style="margin-top:12px"></div>
-  </section>
-
-  <div class="cols">
-    <section class="spots" id="spots" aria-label="Ranked spots"></section>
-    <aside class="panel mapwrap">
-      <div id="map" role="region" aria-label="Map of the planning areas"></div>
-      <div class="legend">
-        <span id="sleg" style="display:contents"></span>
-        <span>Number = rank for this window; ring = nearly as good for another species</span>
-        <span><i class="dot" style="background:#0e7c86"></i>NOAA station in use</span>
-        <span>Layers button (top right) switches aerial / NOAA chart</span>
+      <div class="seg" id="sp" aria-label="Species"></div>
+      <div class="seg" id="win" aria-label="Time of day">
+        <button data-w="dawn" aria-pressed="true">06-09</button>
+        <button data-w="midday" aria-pressed="false">10-13</button>
+        <button data-w="afternoon" aria-pressed="false">14-17</button>
       </div>
-      <p class="notice" id="mapnote"></p>
-    </aside>
-  </div>
-
-  <section class="panel">
-    <h2>Trip log</h2>
-    <p class="notice">Log a trip and the ranking learns from it, a little at a time (at most 15% per spot type). Stored in this browser only.</p>
-    <div class="logform">
-      <div class="ctl"><label class="label" for="lspot">Spot</label><select id="lspot"></select></div>
-      <div class="ctl"><label class="label" for="lsp">Species</label><select id="lsp"></select></div>
-      <div class="ctl"><label class="label" for="llure">Lure or bait (optional)</label><input id="llure" type="text" maxlength="40" style="width:150px;font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 8px"></div>
-      <div class="ctl"><label class="label" for="lres">Result</label>
-        <select id="lres"><option value="0">Nothing</option><option value="1">Fish</option><option value="2">Good day</option></select></div>
-      <button class="act" id="ladd" type="button">Add trip</button>
-      <button class="act" id="lclr" type="button" style="background:var(--ink-2)">Clear log</button>
     </div>
-    <p class="notice" id="lsum"></p>
-  </section>
+    <div class="summary" id="summary"></div>
 
-  <details class="panel">
-    <summary><b>NOAA stations near each area</b> (pick one per area for tides and water temp)</summary>
-    <p class="notice">From NOAA CO-OPS station metadata, pulled each run. "Used now" shows what the page is using; until you pin a station in <code>config.json</code> it takes the nearest one that answers.</p>
-    <div id="stations"></div>
-  </details>
+    <h2 class="listhead">Best spots in view</h2>
+    <section class="spots" id="spots" aria-label="Ranked spots in the map view"></section>
 
-  <p class="notice">Advisory only. The NWS marine forecast wins on go/stay. Spots are invented samples until real ones are loaded; candidates are not promises, and unmarked pipelines, shell and shallows are real hazards. Check TPWD regulations before keeping fish.</p>
-</div>
+    <details class="more-panel" id="myspots">
+      <summary>My spots</summary>
+      <p class="notice">Spots you drop are saved in this browser. Export the file and send it to Claude to make them permanent (or commit it as <code>site/data/spots.json</code>).</p>
+      <div class="row">
+        <button class="act" id="export" type="button">Export spots</button>
+        <label class="act alt-act" for="import">Import spots</label><input id="import" type="file" accept="application/json" hidden>
+      </div>
+      <p class="notice" id="mycount"></p>
+    </details>
+
+    <details class="more-panel">
+      <summary>Boat wind limits and water temp</summary>
+      <div class="controls">
+        <div class="ctl"><label class="label" for="g">Good boating wind, up to (mph)</label><input id="g" type="number" min="5" max="30" step="1"></div>
+        <div class="ctl"><label class="label" for="a">Too windy, stay home above (mph)</label><input id="a" type="number" min="5" max="35" step="1"></div>
+        <div class="ctl"><label class="label" for="water" id="waterlbl">Water temp (F)</label><input id="water" type="number" min="40" max="90" step="1"></div>
+      </div>
+      <p class="notice">Boat status is information only, not part of the score. It uses the day's average sustained wind (not gusts) from 06:00 to 17:00. At or below the first number: "Good to run". Between: "Rough, be careful". Above the second: "Too windy, stay home". Wind only. Changes here save to this browser.</p>
+    </details>
+
+    <details class="more-panel">
+      <summary>Trip log</summary>
+      <p class="notice">Log a trip and the ranking learns from it, a little at a time (at most 15% per spot type). Stored in this browser only.</p>
+      <div class="logform">
+        <div class="ctl"><label class="label" for="lspot">Spot</label><select id="lspot"></select></div>
+        <div class="ctl"><label class="label" for="lsp">Species</label><select id="lsp"></select></div>
+        <div class="ctl"><label class="label" for="llure">Lure or bait</label><input id="llure" type="text" maxlength="40"></div>
+        <div class="ctl"><label class="label" for="lres">Result</label>
+          <select id="lres"><option value="0">Nothing</option><option value="1">Fish</option><option value="2">Good day</option></select></div>
+        <button class="act" id="ladd" type="button">Add trip</button>
+        <button class="act alt-act" id="lclr" type="button">Clear log</button>
+      </div>
+      <p class="notice" id="lsum"></p>
+    </details>
+
+    <details class="more-panel">
+      <summary>Data sources and NOAA stations for this zone</summary>
+      <div class="honest" id="pills"></div>
+      <div id="stations"></div>
+    </details>
+
+    <p class="notice">Advisory only. The NWS marine forecast wins on go/stay. Spots are not promises; unmarked pipelines, shell and shallows are real hazards. Check TPWD regulations before keeping fish.</p>
+  </aside>
+</main>
+
+<template id="pinform">
+  <form class="pinform">
+    <label>Name <input name="name" required maxlength="40" placeholder="e.g. Confederate Reef south edge"></label>
+    <label>Feature <select name="type">
+      <option value="shell_edge">Shell edge / reef</option><option value="cut">Cut / gut / channel edge</option>
+      <option value="drain_mouth">Drain mouth</option><option value="point">Point</option>
+      <option value="flat_edge">Flat edge / drop-off</option><option value="lee_pocket">Lee pocket / back lake</option></select></label>
+    <label>Bottom <select name="bottom"><option value="mud">Mud</option><option value="shell">Shell</option><option value="grass">Grass</option><option value="sand">Sand</option><option value="mixed">Mixed</option></select></label>
+    <label>Shallow side (ft) <input name="depthShallowFt" type="number" step="0.5" min="0" max="20" value="2"></label>
+    <label>Deep side (ft) <input name="depthDeepFt" type="number" step="0.5" min="0" max="40" value="5"></label>
+    <label>Open water faces <select name="orientationDeg">
+      <option value="0">N</option><option value="45">NE</option><option value="90">E</option><option value="135">SE</option>
+      <option value="180">S</option><option value="225">SW</option><option value="270">W</option><option value="315">NW</option></select></label>
+    <label>Open water that way (mi) <input name="fetchMi" type="number" step="0.5" min="0" max="20" value="3"></label>
+    <label>Drain / current <select name="drain"><option value="0">None</option><option value="0.5">Some</option><option value="1">Strong</option></select></label>
+    <div class="row"><button class="act" type="submit">Save spot</button><button class="act alt-act" type="button" data-cancel>Cancel</button><button class="act danger" type="button" data-delete hidden>Delete</button></div>
+  </form>
+</template>
+
 <script src="vendor/leaflet/leaflet.js"></script>
 <script src="js/engine.js?v=dev"></script>
 <script src="js/app.js?v=dev"></script>

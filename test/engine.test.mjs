@@ -48,12 +48,15 @@ test('buildDays runs on collector output with no pressure and attaches tide summ
   assert.equal(P.buildDays({ hourly: spiky, tides, waterF: [62] }, { boat: { greenMph: 15, amberMph: 20 } }).days[0].summary.boat, 'go');
 });
 
-test('score scale unchanged from the prototype (regression)', () => {
-  const html = readFileSync(new URL('../site/js/engine.js', import.meta.url), 'utf8');
-  assert.match(html, /weights: \{ depth: 18, shelter: 20, tide: 18, species: 14, thermal: 10, clarity: 10, forage: 8, front: 10, access: 6 \}/);
-  const spots = JSON.parse(readFileSync(new URL('../site/data/spots.json', import.meta.url), 'utf8')).spots;
-  const cond = { day: 0, window: 'dawn', windMph: 10, gustMph: 13, windFromDeg: 180, airF: 65, cloud: 0.3, waterF: 62, tideStage: 'falling', tideRangeFt: 1.2, pressureTrend: 'steady', hoursSinceFront: null, hoursToFront: null, phase: 'stable', horizonDays: 0 };
-  const s = { ...spots[0], launch: { ...spots[0].launch, name: 'x' } };
-  const r = P.scoreSpot(s, cond, P.DEFAULT_CONFIG, {});
-  assert.ok(r.score > 0 && r.score <= 100);
+test('weights: prototype values minus access (fish behavior only, DJ Dec 5)', () => {
+  assert.deepEqual(P.DEFAULT_CONFIG.weights, { depth: 18, shelter: 20, tide: 18, species: 14, thermal: 10, clarity: 10, forage: 8, front: 10 });
+  const pin = { id: 'p', type: 'cut', bottom: 'mud', depthShallowFt: 3, depthDeepFt: 6, orientationDeg: 0, fetchMi: 2, drain: 0.5, vintage: 2026 };
+  const c0 = { window: 'dawn', windMph: 10, windFromDeg: 180, cloud: 0.3, waterF: 62, tideStage: 'falling', tideRangeFt: 1, phase: 'stable', horizonDays: 0 };
+  const r0 = P.scoreSpot(pin, c0, P.DEFAULT_CONFIG, {});
+  assert.ok(!('access' in r0.parts));
+  assert.ok(r0.score > 0 && r0.score <= 100);
+  assert.ok(r0.warn.every((w) => !/run/.test(w)));
+  // A spot with a launch distance still scores the same: access isn't weighted.
+  const withLaunch = P.scoreSpot({ ...pin, launch: { id: 'x', name: 'x', miles: 15 } }, c0, P.DEFAULT_CONFIG, {});
+  assert.equal(withLaunch.score, r0.score);
 });

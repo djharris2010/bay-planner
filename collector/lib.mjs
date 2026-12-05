@@ -180,3 +180,20 @@ export function projectWater(measuredF, hourly, nDays = 7, damp = 0.3) {
 
 export const round1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
 export const round2 = (v) => (v == null ? null : Math.round(v * 100) / 100);
+
+/* ---------- Boat ramps (ArcGIS query, f=json, outSR=4326) ---------- */
+export function parseRamps(features) {
+  const pick = (a, keys) => { for (const k of keys) { const v = a[k] ?? a[k.toLowerCase()] ?? a[k.toUpperCase()]; if (v != null && String(v).trim()) return String(v).trim(); } return null; };
+  return (features || [])
+    .filter((f) => f.geometry && Number.isFinite(f.geometry.x) && Number.isFinite(f.geometry.y))
+    .map((f) => {
+      const a = f.attributes || {};
+      return {
+        name: pick(a, ['name', 'RampName', 'Site_Name']) || 'Public ramp',
+        note: pick(a, ['descriptio', 'description', 'services']),
+        address: pick(a, ['address']),
+        lat: Math.round(f.geometry.y * 1e5) / 1e5,
+        lng: Math.round(f.geometry.x * 1e5) / 1e5
+      };
+    });
+}

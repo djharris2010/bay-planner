@@ -24,7 +24,8 @@
   /* ---------- Configuration (all editable in the UI) ---------- */
   const DEFAULT_CONFIG = {
     species: 'redfish',
-    weights: { depth: 18, shelter: 20, tide: 18, species: 14, thermal: 10, clarity: 10, forage: 8, front: 10, access: 6 },
+    // Fish behavior only (DJ, Dec 5 2026): access / run distance (was 6) is not scored; the rest are re-normalized as before.
+    weights: { depth: 18, shelter: 20, tide: 18, species: 14, thermal: 10, clarity: 10, forage: 8, front: 10 },
     // Placeholder thresholds. Set your own from experience with the boat; these are not safety guidance.
     boat: { greenMph: 12, amberMph: 18 },
     // Deep-side depth (ft) the model prefers, by water temperature (F).
@@ -375,7 +376,8 @@
     // front
     f.front = sp.frontFit[c.phase][spot.type];
 
-    // access
+    // access: computed only when a spot carries a launch distance and the weights include it (not scored by default)
+    if (!spot.launch || !Number.isFinite(spot.launch.miles)) return { f, x };
     const miles = spot.launch.miles;
     const base = 1 - clamp((miles - 2) / 16);
     const boat = cfg.boat;
@@ -448,7 +450,7 @@
     if (f.clarity < 0.55) out.push({ k: 'clarity', t: `Onshore wind will stain the water over ${spot.bottom}.`, neg: true });
     const ph = { pre: 'Pre-front feeding window.', post: 'Right after a front: fish tend to hold deep and sheltered.', warming: 'Warming trend after a front: shallow edges next to deep water.', stable: 'Stable pattern; edges and flats are fair game.' }[c.phase];
     if (f.front >= 0.8 || f.front <= 0.4) out.push({ k: 'front', t: ph, neg: f.front <= 0.4 });
-    if (f.access < 0.4) out.push({ k: 'access', t: `Long run (${spot.launch.miles} mi from ${spot.launch.name}).`, neg: true });
+    if (f.access != null && f.access < 0.4) out.push({ k: 'access', t: `Long run (${spot.launch.miles} mi from ${spot.launch.name}).`, neg: true });
     // order: positives first, keep 4
     const pos = out.filter((o) => !o.neg), neg = out.filter((o) => o.neg);
     return pos.slice(0, 3).concat(neg.slice(0, 2));
@@ -458,7 +460,6 @@
     const w = [];
     const s = boatStatus(c.windMph, cfg.boat);
     if (s === 'stay') w.push(`Wind at ${Math.round(c.windMph)} mph is above your stay-home line (${cfg.boat.amberMph} mph).`);
-    else if (s === 'caution' && spot.launch.miles > 6) w.push(`Caution: ${spot.launch.miles} mi run in ${Math.round(c.windMph)} mph wind.`);
     return w;
   }
 

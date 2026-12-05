@@ -66,3 +66,11 @@ test('water temp: day 0 measured, later days damped from air trend', () => {
   assert.deepEqual(projectWater(65, hourly, 3), [65, 62, 62]);
   assert.equal(projectWater(null, hourly, 3), null);
 });
+
+import { parseRamps } from '../collector/lib.mjs';
+test('ramps parse from an ArcGIS query', () => {
+  const r = parseRamps([{ attributes: { name: 'Eight Mile Road', descriptio: '2 lanes' }, geometry: { x: -94.95, y: 29.24 } }, { attributes: {}, geometry: { x: -95, y: 29 } }, { attributes: { name: 'no geom' } }]);
+  assert.equal(r.length, 2);
+  assert.deepEqual(r[0], { name: 'Eight Mile Road', note: '2 lanes', address: null, lat: 29.24, lng: -94.95 });
+  assert.equal(r[1].name, 'Public ramp');
+});
