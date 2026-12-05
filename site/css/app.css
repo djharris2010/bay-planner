@@ -239,3 +239,5 @@ details.afd li { margin-bottom: 4px; }
 .alerts:empty { display: none; }
 .alerts { position: relative; z-index: 1000; }
 .alerts .alert { background: #fff4e0; color: #5a3300; border-bottom: 1px solid #e6b35c; padding: 6px 12px; font-size: 13px; }
+.acct [hidden] { display: none !important; }
+.acct input[type=email] { flex: 1; min-width: 12em; padding: 6px 8px; font: inherit; }

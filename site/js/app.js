@@ -26,7 +26,10 @@
   var SHORE = null, FETCH = {}; // shoreline polylines (OSM) and per-spot fetch cache
 
   function readLS(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
-  function writeLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function writeLS(k, v) {
+    try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {}
+    if ((k === LS.mine || k === LS.fb || k === LS.log) && window.BPSync) window.BPSync.changed();
+  }
   function getJSON(url) { return fetch(url, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(url + ': HTTP ' + r.status); return r.json(); }); }
 
   Promise.all([getJSON('config.json'), getJSON('data/spots.json').catch(function () { return { spots: [] }; }), getJSON('data/latest.json').catch(function (e) { return { _error: e.message, areas: {} }; }), getJSON('data/candidates.json').catch(function () { return { candidates: [] }; })])
@@ -74,6 +77,43 @@
     bind();
     initMap();
     render();
+    initSync(config.supabase);
+  }
+
+  /* ---------- Account sync (optional; see js/sync.js) ---------- */
+  function initSync(sb) {
+    var S = window.BPSync; if (!S) return;
+    S.init(sb && sb.url && sb.anonKey ? sb : null, {
+      get: function () { return { mine: mine, feedback: feedback, log: log }; },
+      apply: function (st) {
+        mine = st.mine; feedback = st.feedback; log = st.log;
+        try { localStorage.setItem(LS.mine, JSON.stringify(mine)); localStorage.setItem(LS.fb, JSON.stringify(feedback)); localStorage.setItem(LS.log, JSON.stringify(log)); } catch (e) {}
+        loadSpots(); render();
+      },
+      status: acctStatus
+    });
+    if (!S.enabled()) return;
+    $('acct').hidden = false;
+    if (sb.google) { $('acctgoogle').href = S.googleUrl(); $('acctgoogle').dataset.on = '1'; }
+    $('acctform').addEventListener('submit', function (e) {
+      e.preventDefault(); var em = $('acctemail').value.trim(); if (!em) return;
+      $('acctmsg').textContent = 'Sending...';
+      S.sendLink(em).then(function () { $('acctmsg').textContent = 'Check ' + em + ' for a sign-in link. Open it on this device.'; })
+        .catch(function (er) { $('acctmsg').textContent = 'Could not send the link: ' + er.message; });
+    });
+    $('acctsync').addEventListener('click', function () { S.sync(); });
+    $('acctout').addEventListener('click', function () { S.signOut(); });
+  }
+  function acctStatus(st) {
+    if (!$('acct')) return;
+    var on = st.state !== 'off' && st.state !== 'signedout';
+    $('acctform').hidden = on; $('acctsync').hidden = !on; $('acctout').hidden = !on;
+    $('acctgoogle').hidden = on || $('acctgoogle').dataset.on !== '1';
+    var who = st.email ? esc(st.email) : 'your account';
+    $('acctmsg').innerHTML = st.state === 'signedout' ? (st.error ? esc(st.error) + ' ' : '') + 'Sign in to keep your spots, thumbs and results on every device. Without signing in, everything stays in this browser.'
+      : st.state === 'syncing' ? 'Signed in as ' + who + '. Syncing...'
+      : st.state === 'synced' ? 'Signed in as ' + who + '. Synced ' + esc(hhmm(st.at)) + (st.pushed ? ' (' + st.pushed + ' sent)' : '') + '.'
+      : st.state === 'error' ? 'Signed in as ' + who + '. Not synced: ' + esc(st.error || 'unknown error') + '. Changes stay in this browser until it works.' : '';
   }
 
   function miles(a, b) {
