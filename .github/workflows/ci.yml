@@ -19,11 +19,6 @@ jobs:
         with:
           node-version: 22
       - run: npm test
-      - name: Live NOAA chart check (temporary)
-        if: github.event_name == 'workflow_dispatch'
-        run: |
-          npm i --no-save playwright@1 >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1
-          node tools/live-chart.mjs
       - name: Week number (shoreline cache key)
         id: week
         run: echo "w=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
