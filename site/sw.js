@@ -6,7 +6,11 @@ const SHELL = 'bp-shell-' + VERSION, DATA = 'bp-data';
 const PRECACHE = ['./', 'index.html', 'config.json', 'manifest.webmanifest', 'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css', 'icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
+  // Drop the first version's tile cache before precaching: it could fill the storage quota, which made this
+  // install fail and left the old worker (the one that broke chart tiles) in charge.
+  e.waitUntil(caches.delete('bp-tiles')
+    .then(() => caches.open(SHELL)).then((c) => c.addAll(PRECACHE)).catch(() => {})
+    .then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('bp-shell-') && k !== SHELL).map((k) => caches.delete(k)))).then(() => self.clients.claim()));

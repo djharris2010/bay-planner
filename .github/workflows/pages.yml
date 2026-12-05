@@ -43,13 +43,6 @@ jobs:
           restore-keys: shoreline-v1-
       - name: Shoreline (OpenStreetMap coastline, refreshed weekly)
         run: node collector/shoreline.mjs
-      - uses: actions/cache@v4
-        with:
-          path: .cache/candidates.json
-          key: candidates-v1-${{ steps.week.outputs.w }}
-          restore-keys: candidates-v1-
-      - name: Spot generator (suggested spots from habitat maps, refreshed weekly)
-        run: node collector/candidates.mjs
       - name: Collect forecast, tides, water temp
         run: node collector/collect.mjs
       - uses: actions/configure-pages@v5
