@@ -1,0 +1,182 @@
+// Pure helpers for the collector. No network here, so they can be tested offline.
+
+export const TZ = 'America/Chicago';
+
+/* ---------- Time ---------- */
+
+// Local calendar date (YYYY-MM-DD) in the planner's time zone.
+export function localDate(ms, tz = TZ) {
+  const p = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(ms));
+  const g = (t) => p.find((x) => x.type === t).value;
+  return `${g('year')}-${g('month')}-${g('day')}`;
+}
+
+// UTC offset of the time zone at an instant, in minutes (Chicago: -360 in winter, -300 in summer).
+export function tzOffsetMin(ms, tz = TZ) {
+  const s = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'longOffset' }).formatToParts(new Date(ms))
+    .find((x) => x.type === 'timeZoneName').value; // "GMT-06:00"
+  const m = /GMT([+-])(\d{2}):?(\d{2})?/.exec(s);
+  if (!m) return 0;
+  return (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3] || 0));
+}
+
+// Epoch ms of local midnight that starts the given local date.
+export function localMidnightMs(dateStr, tz = TZ) {
+  const [y, mo, d] = dateStr.split('-').map(Number);
+  const guess = Date.UTC(y, mo - 1, d);
+  // Offset at that midnight (try twice in case the guess sits on the other side of a DST change).
+  let off = tzOffsetMin(guess, tz);
+  off = tzOffsetMin(guess - off * 60000, tz);
+  return guess - off * 60000;
+}
+
+// "2026-12-05 03:12" local wall time -> hours after local midnight of startDate.
+// Uses wall-clock arithmetic, so a DST change inside the week shifts later times by an hour (noted in README).
+export function localStampToH(stamp, startDate) {
+  const [date, time] = stamp.trim().split(/[ T]/);
+  const [y, mo, d] = date.split('-').map(Number);
+  const [hh, mm] = time.split(':').map(Number);
+  const [sy, smo, sd] = startDate.split('-').map(Number);
+  const days = (Date.UTC(y, mo - 1, d) - Date.UTC(sy, smo - 1, sd)) / 86400000;
+  return days * 24 + hh + mm / 60;
+}
+
+// ISO 8601 duration ("PT1H", "P1DT6H", "PT30M") -> hours.
+export function durationHours(iso) {
+  const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/.exec(iso);
+  if (!m) return 1;
+  return Number(m[1] || 0) * 24 + Number(m[2] || 0) + Number(m[3] || 0) / 60;
+}
+
+/* ---------- Geo ---------- */
+
+export function milesBetween(a, b) {
+  const R = 3958.8, rad = (x) => (x * Math.PI) / 180;
+  const dLat = rad(b[0] - a[0]), dLon = rad(b[1] - a[1]);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+// stations: [{id, name, lat, lng}] -> nearest first, with miles, within maxMi.
+export function nearestStations(stations, center, maxMi = 30) {
+  return stations
+    .filter((s) => Number.isFinite(+s.lat) && Number.isFinite(+s.lng))
+    .map((s) => ({ id: String(s.id), name: s.name, lat: +s.lat, lng: +s.lng, type: s.type, miles: milesBetween(center, [+s.lat, +s.lng]) }))
+    .filter((s) => s.miles <= maxMi)
+    .sort((a, b) => a.miles - b.miles);
+}
+
+/* ---------- NWS gridpoint data ---------- */
+
+const UNIT = {
+  'wmoUnit:km_h-1': (v) => v * 0.621371,
+  'wmoUnit:m_s-1': (v) => v * 2.23694,
+  'wmoUnit:degC': (v) => (v * 9) / 5 + 32,
+  'wmoUnit:degF': (v) => v,
+  'wmoUnit:mm': (v) => v / 25.4,
+  'wmoUnit:percent': (v) => v,
+  'wmoUnit:degree_(angle)': (v) => v,
+  'wmoUnit:Pa': (v) => v / 100
+};
+
+// Expand one NWS grid layer ({uom, values:[{validTime:"start/duration", value}]}) onto an hourly array.
+// mode 'hold' repeats the value over its interval; 'split' divides an amount (rain) across the interval's hours.
+export function expandLayer(layer, startMs, nHours, mode = 'hold') {
+  const out = new Array(nHours).fill(null);
+  if (!layer || !Array.isArray(layer.values)) return out;
+  const conv = UNIT[layer.uom] || ((v) => v);
+  for (const { validTime, value } of layer.values) {
+    if (value == null) continue;
+    const [start, dur] = validTime.split('/');
+    const h0 = (Date.parse(start) - startMs) / 3600000;
+    const len = Math.max(1, Math.round(durationHours(dur)));
+    const v = conv(value);
+    for (let k = 0; k < len; k++) {
+      const h = Math.round(h0) + k;
+      if (h >= 0 && h < nHours) out[h] = mode === 'split' ? v / len : v;
+    }
+  }
+  return out;
+}
+
+// Fill gaps: carry the nearest known value. Returns {values, filled} (filled = hours that were not in the source).
+export function fillGaps(arr) {
+  const vals = arr.slice();
+  let filled = 0;
+  const first = vals.findIndex((v) => v != null);
+  if (first < 0) return { values: vals, filled: vals.length, empty: true };
+  for (let i = 0; i < vals.length; i++) {
+    if (vals[i] == null) {
+      filled++;
+      vals[i] = i < first ? vals[first] : vals[i - 1];
+    }
+  }
+  return { values: vals, filled, empty: false };
+}
+
+// Turn NWS gridpoint properties into the engine's hourly contract plus daily rain.
+export function nwsToHourly(props, startMs, nHours = 168) {
+  const wind = expandLayer(props.windSpeed, startMs, nHours);
+  const gust = expandLayer(props.windGust, startMs, nHours);
+  const dir = expandLayer(props.windDirection, startMs, nHours);
+  const temp = expandLayer(props.temperature, startMs, nHours);
+  const sky = expandLayer(props.skyCover, startMs, nHours);
+  const pop = expandLayer(props.probabilityOfPrecipitation, startMs, nHours);
+  const qpf = expandLayer(props.quantitativePrecipitation, startMs, nHours, 'split');
+  const covered = wind.filter((v) => v != null).length;
+  const lastKnown = wind.reduce((acc, v, i) => (v != null ? i : acc), -1);
+  const W = fillGaps(wind), D = fillGaps(dir), T = fillGaps(temp), S = fillGaps(sky);
+  const hourly = [];
+  for (let h = 0; h < nHours; h++) {
+    hourly.push({
+      h,
+      windMph: round1(W.values[h]),
+      gustMph: gust[h] == null ? null : round1(gust[h]),
+      windFrom: round1(D.values[h]),
+      airF: round1(T.values[h]),
+      cloud: S.values[h] == null ? 0.5 : round2(S.values[h] / 100),
+      pressure: null, // not in NWS gridded data; engine treats as steady
+      known: wind[h] != null
+    });
+  }
+  const nDays = Math.floor(nHours / 24);
+  const rain = [];
+  for (let d = 0; d < nDays; d++) {
+    const p = pop.slice(d * 24, d * 24 + 24).filter((v) => v != null);
+    const q = qpf.slice(d * 24, d * 24 + 24).filter((v) => v != null);
+    rain.push({ pct: p.length ? Math.round(Math.max(...p)) : null, inches: q.length ? round2(q.reduce((s, v) => s + v, 0)) : null });
+  }
+  return { hourly, rain, coveredHours: covered, lastKnownHour: lastKnown, updateTime: props.updateTime || null };
+}
+
+/* ---------- NOAA CO-OPS ---------- */
+
+// predictions (interval=hilo, time_zone=lst_ldt) -> [{h, type, ft, t}]
+export function coopsHilo(predictions, startDate) {
+  return (predictions || [])
+    .map((p) => ({ h: round2(localStampToH(p.t, startDate)), type: p.type === 'H' ? 'H' : 'L', ft: round2(Number(p.v)), t: p.t }))
+    .filter((e) => Number.isFinite(e.ft))
+    .sort((a, b) => a.h - b.h);
+}
+
+/* ---------- Water temperature ---------- */
+
+// Day 0 is the gauge reading. Later days are projected from the air temperature trend and labeled as estimates.
+// Water follows the change in daily mean air temperature at a damped rate (0.3); the 0.3 is a GUESS for DJ to tune.
+export function projectWater(measuredF, hourly, nDays = 7, damp = 0.3) {
+  if (measuredF == null) return null;
+  const dayMean = (d) => {
+    const xs = hourly.slice(d * 24, d * 24 + 24).map((x) => x.airF).filter((v) => v != null);
+    return xs.length ? xs.reduce((s, v) => s + v, 0) / xs.length : null;
+  };
+  const base = dayMean(0);
+  const out = [];
+  for (let d = 0; d < nDays; d++) {
+    const m = dayMean(d);
+    out.push(d === 0 || base == null || m == null ? measuredF : round1(Math.min(90, Math.max(40, measuredF + damp * (m - base)))));
+  }
+  return out;
+}
+
+export const round1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
+export const round2 = (v) => (v == null ? null : Math.round(v * 100) / 100);

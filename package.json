@@ -1,0 +1,12 @@
+{
+  "name": "bay-planner",
+  "private": true,
+  "description": "Bay Spot Planner: pre-trip spot ranking for West Bay, San Luis Pass and East Matagorda",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "collect": "node collector/collect.mjs",
+    "demo": "node test/make-demo-data.mjs site/data/latest.json",
+    "serve": "python3 -m http.server 8000 --directory site"
+  }
+}

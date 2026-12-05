@@ -1,0 +1,348 @@
+{
+ "_readme": "SAMPLE spots and launches copied from the prototype. Invented, not surveyed. Replace with DJ's real launches and known spots (build step 3). x/y are 0-100 schematic positions only.",
+ "placeholder": true,
+ "launches": [
+  {
+   "id": "A",
+   "name": "Launch A (sample)",
+   "placeholder": true
+  },
+  {
+   "id": "B",
+   "name": "Launch B (sample)",
+   "placeholder": true
+  },
+  {
+   "id": "C",
+   "name": "Launch C (sample)",
+   "placeholder": true
+  },
+  {
+   "id": "D",
+   "name": "Launch D (sample)",
+   "placeholder": true
+  }
+ ],
+ "spots": [
+  {
+   "id": "WB1",
+   "area": "west_bay",
+   "name": "South-shore shell edge",
+   "type": "shell_edge",
+   "orientationDeg": 340,
+   "depthShallowFt": 2,
+   "depthDeepFt": 5,
+   "bottom": "shell",
+   "drain": 0,
+   "fetchMi": 5,
+   "launch": {
+    "id": "A",
+    "miles": 6
+   },
+   "vintage": 2024,
+   "x": 38,
+   "y": 68,
+   "sample": true
+  },
+  {
+   "id": "WB2",
+   "area": "west_bay",
+   "name": "South-shore cut mouth",
+   "type": "cut",
+   "orientationDeg": 0,
+   "depthShallowFt": 3,
+   "depthDeepFt": 6,
+   "bottom": "mud",
+   "drain": 0.6,
+   "fetchMi": 4,
+   "launch": {
+    "id": "A",
+    "miles": 5
+   },
+   "vintage": 2024,
+   "x": 24,
+   "y": 72,
+   "sample": true
+  },
+  {
+   "id": "WB3",
+   "area": "west_bay",
+   "name": "Mid-bay reef, north end",
+   "type": "shell_edge",
+   "orientationDeg": 225,
+   "depthShallowFt": 3,
+   "depthDeepFt": 5.5,
+   "bottom": "shell",
+   "drain": 0,
+   "fetchMi": 6,
+   "launch": {
+    "id": "A",
+    "miles": 9
+   },
+   "vintage": 2023,
+   "x": 52,
+   "y": 44,
+   "sample": true
+  },
+  {
+   "id": "WB4",
+   "area": "west_bay",
+   "name": "North-shore marsh drain",
+   "type": "drain_mouth",
+   "orientationDeg": 180,
+   "depthShallowFt": 1.5,
+   "depthDeepFt": 4,
+   "bottom": "mud",
+   "drain": 0.9,
+   "fetchMi": 3,
+   "launch": {
+    "id": "B",
+    "miles": 7
+   },
+   "vintage": 2022,
+   "x": 60,
+   "y": 20,
+   "sample": true
+  },
+  {
+   "id": "WB5",
+   "area": "west_bay",
+   "name": "Island-side point",
+   "type": "point",
+   "orientationDeg": 315,
+   "depthShallowFt": 2.5,
+   "depthDeepFt": 5.5,
+   "bottom": "mixed",
+   "drain": 0,
+   "fetchMi": 4.5,
+   "launch": {
+    "id": "A",
+    "miles": 9
+   },
+   "vintage": 2024,
+   "x": 78,
+   "y": 62,
+   "sample": true
+  },
+  {
+   "id": "WB6",
+   "area": "west_bay",
+   "name": "Back-lake pocket",
+   "type": "lee_pocket",
+   "orientationDeg": 90,
+   "depthShallowFt": 2,
+   "depthDeepFt": 4.5,
+   "bottom": "mud",
+   "drain": 0.2,
+   "fetchMi": 0.8,
+   "launch": {
+    "id": "A",
+    "miles": 4
+   },
+   "vintage": 2024,
+   "x": 12,
+   "y": 84,
+   "sample": true
+  },
+  {
+   "id": "SL1",
+   "area": "san_luis",
+   "name": "Pass basin drop-off",
+   "type": "flat_edge",
+   "orientationDeg": 45,
+   "depthShallowFt": 3.5,
+   "depthDeepFt": 6.5,
+   "bottom": "sand",
+   "drain": 0.2,
+   "fetchMi": 3.5,
+   "launch": {
+    "id": "C",
+    "miles": 2
+   },
+   "vintage": 2023,
+   "x": 30,
+   "y": 70,
+   "sample": true
+  },
+  {
+   "id": "SL2",
+   "area": "san_luis",
+   "name": "Bay-side gut",
+   "type": "cut",
+   "orientationDeg": 90,
+   "depthShallowFt": 3,
+   "depthDeepFt": 6,
+   "bottom": "mixed",
+   "drain": 0.7,
+   "fetchMi": 2.5,
+   "launch": {
+    "id": "C",
+    "miles": 3
+   },
+   "vintage": 2023,
+   "x": 48,
+   "y": 52,
+   "sample": true
+  },
+  {
+   "id": "SL3",
+   "area": "san_luis",
+   "name": "Grass flat edge",
+   "type": "flat_edge",
+   "orientationDeg": 270,
+   "depthShallowFt": 1.5,
+   "depthDeepFt": 4,
+   "bottom": "grass",
+   "drain": 0,
+   "fetchMi": 3,
+   "launch": {
+    "id": "C",
+    "miles": 6
+   },
+   "vintage": 2024,
+   "x": 70,
+   "y": 36,
+   "sample": true
+  },
+  {
+   "id": "SL4",
+   "area": "san_luis",
+   "name": "Channel point",
+   "type": "point",
+   "orientationDeg": 135,
+   "depthShallowFt": 3,
+   "depthDeepFt": 7,
+   "bottom": "sand",
+   "drain": 0,
+   "fetchMi": 3,
+   "launch": {
+    "id": "C",
+    "miles": 2.5
+   },
+   "vintage": 2022,
+   "x": 22,
+   "y": 82,
+   "sample": true
+  },
+  {
+   "id": "SL5",
+   "area": "san_luis",
+   "name": "Marsh cove pocket",
+   "type": "lee_pocket",
+   "orientationDeg": 0,
+   "depthShallowFt": 1.5,
+   "depthDeepFt": 4,
+   "bottom": "mud",
+   "drain": 0.3,
+   "fetchMi": 0.6,
+   "launch": {
+    "id": "C",
+    "miles": 5
+   },
+   "vintage": 2024,
+   "x": 80,
+   "y": 18,
+   "sample": true
+  },
+  {
+   "id": "EM1",
+   "area": "east_mat",
+   "name": "North-shore shell reef",
+   "type": "shell_edge",
+   "orientationDeg": 180,
+   "depthShallowFt": 2.5,
+   "depthDeepFt": 5,
+   "bottom": "shell",
+   "drain": 0,
+   "fetchMi": 6.5,
+   "launch": {
+    "id": "D",
+    "miles": 4
+   },
+   "vintage": 2023,
+   "x": 40,
+   "y": 30,
+   "sample": true
+  },
+  {
+   "id": "EM2",
+   "area": "east_mat",
+   "name": "Mud flat edge",
+   "type": "flat_edge",
+   "orientationDeg": 270,
+   "depthShallowFt": 1.5,
+   "depthDeepFt": 4,
+   "bottom": "mud",
+   "drain": 0,
+   "fetchMi": 5,
+   "launch": {
+    "id": "D",
+    "miles": 5
+   },
+   "vintage": 2024,
+   "x": 66,
+   "y": 48,
+   "sample": true
+  },
+  {
+   "id": "EM3",
+   "area": "east_mat",
+   "name": "Channel bank",
+   "type": "cut",
+   "orientationDeg": 0,
+   "depthShallowFt": 3,
+   "depthDeepFt": 8,
+   "bottom": "mixed",
+   "drain": 0.4,
+   "fetchMi": 1.5,
+   "launch": {
+    "id": "D",
+    "miles": 7
+   },
+   "vintage": 2022,
+   "x": 30,
+   "y": 80,
+   "sample": true
+  },
+  {
+   "id": "EM4",
+   "area": "east_mat",
+   "name": "River-mouth drain",
+   "type": "drain_mouth",
+   "orientationDeg": 270,
+   "depthShallowFt": 2,
+   "depthDeepFt": 5,
+   "bottom": "mud",
+   "drain": 1,
+   "fetchMi": 3,
+   "launch": {
+    "id": "D",
+    "miles": 9
+   },
+   "vintage": 2023,
+   "x": 84,
+   "y": 70,
+   "sample": true
+  },
+  {
+   "id": "EM5",
+   "area": "east_mat",
+   "name": "Wind-break cove",
+   "type": "lee_pocket",
+   "orientationDeg": 180,
+   "depthShallowFt": 2,
+   "depthDeepFt": 4.5,
+   "bottom": "mud",
+   "drain": 0.2,
+   "fetchMi": 0.8,
+   "launch": {
+    "id": "D",
+    "miles": 6
+   },
+   "vintage": 2024,
+   "x": 14,
+   "y": 22,
+   "sample": true
+  }
+ ]
+}

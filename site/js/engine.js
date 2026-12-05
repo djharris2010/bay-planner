@@ -1,0 +1,476 @@
+/* Spot Planner engine. Pure functions, no network, no DOM.
+ * Runs in a browser (window.Planner) or Node (require).
+ * Time is hours since the start of the forecast (number). The data provider converts real timestamps to this.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.Planner = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const rad = (d) => (d * Math.PI) / 180;
+  const angDiff = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
+  const mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0);
+
+  const COMPASS = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+  const dirName = (deg) => COMPASS[Math.round((((deg % 360) + 360) % 360) / 22.5) % 16];
+  const vecMeanDeg = (degs, weights) => {
+    let x = 0, y = 0;
+    degs.forEach((d, i) => { const w = weights ? weights[i] : 1; x += w * Math.sin(rad(d)); y += w * Math.cos(rad(d)); });
+    return ((Math.atan2(x, y) * 180) / Math.PI + 360) % 360;
+  };
+
+  /* ---------- Configuration (all editable in the UI) ---------- */
+  const DEFAULT_CONFIG = {
+    species: 'redfish',
+    weights: { depth: 18, shelter: 20, tide: 18, species: 14, thermal: 10, clarity: 10, forage: 8, front: 10, access: 6 },
+    // Placeholder thresholds. Set your own from experience with the boat; these are not safety guidance.
+    boat: { greenMph: 12, amberMph: 18 },
+    // Deep-side depth (ft) the model prefers, by water temperature (F).
+    depthTargets: [[52, 6.5], [58, 5.5], [65, 4.5], [999, 3.5]],
+    year: 2026
+  };
+
+  /* Species profiles, revised Dec 4 2026 after reading TPWD species pages and Texas Saltwater Fishing Magazine articles.
+   * Each rule is tagged in the spec as SOURCED (stated by a source), INFERRED (follows from sources but the number is ours)
+   * or GUESS (no source found). The numbers are still starting values for the trip log and DJ to correct.
+   * depthTargets: [[max water F, preferred deep-side depth ft]]. affinity, bottomFit, forage, frontFit are 0-1.
+   * coldGate: below this water temperature the listed feature types get their species fit multiplied down. */
+  const SPECIES = {
+    redfish: {
+      label: 'Redfish',
+      // SOURCED: 1-4 ft along edges with grass and soft mud, around oyster reefs, shoreline breaks (coves, points, jetties, pilings, guts). TPWD.
+      // SOURCED: in cold, deeper muddy holes, bayou bends and drain mouths; flats under 50 F rarely hold or feed reds. TSF Magazine (Johnsons, mid-coast).
+      depthTargets: [[50, 5.0], [58, 4.0], [65, 3.0], [999, 2.5]],
+      affinity: { drain_mouth: 1.0, cut: 0.9, shell_edge: 0.9, flat_edge: 0.9, point: 0.85, lee_pocket: 0.8 },
+      bottomFit: { mud: 1, shell: 0.95, grass: 0.9, mixed: 0.75, sand: 0.55 },
+      forage: { drain_mouth: 0.95, shell_edge: 0.85, cut: 0.8, flat_edge: 0.8, point: 0.7, lee_pocket: 0.7 },
+      claritySens: 0.6, exposureMult: 0.85,
+      coldGate: { below: 50, types: ['flat_edge'], mult: 0.6, text: 'Flats under 50F rarely hold or feed redfish; look at deeper mud holes and drains instead.' },
+      frontFit: {
+        pre:     { shell_edge: 0.9, point: 0.8, flat_edge: 0.9, drain_mouth: 0.85, cut: 0.7, lee_pocket: 0.5 },
+        post:    { lee_pocket: 0.9, cut: 0.8, drain_mouth: 0.8, shell_edge: 0.6, point: 0.5, flat_edge: 0.4 },
+        warming: { flat_edge: 0.9, drain_mouth: 0.85, shell_edge: 0.8, point: 0.75, cut: 0.7, lee_pocket: 0.6 },
+        stable:  { drain_mouth: 0.9, flat_edge: 0.9, shell_edge: 0.85, point: 0.8, cut: 0.75, lee_pocket: 0.6 }
+      },
+      caveat: 'Winter tides are weak and a north wind can drain the bay, leaving usual spots as mud flats. After a norther, redfish tend to hold along the bay shore near drains.',
+      note: { drain_mouth: 'Redfish stage at drain mouths and wait for bait to be pulled out.', flat_edge: 'Flat edges with grass or soft mud next to deeper water are classic redfish water.', shell_edge: 'Redfish are commonly found around oyster reefs.', lee_pocket: 'Protected creeks, back lakes and pockets hold redfish when it is rough or cold.', cut: 'Guts and cuts hold redfish and funnel bait.', point: 'Points are shoreline breaks that redfish gather at.' }
+    },
+    trout: {
+      label: 'Speckled trout',
+      // SOURCED: Galveston Bay guide (Hillman, TSF Magazine Dec 2025): mud and shell lined guts and ledges; congregate near live shell reefs as winter goes on;
+      //   a temperature drop into the mid to upper 40s pushes them deep; near deep water but not necessarily the deepest; after a front they can suspend along ledges.
+      // SOURCED: TPWD: dropoffs around grass flats, channels, oyster reefs; deep rivers, harbors, channels in very cold weather; best after a norther subsides.
+      depthTargets: [[50, 6.5], [58, 5.5], [65, 5.0], [999, 4.0]],
+      affinity: { shell_edge: 1.0, cut: 1.0, point: 0.8, lee_pocket: 0.7, flat_edge: 0.6, drain_mouth: 0.6 },
+      bottomFit: { shell: 1, grass: 0.9, mixed: 0.85, mud: 0.75, sand: 0.6 },
+      forage: { shell_edge: 0.9, cut: 0.8, point: 0.8, flat_edge: 0.8, drain_mouth: 0.65, lee_pocket: 0.65 },
+      claritySens: 1.2, exposureMult: 1.0,
+      coldGate: { below: 50, types: ['flat_edge'], mult: 0.5, text: 'Below about 50F trout leave shallow flats for deeper guts and ledges.' },
+      frontFit: {
+        pre:     { shell_edge: 0.95, point: 0.9, flat_edge: 0.8, drain_mouth: 0.7, cut: 0.8, lee_pocket: 0.5 },
+        post:    { cut: 1.0, lee_pocket: 0.75, shell_edge: 0.7, drain_mouth: 0.4, point: 0.4, flat_edge: 0.2 },
+        warming: { shell_edge: 0.9, point: 0.8, cut: 0.85, flat_edge: 0.75, drain_mouth: 0.6, lee_pocket: 0.55 },
+        stable:  { shell_edge: 0.9, cut: 0.85, point: 0.85, flat_edge: 0.8, drain_mouth: 0.6, lee_pocket: 0.55 }
+      },
+      caveat: 'Strong fronts push trout deep (a drop into the mid to upper 40s is the trigger a Galveston Bay guide cites). They are often best after a norther subsides and skies clear. Low tides and high pressure add to the deep move.',
+      note: { shell_edge: 'Trout congregate near live shell reefs and mud and shell lined ledges as winter goes on.', cut: 'Deeper guts and ledges hold trout when it turns cold, and fish can suspend along them after a front.', point: 'Points over shell or grass give trout moving water and bait.', flat_edge: 'Grass flats next to a drop-off can hold trout, mostly in warmer water.', lee_pocket: 'Back lakes and bayous with deep mud and shell structure hold bait and trout.', drain_mouth: 'Trout use drain mouths less than redfish do.' }
+    },
+    flounder: {
+      label: 'Flounder',
+      // SOURCED: TPWD: silt and clay bottoms; ambush from the mud; adults leave the bays for the Gulf in fall, a severe front triggers a mass exit;
+      //   best fishing Oct to Dec in channels and passes leading to the Gulf, after the first cold front; fish that stay spend winter in deep holes and channels.
+      // SOURCED: TPWD flounder rules 2026-27: bag limit 0 from Nov 1 to Dec 14, 5 fish and 15 in minimum otherwise.
+      depthTargets: [[52, 6.5], [58, 6.0], [65, 4.5], [999, 3.5]],
+      affinity: { cut: 1.0, drain_mouth: 0.75, point: 0.65, flat_edge: 0.5, shell_edge: 0.4, lee_pocket: 0.4 },
+      bottomFit: { mud: 1, sand: 0.8, mixed: 0.7, shell: 0.4, grass: 0.4 },
+      forage: { cut: 0.9, drain_mouth: 0.9, flat_edge: 0.7, point: 0.7, shell_edge: 0.5, lee_pocket: 0.5 },
+      claritySens: 0.4, exposureMult: 0.9,
+      frontFit: {
+        pre:     { cut: 0.9, drain_mouth: 0.8, flat_edge: 0.6, point: 0.6, shell_edge: 0.4, lee_pocket: 0.4 },
+        post:    { cut: 0.9, drain_mouth: 0.5, lee_pocket: 0.4, point: 0.4, shell_edge: 0.4, flat_edge: 0.3 },
+        warming: { cut: 0.9, drain_mouth: 0.75, flat_edge: 0.6, point: 0.6, shell_edge: 0.4, lee_pocket: 0.4 },
+        stable:  { cut: 0.9, drain_mouth: 0.8, point: 0.65, flat_edge: 0.6, shell_edge: 0.4, lee_pocket: 0.4 }
+      },
+      caveat: 'TPWD lists a recreational bag limit of 0 for flounder from Nov 1 to Dec 14 (2026-27 rules), so check the dates and rules before keeping any. Most adults leave the bays for the Gulf in fall and gather in the channels and passes; ranking inside the bay in December is low confidence.',
+      note: { cut: 'Flounder gather in channels, passes and deep guts in the cold months.', drain_mouth: 'Flounder ambush bait from the mud at the edge of a drain mouth.', point: 'Mud or sand points can hold flounder.', flat_edge: 'Mud flat edges next to a drop can hold flounder, mostly before the fall migration.', shell_edge: 'Flounder favor silt and clay over shell.', lee_pocket: 'Quiet pockets hold flounder less than moving water.' }
+    },
+    drum: {
+      label: 'Black drum',
+      // SOURCED: TPWD: wide habitat from sand flats and muddy sloughs to deep Gulf water; drawn to freshwater runoff; feeds on the bottom (crabs, mollusks, worms);
+      //   in cold months uses deeper water, channels, channel slopes, open bays; large fish gather in deeper bays, around Gulf jetties and channels before Feb to Apr spawning.
+      // GUESS: oyster shell preference (the TPWD page does not mention reefs).
+      depthTargets: [[52, 6.5], [58, 6.0], [65, 4.5], [999, 3.5]],
+      affinity: { cut: 1.0, drain_mouth: 0.85, shell_edge: 0.85, point: 0.7, flat_edge: 0.7, lee_pocket: 0.6 },
+      bottomFit: { mud: 0.9, sand: 0.85, shell: 0.85, mixed: 0.8, grass: 0.5 },
+      forage: { shell_edge: 0.9, cut: 0.8, drain_mouth: 0.85, point: 0.75, flat_edge: 0.7, lee_pocket: 0.6 },
+      claritySens: 0.3, exposureMult: 0.8,
+      frontFit: {
+        pre:     { shell_edge: 0.9, cut: 0.85, drain_mouth: 0.8, point: 0.75, flat_edge: 0.7, lee_pocket: 0.5 },
+        post:    { cut: 1.0, shell_edge: 0.75, lee_pocket: 0.6, point: 0.5, drain_mouth: 0.5, flat_edge: 0.3 },
+        warming: { cut: 0.9, shell_edge: 0.85, flat_edge: 0.7, point: 0.75, drain_mouth: 0.75, lee_pocket: 0.55 },
+        stable:  { cut: 0.9, shell_edge: 0.9, point: 0.75, drain_mouth: 0.8, flat_edge: 0.7, lee_pocket: 0.55 }
+      },
+      caveat: 'Black drum use many habitats, so the sample structure separates them poorly. Large fish gather near channels and jetties before spawning in Feb to Apr.',
+      note: { cut: 'In cold months drum use channels, channel slopes and deeper guts.', drain_mouth: 'Drum are drawn to freshwater runoff and muddy sloughs, and feed on the crabs and worms there.', shell_edge: 'Shell edges hold the crabs and mollusks drum eat.', point: 'Points give drum a current break and food.', flat_edge: 'Sand flats and muddy sloughs can hold drum.', lee_pocket: 'Protected muddy pockets are secondary water for drum.' }
+    },
+    sheepshead: {
+      label: 'Sheepshead',
+      // SOURCED: TPWD: adults live near pilings and rocks and graze barnacles and small shellfish; hard bottoms like jetties, rock piles and reefs; spawn Feb to Mar near jetties, rock piles, reefs.
+      // SOURCED: TSF Magazine: old pilings in ship channels, riprap, rock piles, jetty walls in the cold months.
+      // LIMIT: the engine has no piling, jetty or rock feature type yet, so natural types are scored low on purpose.
+      depthTargets: [[52, 7.0], [58, 6.0], [65, 5.0], [999, 4.0]],
+      affinity: { shell_edge: 0.6, point: 0.6, cut: 0.5, drain_mouth: 0.3, lee_pocket: 0.3, flat_edge: 0.2 },
+      bottomFit: { shell: 0.8, mixed: 0.6, sand: 0.4, mud: 0.3, grass: 0.2 },
+      forage: { shell_edge: 0.8, point: 0.7, cut: 0.6, flat_edge: 0.4, drain_mouth: 0.4, lee_pocket: 0.4 },
+      claritySens: 0.5, exposureMult: 0.9,
+      frontFit: {
+        pre:     { shell_edge: 0.8, point: 0.75, cut: 0.6, flat_edge: 0.3, drain_mouth: 0.4, lee_pocket: 0.3 },
+        post:    { shell_edge: 0.75, point: 0.6, cut: 0.7, lee_pocket: 0.4, drain_mouth: 0.3, flat_edge: 0.2 },
+        warming: { shell_edge: 0.85, point: 0.75, cut: 0.65, flat_edge: 0.3, drain_mouth: 0.4, lee_pocket: 0.4 },
+        stable:  { shell_edge: 0.85, point: 0.75, cut: 0.65, flat_edge: 0.3, drain_mouth: 0.4, lee_pocket: 0.4 }
+      },
+      caveat: 'Sheepshead are a hard-structure fish: pilings, jetty rocks, riprap, rock piles and reefs. The sample data has none of these, so this ranking is not reliable until real structure is loaded.',
+      note: { shell_edge: 'Oyster shell is hard bottom with barnacles, the closest thing in this data to what sheepshead feed on.', point: 'Hard points are the nearest match to the pilings and rock that sheepshead hold on.' }
+    }
+  };
+  const SPECIES_LIST = Object.keys(SPECIES);
+  const speciesOf = (cfg) => SPECIES[(cfg && cfg.species) || 'redfish'] || SPECIES.redfish;
+
+  const FACTOR_LABELS = {
+    species: 'Species fit',
+    depth: 'Depth fit', shelter: 'Wind shelter', tide: 'Tide movement', thermal: 'Warming',
+    clarity: 'Water clarity', forage: 'Bait habitat', front: 'Front timing', access: 'Access'
+  };
+
+  /* ---------- Window building ---------- */
+  const WINDOWS = { dawn: [6, 9], midday: [10, 13], afternoon: [14, 17] };
+
+  // hourly: [{h, windMph, windFrom, airF, cloud, pressure}], h = 0..N-1
+  function detectFronts(hourly) {
+    const fronts = [];
+    for (let i = 6; i < hourly.length - 12; i++) {
+      const prev = hourly.slice(i - 6, i), next = hourly.slice(i, i + 3);
+      const prevDir = vecMeanDeg(prev.map((p) => p.windFrom));
+      const nextDir = vecMeanDeg(next.map((p) => p.windFrom));
+      const southerly = prevDir >= 90 && prevDir <= 270;
+      const northerly = nextDir >= 290 || nextDir <= 70;
+      const nextWind = mean(next.map((p) => p.windMph));
+      const minNext = Math.min(...hourly.slice(i, i + 12).map((p) => p.airF));
+      const drop = hourly[i - 1].airF - minNext;
+      if (southerly && northerly && nextWind >= 12 && drop >= 6) {
+        if (!fronts.length || i - fronts[fronts.length - 1] > 18) fronts.push(i);
+      }
+    }
+    return fronts;
+  }
+
+  function tideAt(t, tides) {
+    if (!tides || !tides.length) return { stage: 'unknown', rangeFt: 0, ft: 0 };
+    let e0 = null, e1 = null;
+    for (let i = 0; i < tides.length - 1; i++) {
+      if (tides[i].h <= t && t < tides[i + 1].h) { e0 = tides[i]; e1 = tides[i + 1]; break; }
+    }
+    if (!e0) return { stage: 'slack', rangeFt: 0.5, ft: 0 };
+    const stage = Math.min(t - e0.h, e1.h - t) < 0.75 ? 'slack' : e0.type === 'H' ? 'falling' : 'rising';
+    const f = (t - e0.h) / (e1.h - e0.h);
+    const ft = e0.ft + (e1.ft - e0.ft) * (0.5 - 0.5 * Math.cos(Math.PI * f));
+    return { stage, rangeFt: Math.abs(e0.ft - e1.ft), ft };
+  }
+
+  function buildDays(forecast, opts) {
+    const { hourly, tides, waterF } = forecast;
+    const fronts = detectFronts(hourly);
+    const fishWin = (opts && opts.fishingWindow) || [6, 17];
+    const nDays = Math.floor(hourly.length / 24);
+    const days = [];
+    for (let d = 0; d < nDays; d++) {
+      const dayHours = hourly.slice(d * 24, d * 24 + 24);
+      const day = { index: d, windows: {} };
+      Object.entries(WINDOWS).forEach(([name, [a, b]]) => {
+        const hrs = hourly.slice(d * 24 + a, d * 24 + b + 1);
+        const t = d * 24 + (a + b) / 2;
+        const ts = tideAt(t, tides);
+        const before = hourly[Math.max(0, d * 24 + a - 6)];
+        const pa = hourly[d * 24 + a].pressure, pb = before.pressure;
+        const dp = pa == null || pb == null ? 0 : pa - pb; // no pressure data: trend reads steady, not guessed
+        const lastFront = fronts.filter((f) => f <= t).pop();
+        const nextFront = fronts.find((f) => f > t);
+        const sinceFront = lastFront != null && t - lastFront <= 96 ? t - lastFront : null;
+        const toFront = nextFront != null && nextFront - t <= 24 ? nextFront - t : null;
+        const w = mean(hrs.map((x) => x.windMph));
+        day.windows[name] = {
+          day: d, window: name,
+          windMph: w,
+          gustMph: Math.max(...hrs.map((x) => x.windMph)) * 1.3,
+          windFromDeg: vecMeanDeg(hrs.map((x) => x.windFrom), hrs.map((x) => x.windMph)),
+          airF: mean(hrs.map((x) => x.airF)),
+          cloud: mean(hrs.map((x) => x.cloud)),
+          waterF: waterF[Math.min(d, waterF.length - 1)],
+          tideStage: ts.stage, tideRangeFt: ts.rangeFt,
+          pressureTrend: dp <= -1.5 ? 'falling' : dp >= 1.5 ? 'rising' : 'steady',
+          hoursSinceFront: sinceFront, hoursToFront: toFront,
+          phase: frontPhase(sinceFront, toFront),
+          horizonDays: d
+        };
+      });
+      const winds = dayHours.filter((_, i) => i >= 6 && i <= 17);
+      const dirs = winds.map((x) => x.windFrom), spd = winds.map((x) => x.windMph);
+      day.summary = {
+        windMaxMph: Math.max(...spd), windAvgMph: mean(spd), windFromDeg: vecMeanDeg(dirs, spd),
+        hiF: Math.max(...dayHours.map((x) => x.airF)), loF: Math.min(...dayHours.map((x) => x.airF)),
+        waterF: waterF[Math.min(d, waterF.length - 1)],
+        frontToday: fronts.some((f) => f >= d * 24 && f < d * 24 + 24),
+        tide: tideDay(tides, d, fishWin, dayHours),
+        boat: boatStatus(Math.max(...spd), opts && opts.boat ? opts.boat : DEFAULT_CONFIG.boat)
+      };
+      days.push(day);
+    }
+    return { days, fronts };
+  }
+
+  /* ---------- Tide-day highlight (added Dec 5, 2026; rule decided by DJ) ----------
+   * Highlight days with two highs and two lows (four tide changes) in the NOAA hilo predictions.
+   * The tag leads with the number of changes and the hours of moving water in the fishing window;
+   * the day's largest high-to-low range is shown second. No score weight: tide movement (18) already covers it.
+   * tides: [{h, type: 'H'|'L', ft}], h = hours from forecast start. Returns null when no tide data. */
+  const SLACK_HRS = 0.75;
+  function tideDay(tides, d, fishWin, dayHours) {
+    if (!tides || !tides.length) return null;
+    const t0 = d * 24, t1 = t0 + 24;
+    const events = tides.filter((e) => e.h >= t0 && e.h < t1);
+    // Without a prediction on both sides of the day we cannot measure it fully.
+    const covered = tides[0].h <= t0 && tides[tides.length - 1].h >= t1;
+    if (!events.length && !covered) return null;
+    const highs = events.filter((e) => e.type === 'H').length, lows = events.length - highs;
+    // Largest high-to-low swing between turns inside the day. With fewer than two turns in the day,
+    // use the swings into and out of it.
+    let rangeFt = 0;
+    const swing = (i) => Math.abs(tides[i + 1].ft - tides[i].ft);
+    if (events.length >= 2) {
+      const i0 = tides.indexOf(events[0]);
+      for (let i = i0; i < i0 + events.length - 1; i++) rangeFt = Math.max(rangeFt, swing(i));
+    } else {
+      const k = tides.findIndex((e) => e.h >= t0);
+      for (let i = Math.max(0, k - 1); i <= Math.min(tides.length - 2, k + events.length - 1); i++) rangeFt = Math.max(rangeFt, swing(i));
+    }
+    rangeFt = Math.round(rangeFt * 100) / 100;
+    // Hours of moving water in the fishing window: each hour whose midpoint is more than 45 min from a turn.
+    const [a, b] = fishWin;
+    let moving = 0;
+    for (let hr = a; hr <= b; hr++) {
+      const t = t0 + hr + 0.5;
+      const near = tides.some((e) => Math.abs(e.h - t) < SLACK_HRS);
+      const inside = tides[0].h <= t && tides[tides.length - 1].h >= t;
+      if (inside && !near) moving += 1;
+    }
+    // Strong northerly wind (front) can push water out and erase predicted movement. Rule of thumb, not a measured offset.
+    let northBlow = false;
+    if (dayHours && dayHours.length) {
+      const strongN = dayHours.filter((x) => (x.windFrom >= 290 || x.windFrom <= 70) && x.windMph >= 15).length;
+      northBlow = strongN >= 6;
+    }
+    return {
+      changes: events.length, highs, lows, rangeFt,
+      movingHrs: moving, windowHrs: b - a + 1,
+      fourTide: highs >= 2 && lows >= 2,
+      northBlow
+    };
+  }
+
+  function frontPhase(sinceFront, toFront) {
+    if (toFront != null && toFront <= 18) return 'pre';
+    if (sinceFront != null && sinceFront < 24) return 'post';
+    if (sinceFront != null && sinceFront < 72) return 'warming';
+    return 'stable';
+  }
+
+  function boatStatus(windMph, boat) {
+    if (windMph <= boat.greenMph) return 'go';
+    if (windMph <= boat.amberMph) return 'caution';
+    return 'stay';
+  }
+
+  /* ---------- Scoring ---------- */
+  const TIDE_RESPONSE = {
+    drain_mouth: { falling: 1.0, rising: 0.4, slack: 0.25 },
+    cut:         { falling: 0.9, rising: 0.9, slack: 0.3 },
+    shell_edge:  { falling: 0.8, rising: 0.8, slack: 0.45 },
+    point:       { falling: 0.8, rising: 0.8, slack: 0.4 },
+    flat_edge:   { falling: 0.6, rising: 0.85, slack: 0.4 },
+    lee_pocket:  { falling: 0.6, rising: 0.6, slack: 0.5 }
+  };
+  const FORAGE_BASE = { drain_mouth: 0.9, shell_edge: 0.8, cut: 0.75, point: 0.7, flat_edge: 0.65, lee_pocket: 0.6 };
+  const FRONT_FIT = {
+    pre:     { shell_edge: 0.9, point: 0.85, flat_edge: 0.85, drain_mouth: 0.8, cut: 0.7, lee_pocket: 0.4 },
+    post:    { lee_pocket: 1.0, cut: 0.8, shell_edge: 0.7, drain_mouth: 0.6, point: 0.5, flat_edge: 0.3 },
+    warming: { flat_edge: 0.9, shell_edge: 0.85, point: 0.8, drain_mouth: 0.7, cut: 0.7, lee_pocket: 0.5 },
+    stable:  { flat_edge: 0.8, shell_edge: 0.8, point: 0.75, drain_mouth: 0.75, cut: 0.65, lee_pocket: 0.5 }
+  };
+  const BOTTOM_HEAT = { mud: 1, sand: 0.6, mixed: 0.6, shell: 0.45, grass: 0.45 };
+  const WINDOW_HEAT = { dawn: 0.2, midday: 0.8, afternoon: 1 };
+  const TYPE_LABEL = {
+    drain_mouth: 'Drain mouth', cut: 'Cut / gut', shell_edge: 'Shell edge', point: 'Point',
+    flat_edge: 'Flat edge', lee_pocket: 'Lee pocket'
+  };
+
+  function depthTarget(waterF, config, phase) {
+    const targets = speciesOf(config).depthTargets;
+    const row = targets.find(([max]) => waterF <= max) || targets[targets.length - 1];
+    return row[1] + (phase === 'post' ? 1 : 0);
+  }
+
+  function factors(spot, c, config) {
+    const cfg = config || DEFAULT_CONFIG;
+    const f = {};
+    const x = {}; // intermediate values for explanations
+
+    // depth
+    const target = depthTarget(c.waterF, cfg, c.phase);
+    const fit = Math.exp(-Math.pow((spot.depthDeepFt - target) / 2.2, 2));
+    const grad = clamp((spot.depthDeepFt - spot.depthShallowFt) / 3);
+    f.depth = 0.7 * fit + 0.3 * grad;
+    x.target = target;
+
+    // shelter
+    const onshore = Math.max(0, Math.cos(rad(angDiff(c.windFromDeg, spot.orientationDeg))));
+    const ff = clamp(spot.fetchMi / 4);
+    const sp = speciesOf(cfg);
+    const exposure = onshore * clamp(c.windMph / 22) * (0.4 + 0.6 * ff) * sp.exposureMult;
+    f.shelter = 1 - exposure;
+    x.onshore = onshore;
+
+    // tide
+    if (c.tideStage === 'unknown') f.tide = null; // no tide data loaded: left out of the score, not guessed
+    else {
+      const resp = TIDE_RESPONSE[spot.type][c.tideStage];
+      const rangeF = 0.5 + 0.5 * clamp(c.tideRangeFt / 1.5);
+      const drainBoost = spot.type === 'drain_mouth' || spot.type === 'cut' ? 0.8 + 0.2 * (spot.drain || 0) : 1;
+      f.tide = clamp(resp * rangeF * drainBoost);
+    }
+
+    // thermal
+    if (c.waterF >= 64) f.thermal = 0.5;
+    else {
+      const sun = 1 - clamp(c.cloud);
+      const shallow = spot.depthShallowFt <= 3 ? 1 : 0.5;
+      f.thermal = clamp(BOTTOM_HEAT[spot.bottom] * sun * shallow * WINDOW_HEAT[c.window]);
+    }
+
+    // clarity
+    const dirt = onshore * clamp(c.windMph / 18);
+    const soft = spot.bottom === 'mud' ? 1 : spot.bottom === 'sand' || spot.bottom === 'mixed' ? 0.7 : 0.3;
+    f.clarity = clamp(1 - 0.7 * sp.claritySens * dirt * soft);
+
+    // species fit: feature type plus bottom, for the chosen species
+    f.species = clamp(0.65 * sp.affinity[spot.type] + 0.35 * sp.bottomFit[spot.bottom]);
+    x.coldGated = false;
+    if (sp.coldGate && c.waterF < sp.coldGate.below && sp.coldGate.types.indexOf(spot.type) >= 0) { f.species = clamp(f.species * sp.coldGate.mult); x.coldGated = true; }
+
+    // forage
+    f.forage = clamp(sp.forage[spot.type] + (spot.bottom === 'grass' ? 0.1 : 0) + (spot.bottom === 'shell' ? 0.05 : 0));
+
+    // front
+    f.front = sp.frontFit[c.phase][spot.type];
+
+    // access
+    const miles = spot.launch.miles;
+    const base = 1 - clamp((miles - 2) / 16);
+    const boat = cfg.boat;
+    const runRisk = clamp((c.windMph - boat.greenMph) / Math.max(1, boat.amberMph + 4 - boat.greenMph)) * clamp(miles / 12);
+    f.access = base * (1 - 0.5 * runRisk);
+    x.runRisk = runRisk;
+
+    return { f, x };
+  }
+
+  // log entries: [{spotType, result}] result 0 none, 1 fish, 2 good
+  function typeBias(log, species) {
+    const out = {};
+    (log || []).filter((e) => !species || !e.species || e.species === species).forEach((e) => {
+      const b = out[e.spotType] || (out[e.spotType] = { trips: 0, hits: 0 });
+      b.trips += 1; if (e.result >= 1) b.hits += 1;
+    });
+    Object.values(out).forEach((b) => {
+      b.rate = (b.hits + 1) / (b.trips + 2);
+      b.mult = clamp(1 + 0.3 * (b.rate - 0.5), 0.85, 1.15);
+    });
+    return out;
+  }
+
+  function scoreSpot(spot, cond, config, bias) {
+    const cfg = config || DEFAULT_CONFIG;
+    const { f, x } = factors(spot, cond, cfg);
+    const W = cfg.weights;
+    const used = Object.keys(W).filter((k) => f[k] != null);
+    const sumW = used.reduce((s, k) => s + W[k], 0) || 1;
+    let raw = 0;
+    const parts = {};
+    Object.keys(W).forEach((k) => {
+      if (f[k] == null) { parts[k] = { value: null, weight: 0, points: 0, missing: true }; return; }
+      parts[k] = { value: f[k], weight: W[k], points: (W[k] * f[k] / sumW) * 100 };
+      raw += parts[k].points;
+    });
+    const mult = bias && bias[spot.type] ? bias[spot.type].mult : 1;
+    const score = clamp((raw * mult) / 100) * 100;
+    const age = Math.max(0, cfg.year - spot.vintage);
+    const conf = clamp(1 - 0.08 * cond.horizonDays - 0.07 * age);
+    return {
+      spot, score, raw, mult, parts,
+      confidence: conf >= 0.75 ? 'High' : conf >= 0.55 ? 'Medium' : 'Low',
+      confidenceValue: conf, dataAgeYears: age,
+      why: explain(spot, cond, f, x, cfg),
+      warn: warnings(spot, cond, x, cfg)
+    };
+  }
+
+  function explain(spot, c, f, x, cfg) {
+    const out = [];
+    const wind = `${Math.round(c.windMph)} mph ${dirName(c.windFromDeg)}`;
+    const faces = dirName(spot.orientationDeg);
+    if (c.windMph >= 8 && f.shelter >= 0.75) out.push({ k: 'shelter', t: `Sheltered from the ${wind} wind; its open water faces ${faces}.` });
+    if (f.shelter < 0.45) out.push({ k: 'shelter', t: `Exposed. Open water faces ${faces}, into the ${wind} wind.`, neg: true });
+    const spn = speciesOf(cfg);
+    if (x.coldGated) out.push({ k: 'species', t: spn.coldGate.text, neg: true });
+    if (f.species >= 0.8 && spn.note[spot.type]) out.push({ k: 'species', t: spn.note[spot.type] });
+    if (f.tide == null) { /* no tide data: nothing to say */ }
+    else if (f.tide >= 0.75) {
+      const t = spot.type === 'drain_mouth' ? (c.tideStage === 'falling' ? 'Falling tide pulls bait out of the drain.' : 'Moving water at the drain mouth.')
+        : spot.type === 'cut' ? 'Moving water funnels bait through the cut.'
+        : `${c.tideStage === 'rising' ? 'Rising' : 'Falling'} tide keeps bait moving along the edge.`;
+      out.push({ k: 'tide', t });
+    } else if (f.tide < 0.4) out.push({ k: 'tide', t: 'Slack or weak tide here; expect a slow bite.', neg: true });
+    if (f.depth >= 0.75) out.push({ k: 'depth', t: `${spot.depthDeepFt} ft on the deep side next to ${spot.depthShallowFt} ft shallows, a good fit for ${Math.round(c.waterF)}°F water.` });
+    else if (f.depth < 0.4) out.push({ k: 'depth', t: `Depth is a poor match for ${Math.round(c.waterF)}°F water (model prefers about ${x.target} ft on the deep side).`, neg: true });
+    if (c.waterF < 64 && f.thermal >= 0.55) out.push({ k: 'thermal', t: `Dark ${spot.bottom} bottom in shallow water warms first in the sun.` });
+    if (f.clarity < 0.55) out.push({ k: 'clarity', t: `Onshore wind will stain the water over ${spot.bottom}.`, neg: true });
+    const ph = { pre: 'Pre-front feeding window.', post: 'Right after a front: fish tend to hold deep and sheltered.', warming: 'Warming trend after a front: shallow edges next to deep water.', stable: 'Stable pattern; edges and flats are fair game.' }[c.phase];
+    if (f.front >= 0.8 || f.front <= 0.4) out.push({ k: 'front', t: ph, neg: f.front <= 0.4 });
+    if (f.access < 0.4) out.push({ k: 'access', t: `Long run (${spot.launch.miles} mi from ${spot.launch.name}).`, neg: true });
+    // order: positives first, keep 4
+    const pos = out.filter((o) => !o.neg), neg = out.filter((o) => o.neg);
+    return pos.slice(0, 3).concat(neg.slice(0, 2));
+  }
+
+  function warnings(spot, c, x, cfg) {
+    const w = [];
+    const s = boatStatus(c.windMph, cfg.boat);
+    if (s === 'stay') w.push(`Wind at ${Math.round(c.windMph)} mph is above your stay-home line (${cfg.boat.amberMph} mph).`);
+    else if (s === 'caution' && spot.launch.miles > 6) w.push(`Caution: ${spot.launch.miles} mi run in ${Math.round(c.windMph)} mph wind.`);
+    return w;
+  }
+
+  function rankSpots(spots, cond, config, bias, n) {
+    const cfg = config || DEFAULT_CONFIG;
+    const scored = spots.map((s) => scoreSpot(s, cond, cfg, bias));
+    scored.sort((a, b) => b.score - a.score);
+    return typeof n === 'number' ? scored.slice(0, n) : scored;
+  }
+
+  return {
+    DEFAULT_CONFIG, FACTOR_LABELS, TYPE_LABEL, WINDOWS, SPECIES, SPECIES_LIST,
+    detectFronts, tideAt, tideDay, buildDays, boatStatus, typeBias,
+    scoreSpot, rankSpots, dirName, vecMeanDeg, angDiff
+  };
+});
