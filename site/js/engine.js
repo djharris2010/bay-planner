@@ -55,7 +55,7 @@
         warming: { flat_edge: 0.9, drain_mouth: 0.85, shell_edge: 0.8, point: 0.75, cut: 0.7, lee_pocket: 0.6 },
         stable:  { drain_mouth: 0.9, flat_edge: 0.9, shell_edge: 0.85, point: 0.8, cut: 0.75, lee_pocket: 0.6 }
       },
-      caveat: 'Winter tides are weak and a north wind can drain the bay, leaving usual spots as mud flats. After a norther, redfish tend to hold along the bay shore near drains.',
+      caveat: 'Winter tides are weak and a north wind can drain the bay, leaving usual spots as mud flats. After a norther, redfish tend to hold along the bay shore near drains. Bull reds stage at passes, jetties and Gulf beaches Aug to Nov to spawn, best at dusk.',
       note: { drain_mouth: 'Redfish stage at drain mouths and wait for bait to be pulled out.', flat_edge: 'Flat edges with grass or soft mud next to deeper water are classic redfish water.', shell_edge: 'Redfish are commonly found around oyster reefs.', lee_pocket: 'Protected creeks, back lakes and pockets hold redfish when it is rough or cold.', cut: 'Guts and cuts hold redfish and funnel bait.', point: 'Points are shoreline breaks that redfish gather at.' }
     },
     trout: {
@@ -75,7 +75,7 @@
         warming: { shell_edge: 0.9, point: 0.8, cut: 0.85, flat_edge: 0.75, drain_mouth: 0.6, lee_pocket: 0.55 },
         stable:  { shell_edge: 0.9, cut: 0.85, point: 0.85, flat_edge: 0.8, drain_mouth: 0.6, lee_pocket: 0.55 }
       },
-      caveat: 'Strong fronts push trout deep (a drop into the mid to upper 40s is the trigger a Galveston Bay guide cites). They are often best after a norther subsides and skies clear. Low tides and high pressure add to the deep move.',
+      caveat: 'Strong fronts push trout deep (a drop into the mid to upper 40s is the trigger a Galveston Bay guide cites). They are often best after a norther subsides and skies clear. Low tides and high pressure add to the deep move. Spawn runs Apr to Aug, peak Apr to May, at dusk on deep channel and grass-bed edges. At night trout move about 3.6 times faster than by day and shift to bare bottom (Aransas telemetry, Moulton et al. 2017).',
       note: { shell_edge: 'Trout congregate near live shell reefs and mud and shell lined ledges as winter goes on.', cut: 'Deeper guts and ledges hold trout when it turns cold, and fish can suspend along them after a front.', point: 'Points over shell or grass give trout moving water and bait.', flat_edge: 'Grass flats next to a drop-off can hold trout, mostly in warmer water.', lee_pocket: 'Back lakes and bayous with deep mud and shell structure hold bait and trout.', drain_mouth: 'Trout use drain mouths less than redfish do.' }
     },
     flounder: {
@@ -96,7 +96,7 @@
         warming: { cut: 0.9, drain_mouth: 0.75, flat_edge: 0.6, point: 0.6, shell_edge: 0.4, lee_pocket: 0.4 },
         stable:  { cut: 0.9, drain_mouth: 0.8, point: 0.65, flat_edge: 0.6, shell_edge: 0.4, lee_pocket: 0.4 }
       },
-      caveat: 'TPWD lists a recreational bag limit of 0 for flounder from Nov 1 to Dec 14 (2026-27 rules), so check the dates and rules before keeping any. Most adults leave the bays for the Gulf in fall and gather in the channels and passes; ranking inside the bay in December is low confidence.',
+      caveat: 'Release only Nov 1 to Dec 14 (TPWD bag limit 0, 2026-27 rules). Galveston Bay telemetry (Steffen et al. 2023) puts the fall run out through Bolivar Roads at its peak in mid to late December, and 18% of tagged big females stayed all winter, so channels and cuts toward the passes are the December and January spots. Night: on dark, calm nights flounder feed in the shallows (TPWD).',
       note: { cut: 'Flounder gather in channels, passes and deep guts in the cold months.', drain_mouth: 'Flounder ambush bait from the mud at the edge of a drain mouth.', point: 'Mud or sand points can hold flounder.', flat_edge: 'Mud flat edges next to a drop can hold flounder, mostly before the fall migration.', shell_edge: 'Flounder favor silt and clay over shell.', lee_pocket: 'Quiet pockets hold flounder less than moving water.' }
     },
     drum: {
@@ -115,7 +115,7 @@
         warming: { cut: 0.9, shell_edge: 0.85, flat_edge: 0.7, point: 0.75, drain_mouth: 0.75, lee_pocket: 0.55 },
         stable:  { cut: 0.9, shell_edge: 0.9, point: 0.75, drain_mouth: 0.8, flat_edge: 0.7, lee_pocket: 0.55 }
       },
-      caveat: 'Black drum use many habitats, so the sample structure separates them poorly. Large fish gather near channels and jetties before spawning in Feb to Apr.',
+      caveat: 'Black drum use many habitats. Large fish gather near channels and jetties before spawning, Feb to Mar at about 64 to 72 F. Mid-bay oyster reefs rate above shoreline shell: TPWD gill nets in East Matagorda found drum an indicator species of mid-bay reefs (Balboa et al. 2024); the exact weights are our inference, not sourced.',
       note: { cut: 'In cold months drum use channels, channel slopes and deeper guts.', drain_mouth: 'Drum are drawn to freshwater runoff and muddy sloughs, and feed on the crabs and worms there.', shell_edge: 'Shell edges hold the crabs and mollusks drum eat.', point: 'Points give drum a current break and food.', flat_edge: 'Sand flats and muddy sloughs can hold drum.', lee_pocket: 'Protected muddy pockets are secondary water for drum.' }
     },
     sheepshead: {
@@ -134,10 +134,23 @@
         warming: { shell_edge: 0.85, point: 0.75, cut: 0.65, flat_edge: 0.3, drain_mouth: 0.4, lee_pocket: 0.4 },
         stable:  { shell_edge: 0.85, point: 0.75, cut: 0.65, flat_edge: 0.3, drain_mouth: 0.4, lee_pocket: 0.4 }
       },
-      caveat: 'Sheepshead are a hard-structure fish: pilings, jetty rocks, riprap, rock piles and reefs. The sample data has none of these, so this ranking is not reliable until real structure is loaded.',
+      caveat: 'Sheepshead are a hard-structure fish: pilings, jetty rocks, riprap, rock piles and reefs. Suggested spots now include mapped jetties, piers and breakwaters (OpenStreetMap). Peak is Feb to Apr at jetties and passes around the spawn.',
       note: { shell_edge: 'Oyster shell is hard bottom with barnacles, the closest thing in this data to what sheepshead feed on.', point: 'Hard points are the nearest match to the pilings and rock that sheepshead hold on.' }
     }
   };
+  // Hard structure (jetties, piers, groins, breakwaters) for sheepshead (research P7). Values are starting points, not sourced numbers.
+  const STRUCTURE = {
+    redfish:    { affinity: 0.75, forage: 0.7, front: { pre: 0.7, post: 0.6, warming: 0.7, stable: 0.7 }, note: 'Jetties and rock hold bull reds, mostly Aug to Nov.' },
+    trout:      { affinity: 0.6, forage: 0.7, front: { pre: 0.7, post: 0.6, warming: 0.65, stable: 0.65 }, note: 'Jetties and pilings hold trout near deep water and current.' },
+    flounder:   { affinity: 0.45, forage: 0.6, front: { pre: 0.6, post: 0.5, warming: 0.5, stable: 0.5 }, note: 'Flounder hold beside jetties and pass structure during the fall run.' },
+    drum:       { affinity: 0.85, forage: 0.8, front: { pre: 0.8, post: 0.85, warming: 0.8, stable: 0.8 }, note: 'Big drum gather around jetties and channel structure before the spawn.' },
+    sheepshead: { affinity: 1.0, forage: 0.95, front: { pre: 0.9, post: 0.85, warming: 0.95, stable: 0.9 }, note: 'Pilings, jetty rocks and riprap: barnacles and shellfish that sheepshead graze.' }
+  };
+  Object.keys(STRUCTURE).forEach((k) => {
+    const sp = SPECIES[k], st = STRUCTURE[k];
+    sp.affinity.structure = st.affinity; sp.forage.structure = st.forage; sp.note.structure = st.note;
+    Object.keys(sp.frontFit).forEach((ph) => { sp.frontFit[ph].structure = st.front[ph]; });
+  });
   const SPECIES_LIST = Object.keys(SPECIES);
   const speciesOf = (cfg) => SPECIES[(cfg && cfg.species) || 'redfish'] || SPECIES.redfish;
 
@@ -148,7 +161,7 @@
   };
 
   /* ---------- Window building ---------- */
-  const WINDOWS = { dawn: [6, 9], midday: [10, 13], afternoon: [14, 17] };
+  const WINDOWS = { dawn: [6, 9], midday: [10, 13], afternoon: [14, 17], evening: [17, 20] };
 
   // hourly: [{h, windMph, windFrom, airF, cloud, pressure}], h = 0..N-1
   function detectFronts(hourly) {
@@ -187,10 +200,32 @@
     const fronts = detectFronts(hourly);
     const fishWin = (opts && opts.fishingWindow) || [6, 17];
     const nDays = Math.floor(hourly.length / 24);
+    const o = opts || {};
+    const sd = o.startDate ? o.startDate.split('-').map(Number) : null;
+    const utcOff = o.utcOffsetH != null ? o.utcOffsetH : -6;
     const days = [];
+    let sunnyRun = 0;
     for (let d = 0; d < nDays; d++) {
       const dayHours = hourly.slice(d * 24, d * 24 + 24);
       const day = { index: d, windows: {} };
+      // Research-rule context (Dec 5): calendar date, sunset hour, tide changes, sunny warm days since the last front.
+      let month = null, dom = null, iso = null, setH = null;
+      if (sd) {
+        const dt = new Date(Date.UTC(sd[0], sd[1] - 1, sd[2] + d));
+        month = dt.getUTCMonth() + 1; dom = dt.getUTCDate(); iso = dt.toISOString().slice(0, 10);
+        if (o.center) setH = (sunTimes(dt.getTime(), o.center[0], o.center[1]).setMs - dt.getTime()) / 3600000 + utcOff;
+      }
+      const td = tideDay(tides, d, fishWin, dayHours);
+      const frontDay = fronts.some((f) => f >= d * 24 && f < d * 24 + 24);
+      const lightHrs = dayHours.filter((_, i) => i >= 8 && i <= 17);
+      const sunnyWarm = Math.max(...dayHours.map((x) => x.airF)) >= 70 && mean(lightHrs.map((x) => x.cloud)) < 0.35;
+      sunnyRun = frontDay ? 0 : sunnyWarm ? sunnyRun + 1 : 0;
+      let run = 'unknown';
+      if (o.flounderRun && iso) {
+        const r = o.flounderRun.date;
+        if (!r) run = month >= 10 || month === 1 ? 'off' : 'unknown';
+        else run = iso >= r && iso <= (Number(r.slice(0, 4)) + 1) + '-01-31' ? 'on' : 'off';
+      }
       Object.entries(WINDOWS).forEach(([name, [a, b]]) => {
         const hrs = hourly.slice(d * 24 + a, d * 24 + b + 1);
         const t = d * 24 + (a + b) / 2;
@@ -215,7 +250,12 @@
           pressureTrend: dp <= -1.5 ? 'falling' : dp >= 1.5 ? 'rising' : 'steady',
           hoursSinceFront: sinceFront, hoursToFront: toFront,
           phase: frontPhase(sinceFront, toFront),
-          horizonDays: d
+          horizonDays: d,
+          month, dom, zone: o.zone || null,
+          duskOverlap: setH != null && a < setH + 2 && b + 1 > setH - 1,
+          tideChanges: td ? td.changes : null,
+          sunnyWarmDays: sunnyRun,
+          flounderRun: run
         };
       });
       const winds = dayHours.filter((_, i) => i >= 6 && i <= 17);
@@ -224,8 +264,8 @@
         windMaxMph: Math.max(...spd), windAvgMph: mean(spd), windFromDeg: vecMeanDeg(dirs, spd),
         hiF: Math.max(...dayHours.map((x) => x.airF)), loF: Math.min(...dayHours.map((x) => x.airF)),
         waterF: waterF[Math.min(d, waterF.length - 1)],
-        frontToday: fronts.some((f) => f >= d * 24 && f < d * 24 + 24),
-        tide: tideDay(tides, d, fishWin, dayHours),
+        frontToday: frontDay,
+        tide: td,
         // DJ, Dec 5: boat status uses the AVERAGE sustained wind across the fishing window, not the peak hour or gusts.
         boat: boatStatus(mean(spd), opts && opts.boat ? opts.boat : DEFAULT_CONFIG.boat)
       };
@@ -303,9 +343,10 @@
     shell_edge:  { falling: 0.8, rising: 0.8, slack: 0.45 },
     point:       { falling: 0.8, rising: 0.8, slack: 0.4 },
     flat_edge:   { falling: 0.6, rising: 0.85, slack: 0.4 },
-    lee_pocket:  { falling: 0.6, rising: 0.6, slack: 0.5 }
+    lee_pocket:  { falling: 0.6, rising: 0.6, slack: 0.5 },
+    structure:   { falling: 0.85, rising: 0.85, slack: 0.4 }
   };
-  const FORAGE_BASE = { drain_mouth: 0.9, shell_edge: 0.8, cut: 0.75, point: 0.7, flat_edge: 0.65, lee_pocket: 0.6 };
+  const FORAGE_BASE = { drain_mouth: 0.9, shell_edge: 0.8, cut: 0.75, point: 0.7, flat_edge: 0.65, lee_pocket: 0.6, structure: 0.7 };
   const FRONT_FIT = {
     pre:     { shell_edge: 0.9, point: 0.85, flat_edge: 0.85, drain_mouth: 0.8, cut: 0.7, lee_pocket: 0.4 },
     post:    { lee_pocket: 1.0, cut: 0.8, shell_edge: 0.7, drain_mouth: 0.6, point: 0.5, flat_edge: 0.3 },
@@ -313,10 +354,10 @@
     stable:  { flat_edge: 0.8, shell_edge: 0.8, point: 0.75, drain_mouth: 0.75, cut: 0.65, lee_pocket: 0.5 }
   };
   const BOTTOM_HEAT = { mud: 1, sand: 0.6, mixed: 0.6, shell: 0.45, grass: 0.45 };
-  const WINDOW_HEAT = { dawn: 0.2, midday: 0.8, afternoon: 1 };
+  const WINDOW_HEAT = { dawn: 0.2, midday: 0.8, afternoon: 1, evening: 0.6 };
   const TYPE_LABEL = {
     drain_mouth: 'Drain mouth', cut: 'Cut / gut', shell_edge: 'Shell edge', point: 'Point',
-    flat_edge: 'Flat edge', lee_pocket: 'Lee pocket'
+    flat_edge: 'Flat edge', lee_pocket: 'Lee pocket', structure: 'Hard structure'
   };
 
   function depthTarget(waterF, config, phase) {
@@ -330,10 +371,28 @@
    * FIT_MIN 0.65 is a judgment call: it keeps redfish/trout/drum/sheepshead on shell, redfish/trout on grass
    * (trout drops off grass under 50F), and keeps flounder off reefs and grass flats. */
   const FIT_MIN = 0.65;
+  // Mid-bay reef: shell well off the shoreline (at least 0.5 mi of open water every way, deep side 4 ft or more).
+  function midBay(spot) {
+    return spot.type === 'shell_edge' && Array.isArray(spot.fetchByDir) && spot.fetchByDir.length === 16 &&
+      Math.min(...spot.fetchByDir) >= 0.5 && spot.depthDeepFt >= 4;
+  }
+  // Feature-type and bottom weights with the research splits applied (part 1 P3, part 2 Q5).
+  function affinityOf(species, spot, waterF) {
+    const sp = SPECIES[species]; let a = sp.affinity[spot.type];
+    if (a == null) return null;
+    if (species === 'trout' && waterF != null && waterF > 65) { if (spot.type === 'flat_edge') a = 0.9; if (spot.type === 'shell_edge') a = 0.85; }
+    if (species === 'drum' && spot.type === 'shell_edge') a = midBay(spot) ? 0.95 : 0.85;
+    return a;
+  }
+  function bottomFitOf(species, spot, waterF) {
+    const sp = SPECIES[species]; let b = sp.bottomFit[spot.bottom] ?? 0.5;
+    if (species === 'trout' && spot.bottom === 'mud' && waterF != null && waterF < 58) b = 0.9;
+    return b;
+  }
   function speciesFit(spot, species, waterF) {
     const sp = SPECIES[species];
     if (!sp || sp.affinity[spot.type] == null) return 0;
-    let fit = clamp(0.65 * sp.affinity[spot.type] + 0.35 * (sp.bottomFit[spot.bottom] ?? 0.5));
+    let fit = clamp(0.65 * affinityOf(species, spot, waterF) + 0.35 * bottomFitOf(species, spot, waterF));
     if (sp.coldGate && waterF != null && waterF < sp.coldGate.below && sp.coldGate.types.indexOf(spot.type) >= 0) fit = clamp(fit * sp.coldGate.mult);
     return fit;
   }
@@ -379,7 +438,12 @@
       const resp = TIDE_RESPONSE[spot.type][c.tideStage];
       const rangeF = 0.5 + 0.5 * clamp(c.tideRangeFt / 1.5);
       const drainBoost = spot.type === 'drain_mouth' || spot.type === 'cut' ? 0.8 + 0.2 * (spot.drain || 0) : 1;
-      f.tide = clamp(resp * rangeF * drainBoost);
+      let tm = 1; const spk = (cfg && cfg.species) || 'redfish';
+      // Research P4 (agency summary and guide lore; values are starting points).
+      if (spk === 'flounder' && c.tideStage === 'rising') { tm = 1.15; x.tideNote = 'Rising tide: flounder move up onto the flats and drain edges to feed.'; }
+      if (spk === 'redfish' && spot.type === 'lee_pocket' && c.tideStage === 'rising' && (c.phase === 'post' || c.phase === 'warming')) { tm = 1.2; x.tideNote = 'Rising push-up after a norther refills back lakes and bayous, and redfish follow it in.'; }
+      if (spk === 'trout' && c.tideStage === 'slack') tm = 0.8;
+      f.tide = clamp(resp * rangeF * drainBoost * tm);
     }
 
     // thermal
@@ -396,7 +460,8 @@
     f.clarity = clamp(1 - 0.7 * sp.claritySens * dirt * soft);
 
     // species fit: feature type plus bottom, for the chosen species
-    f.species = clamp(0.65 * sp.affinity[spot.type] + 0.35 * sp.bottomFit[spot.bottom]);
+    const spKey = (cfg && cfg.species) || 'redfish';
+    f.species = clamp(0.65 * affinityOf(spKey, spot, c.waterF) + 0.35 * bottomFitOf(spKey, spot, c.waterF));
     x.coldGated = false;
     if (sp.coldGate && c.waterF < sp.coldGate.below && sp.coldGate.types.indexOf(spot.type) >= 0) { f.species = clamp(f.species * sp.coldGate.mult); x.coldGated = true; }
 
@@ -432,6 +497,125 @@
     return out;
   }
 
+  /* ---------- Research rules (Dec 5, 2026; DJ approved part 1 P1-P4, P6-P8 and part 2 Q1-Q10) ----------
+   * Sources and confidence are in the Claude Docs "01 Fishing - Bay Planner species research" parts 1 and 2.
+   * Each rule is a multiplier on the score with a plain-English note. Exact values are starting points for the
+   * catch log to correct ("my pick" in the docs), not sourced numbers. P5 (four-tide day) is unchanged: no weight.
+   * Context on the window (from buildDays): month, dom, duskOverlap, tideChanges, sunnyWarmDays, zone,
+   * flounderRun ('on' | 'off' | 'unknown'). On the spot: passMi (miles to the nearest Gulf pass), fetchByDir. */
+  const inRange = (m, d, a, b) => { const v = m * 100 + d, lo = a[0] * 100 + a[1], hi = b[0] * 100 + b[1]; return lo <= hi ? v >= lo && v <= hi : v >= lo || v <= hi; };
+  // P2: month x feature type, from the five seasonal tables (upper coast). Months 1-12.
+  const SEASON = {
+    trout: [
+      { months: [12, 1, 2], mult: { cut: 1.15, lee_pocket: 1.1, shell_edge: 1.05, flat_edge: 0.85 }, why: 'Winter: trout hold in deep guts, channels and deep mud and shell.' },
+      { months: [3], mult: { flat_edge: 1.05, point: 1.05, shell_edge: 1.05 }, why: 'March: trout move back toward shorelines and shallows as water warms.' },
+      { months: [4, 5, 6, 7, 8], mult: { flat_edge: 1.1, shell_edge: 1.05, point: 1.05 }, why: 'Spawning season: shallow grass and reef edges early and late.' },
+      { months: [9, 10, 11], mult: { lee_pocket: 1.1, cut: 1.05 }, why: 'Fall: first cool weather pushes trout into deeper bayous and bay water.' }
+    ],
+    redfish: [
+      { months: [3, 4, 5], mult: { flat_edge: 1.1, shell_edge: 1.05 }, why: 'Spring: redfish back on the flats, grass and shell edges.' },
+      { months: [6, 7], mult: { flat_edge: 1.05, point: 1.05 }, why: 'Summer: shallow edges, feeding early, late and at night.' },
+      { months: [8, 9, 10, 11], mult: { drain_mouth: 1.05, structure: 1.1 }, why: 'Late summer and fall: slot fish on edges and drains; bull reds stage at passes and jetties.' }
+    ],
+    flounder: [
+      { months: [1, 2], mult: { cut: 1.1 }, why: 'Winter residents hold in deep holes and channels.' },
+      { months: [3, 4, 5], mult: { drain_mouth: 1.1, point: 1.05 }, why: 'Spring: flounder return through the passes to drains, bayou mouths and mud shorelines.' },
+      { months: [6, 7, 8, 9], mult: { drain_mouth: 1.05, lee_pocket: 1.05 }, why: 'Summer: spread through back bays, mud flats and drains.' }
+    ],
+    drum: [
+      { months: [12, 1, 2, 3], mult: { cut: 1.15, structure: 1.15 }, why: 'Winter to March: big drum in channels, ship-channel edges and around jetties before the spawn.' },
+      { months: [4, 5], mult: { flat_edge: 1.05 }, why: 'After the spawn drum spread back to flats and sloughs.' },
+      { months: [6, 7, 8, 9], mult: { flat_edge: 1.05, lee_pocket: 1.05 }, why: 'Summer: small schools on shallow flats and muddy sloughs.' },
+      { months: [10, 11], mult: { cut: 1.05 }, why: 'Fall: drum spread toward deeper water as it cools.' }
+    ],
+    sheepshead: [
+      { months: [12, 1], mult: { structure: 1.1, shell_edge: 1.05 }, why: 'Winter: ship-channel pilings, jetties and deeper reefs.' },
+      { months: [2, 3, 4], mult: { structure: 1.15 }, why: 'Peak season: jetties and passes before and during the spawn.' },
+      { months: [5, 6, 7, 8, 9], mult: { structure: 1.05 }, why: 'Summer: docks, marinas, canals and bay reefs.' },
+      { months: [10, 11], mult: { shell_edge: 1.05 }, why: 'Fall: back on bay reefs and pilings (inference, no source).' }
+    ]
+  };
+  function research(spot, c, species) {
+    const notes = []; let m = 1;
+    const add = (mult, t) => { if (mult === 1) return; m *= mult; notes.push({ k: 'research', t, neg: mult < 1 }); };
+    if (!c.month) return { mult: 1, notes };
+    const mo = c.month, dom = c.dom || 1, type = spot.type, pass = spot.passMi;
+    const deep = spot.depthDeepFt || 0, nearPass = (mi) => pass != null && pass <= mi;
+    // P2 season
+    const row = (SEASON[species] || []).find((r) => r.months.indexOf(mo) >= 0);
+    if (row && row.mult[type]) add(row.mult[type], row.why);
+    if (species === 'trout') {
+      // Q1 dusk spawn window, Apr-Sep: deep channel edges and deep grass-bed edges.
+      if (mo >= 4 && mo <= 9 && c.duskOverlap && ((type === 'cut' && deep >= 6) || (type === 'flat_edge' && spot.bottom === 'grass' && deep >= 4))) add(1.15, 'Dusk spawn window: trout gather on deep channel and grass-bed edges from an hour before sunset.');
+      // Q2 front timing
+      const sse = c.windFromDeg >= 90 && c.windFromDeg <= 200;
+      if (c.hoursToFront != null && c.hoursToFront <= 24 && sse && c.windMph >= 8 && c.pressureTrend === 'falling') add(1.1, 'Ahead of the front: south wind building and pressure falling, a strong trout bite window.');
+      else if (c.hoursSinceFront != null && c.hoursSinceFront <= 48 && !(c.hoursSinceFront > 24 && c.pressureTrend === 'steady' && c.tideStage === 'rising')) {
+        if (type === 'flat_edge') add(0.85, 'Day 1-2 after the front: open flats go slow.');
+        else if ((type === 'cut' || type === 'lee_pocket' || type === 'shell_edge') && deep >= 5) add(1.05, 'Day 1-2 after the front: deep dark edges next to shallow warm-up water.');
+      }
+    }
+    if (species === 'redfish') {
+      // P8 below 59 F: weight shifts from flats to drains, bayou bends and lee pockets.
+      if (c.waterF != null && c.waterF < 59) {
+        if (type === 'flat_edge') add(0.9, 'Water under 59 F: redfish leave the open flats for deeper refuge.');
+        if (type === 'drain_mouth' || type === 'lee_pocket' || type === 'cut') add(1.1, 'Water under 59 F: redfish move to drains, bayou bends and lee pockets.');
+      }
+      // Q4 winter warm-up and blowout
+      if (c.sunnyWarmDays >= 3 && (type === 'flat_edge' || type === 'lee_pocket') && (spot.bottom === 'mud' || spot.bottom === 'grass')) add(1.1, `${c.sunnyWarmDays} sunny days in the 70s since the front: redfish slide onto dark mud and grass flats.`);
+      if (c.phase === 'post' && c.windMph >= 18 && (c.windFromDeg >= 290 || c.windFromDeg <= 70)) {
+        if (type === 'cut' || type === 'lee_pocket') add(1.1, 'Hard-front blowout: guts and deep bayou shelves.');
+        if (type === 'flat_edge') add(0.9, 'Hard-front blowout: flats drain out.');
+      }
+      // Q6 bull reds Sep-Oct at dusk; slot reds on flats late Oct
+      if ((mo === 9 || mo === 10) && c.duskOverlap && (type === 'structure' || ((type === 'cut' || type === 'point') && nearPass(5)))) add(1.15, 'Bull red dusk window at the jetties and pass channels (Sep-Oct).');
+      if (mo === 10 && dom >= 15 && type === 'flat_edge') add(1.05, 'Late October: slot reds on flats along shrimp and mullet routes out of marsh drains.');
+    }
+    if (species === 'flounder' && (type === 'cut' || type === 'structure')) {
+      // P1 + Q7: fall run from the first front with a 7 F water drop after Oct 1, through Jan 31; closer to a pass ranks higher.
+      if (c.flounderRun === 'on' && pass != null) add(1 + 0.25 * clamp(1 - pass / 15), `Fall run is on: flounder funnel through channels toward the passes (${pass.toFixed(1)} mi to the nearest pass).`);
+    }
+    if (species === 'drum') {
+      // Q5: extra mid-bay reef weight Mar-Jun (P6's Feb-Mar channel and jetty boost is in the season table).
+      if (mo >= 3 && mo <= 6 && midBay(spot)) add(1.1, 'Mar-Jun: black drum work mid-bay oyster reefs.');
+    }
+    if (species === 'sheepshead' && mo >= 2 && mo <= 4) {
+      // P7 jetty and pass boost; Q10 three days after an early-spring warm front.
+      if (type === 'cut' && nearPass(3)) add(1.1, 'Feb-Apr: sheepshead gather at the passes to spawn.');
+      if ((type === 'structure' || nearPass(3)) && c.phase === 'warming') add(1.1, 'Days after an early-spring warm-up: sheepshead stack on the jetties.');
+    }
+    // Q3 Galveston bay choice by tide type (zone preference only; P5 highlight unchanged).
+    if (c.tideChanges != null && c.zone) {
+      if (c.tideChanges >= 4 && ['west_bay', 'bolivar_east', 'lower_gb'].indexOf(c.zone) >= 0) add(1.05, 'Four-tide day: a guide rule favors West Bay, East Bay and the lower bay.');
+      if (c.tideChanges === 2 && c.zone === 'upper_gb') add(1.05, 'Two-tide day: a guide rule favors the upper bay.');
+      if (c.tideChanges <= 1 && c.zone === 'trinity') add(1.05, 'One long tide: a guide rule favors Trinity Bay.');
+    }
+    // Q9 bait calendar (light nudge; not for sheepshead, which graze structure).
+    if (species !== 'sheepshead') {
+      if (inRange(mo, dom, [5, 20], [7, 31]) && (type === 'drain_mouth' || type === 'cut') && c.tideStage === 'falling') add(1.05, 'Brown shrimp run: falling tide pulls them out of the marsh drains.');
+      if (inRange(mo, dom, [10, 15], [11, 25]) && (c.zone === 'bolivar_east' || c.zone === 'trinity') && type === 'cut' && (c.phase === 'post' || c.phase === 'warming')) add(1.05, 'White shrimp leave the marsh after fronts: open bay off the marsh cuts.');
+      if (inRange(mo, dom, [10, 20], [12, 31]) && (type === 'point' || type === 'structure' || (type === 'cut' && nearPass(5)))) add(1.05, 'Mullet run: shorelines and passes.');
+    }
+    return { mult: clamp(m, 0.7, 1.35), notes };
+  }
+
+  // Q9 bait calendar, shown as a line (approximate dates from the research doc; the score nudge is in research()).
+  function baitNote(month, dom, zone) {
+    const out = [];
+    if (inRange(month, dom, [5, 20], [7, 31])) out.push('Brown shrimp run (late May to July): fish drain mouths and cuts on the falling tide.');
+    if (inRange(month, dom, [10, 15], [11, 25])) out.push('White shrimp leaving the marsh (mid Oct to late Nov)' + (zone === 'bolivar_east' || zone === 'trinity' ? ', strongest in East and Trinity bays' : '') + ': watch for birds after each front.');
+    if (inRange(month, dom, [10, 20], [12, 31])) out.push('Mullet run (late Oct to Dec): shorelines, points and the passes.');
+    return out;
+  }
+  // Q8 flounder gigging night check for 20:00-23:00: dark, calm and the water not blown in.
+  // hours: hourly rows for 20-23; illum 0-1; levelOffsetFt: measured minus predicted (today only, else null).
+  function gigNight(hours, illum, levelOffsetFt) {
+    if (!hours || !hours.length) return null;
+    const w = mean(hours.map((h) => h.windMph));
+    const dark = illum < 0.3, calm = w < 10, level = levelOffsetFt == null ? null : levelOffsetFt <= 0.5;
+    return { ok: dark && calm && level !== false, dark, calm, level, windMph: w, illum };
+  }
+
   function scoreSpot(spot, cond, config, bias) {
     const cfg = config || DEFAULT_CONFIG;
     const { f, x } = factors(spot, cond, cfg);
@@ -445,7 +629,8 @@
       parts[k] = { value: f[k], weight: W[k], points: (W[k] * f[k] / sumW) * 100 };
       raw += parts[k].points;
     });
-    const mult = bias && bias[spot.type] ? bias[spot.type].mult : 1;
+    const rs = research(spot, cond, cfg.species || 'redfish');
+    const mult = (bias && bias[spot.type] ? bias[spot.type].mult : 1) * rs.mult;
     const score = clamp((raw * mult) / 100) * 100;
     const age = Math.max(0, cfg.year - spot.vintage);
     const conf = clamp(1 - 0.08 * cond.horizonDays - 0.07 * age);
@@ -453,7 +638,7 @@
       spot, score, raw, mult, parts,
       confidence: conf >= 0.75 ? 'High' : conf >= 0.55 ? 'Medium' : 'Low',
       confidenceValue: conf, dataAgeYears: age,
-      why: explain(spot, cond, f, x, cfg),
+      why: explain(spot, cond, f, x, cfg).concat(rs.notes), researchMult: rs.mult,
       warn: warnings(spot, cond, x, cfg)
     };
   }
@@ -574,7 +759,7 @@
   }
 
   return {
-    fetchByDir, frontChecks, sunTimes, moonPhase, speciesFit, fitsSpecies, FIT_MIN, seasonNote,
+    fetchByDir, frontChecks, sunTimes, moonPhase, baitNote, gigNight, research, speciesFit, fitsSpecies, FIT_MIN, seasonNote,
     DEFAULT_CONFIG, FACTOR_LABELS, TYPE_LABEL, WINDOWS, SPECIES, SPECIES_LIST,
     detectFronts, tideAt, tideDay, buildDays, boatStatus, typeBias,
     scoreSpot, rankSpots, dirName, vecMeanDeg, angDiff

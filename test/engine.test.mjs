@@ -122,3 +122,85 @@ test('flounder closed season: release-only note Nov 1 to Dec 14, never a score c
   assert.equal(P.fitsSpecies({ type: 'drain_mouth', bottom: 'mixed' }, 'flounder', 60), true);
   assert.equal(P.fitsSpecies({ type: 'drain_mouth', bottom: 'mixed' }, 'redfish', 60), true);
 });
+
+/* ---------- Research rules (species research parts 1 and 2) ---------- */
+const baseSpot = { id: 'x', type: 'cut', bottom: 'mud', depthShallowFt: 3, depthDeepFt: 8, orientationDeg: 0, fetchMi: 2, drain: 0.5, vintage: 2026 };
+const baseCond = { month: 12, dom: 5, waterF: 60, windMph: 8, windFromDeg: 0, tideStage: 'rising', pressureTrend: 'steady', phase: 'stable', horizonDays: 0 };
+const notesOf = (r) => r.notes.map((n) => n.t).join(' | ');
+
+test('research: no calendar context means no change', () => {
+  const r = P.research(baseSpot, { waterF: 60 }, 'trout');
+  assert.equal(r.mult, 1); assert.equal(r.notes.length, 0);
+});
+
+test('research P1/Q7: flounder fall-run boost scales with distance to a pass', () => {
+  const near = P.research(Object.assign({}, baseSpot, { passMi: 0 }), Object.assign({}, baseCond, { flounderRun: 'on' }), 'flounder');
+  const far = P.research(Object.assign({}, baseSpot, { passMi: 20 }), Object.assign({}, baseCond, { flounderRun: 'on' }), 'flounder');
+  const off = P.research(Object.assign({}, baseSpot, { passMi: 0 }), Object.assign({}, baseCond, { flounderRun: 'off' }), 'flounder');
+  assert.ok(near.mult > far.mult); assert.ok(near.mult > off.mult);
+  assert.match(notesOf(near), /Fall run is on/);
+  assert.doesNotMatch(notesOf(off), /Fall run/);
+});
+
+test('research P2: winter trout favor cuts over flats', () => {
+  const cut = P.research(baseSpot, baseCond, 'trout');
+  const flat = P.research(Object.assign({}, baseSpot, { type: 'flat_edge' }), baseCond, 'trout');
+  assert.ok(cut.mult > 1); assert.ok(flat.mult < 1);
+});
+
+test('research P8: redfish under 59 F leave flats for drains', () => {
+  const c = Object.assign({}, baseCond, { month: 1, waterF: 55 });
+  assert.ok(P.research(Object.assign({}, baseSpot, { type: 'flat_edge' }), c, 'redfish').mult < 1);
+  assert.ok(P.research(Object.assign({}, baseSpot, { type: 'drain_mouth' }), c, 'redfish').mult > 1);
+});
+
+test('research Q1: trout dusk boost only on deep edges in Apr-Sep', () => {
+  const c = Object.assign({}, baseCond, { month: 5, dom: 10, duskOverlap: true });
+  assert.match(notesOf(P.research(baseSpot, c, 'trout')), /Dusk spawn/);
+  assert.doesNotMatch(notesOf(P.research(baseSpot, Object.assign({}, c, { duskOverlap: false }), 'trout')), /Dusk spawn/);
+  assert.doesNotMatch(notesOf(P.research(Object.assign({}, baseSpot, { depthDeepFt: 4 }), c, 'trout')), /Dusk spawn/);
+});
+
+test('research Q3: tide-count zone preference', () => {
+  assert.match(notesOf(P.research(baseSpot, Object.assign({}, baseCond, { tideChanges: 4, zone: 'west_bay' }), 'trout')), /Four-tide day/);
+  assert.doesNotMatch(notesOf(P.research(baseSpot, Object.assign({}, baseCond, { tideChanges: 4, zone: 'trinity' }), 'trout')), /Four-tide/);
+  assert.match(notesOf(P.research(baseSpot, Object.assign({}, baseCond, { tideChanges: 1, zone: 'trinity' }), 'trout')), /Trinity/);
+});
+
+test('research Q5: drum mid-bay reef weight and Mar-Jun bonus', () => {
+  const reef = Object.assign({}, baseSpot, { type: 'shell_edge', bottom: 'shell', depthDeepFt: 6, fetchByDir: new Array(16).fill(2) });
+  const shore = Object.assign({}, reef, { fetchByDir: [0.1].concat(new Array(15).fill(2)) });
+  assert.ok(P.speciesFit(reef, 'drum', 60) > P.speciesFit(shore, 'drum', 60));
+  assert.match(notesOf(P.research(reef, Object.assign({}, baseCond, { month: 4 }), 'drum')), /mid-bay oyster/);
+  assert.doesNotMatch(notesOf(P.research(shore, Object.assign({}, baseCond, { month: 4 }), 'drum')), /mid-bay oyster/);
+});
+
+test('research: multiplier is clamped and lands in scoreSpot', () => {
+  const r = P.research(Object.assign({}, baseSpot, { passMi: 0 }), Object.assign({}, baseCond, { flounderRun: 'on', tideChanges: 4, zone: 'west_bay', month: 11, dom: 1, phase: 'post' }), 'flounder');
+  assert.ok(r.mult <= 1.35 && r.mult >= 0.7);
+});
+
+test('buildDays: research context on each window', () => {
+  const hourly = []; for (let h = 0; h < 72; h++) hourly.push({ windMph: 5, windFrom: 180, airF: 75, cloud: 0.1, pressure: 1015 });
+  const b = P.buildDays({ hourly, tides, waterF: [62] }, { startDate: '2026-12-05', center: [29.19, -94.99], utcOffsetH: -6, zone: 'west_bay', flounderRun: { date: '2026-11-20' } });
+  const w = b.days[0].windows;
+  assert.equal(w.dawn.month, 12); assert.equal(w.dawn.dom, 5); assert.equal(w.dawn.zone, 'west_bay');
+  assert.equal(w.dawn.duskOverlap, false); assert.equal(w.evening.duskOverlap, true); // Dec sunset about 17:25
+  assert.equal(w.dawn.tideChanges, 4);
+  assert.equal(w.dawn.flounderRun, 'on');
+  assert.equal(b.days[2].windows.dawn.sunnyWarmDays, 3);
+  const nb = P.buildDays({ hourly, tides, waterF: [62] }, { startDate: '2026-12-05', flounderRun: { date: null } });
+  assert.equal(nb.days[0].windows.dawn.flounderRun, 'off');
+  const none = P.buildDays({ hourly, tides, waterF: [62] }, {});
+  assert.equal(none.days[0].windows.dawn.month, null);
+});
+
+test('gig night and bait calendar', () => {
+  const calm = [1, 2, 3, 4].map(() => ({ windMph: 5 })), windy = [1, 2, 3, 4].map(() => ({ windMph: 14 }));
+  assert.equal(P.gigNight(calm, 0.1, 0.2).ok, true);
+  assert.equal(P.gigNight(calm, 0.6, 0.2).ok, false);
+  assert.equal(P.gigNight(windy, 0.1, null).ok, false);
+  assert.equal(P.gigNight(calm, 0.1, 0.8).ok, false);
+  assert.equal(P.baitNote(6, 15, 'west_bay').length, 1);
+  assert.equal(P.baitNote(3, 1, 'west_bay').length, 0);
+});

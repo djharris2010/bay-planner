@@ -12,7 +12,7 @@ import { readFile, writeFile, mkdir, stat, copyFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths } from './lib.mjs';
+import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip } from './lib.mjs';
 import { overpass } from './overpass.mjs';
 import { DEM_SOURCE, ringPoints, depthsFromRing, datumStations, nearestDatum, sampleNavd } from './dem.mjs';
 
@@ -270,6 +270,28 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
       }
       sources.osm_straits = { label: 'OpenStreetMap passes (natural=strait)', url: 'https://www.openstreetmap.org', features: nPass, year: 'weekly' };
     } catch (e) { problems.push(`Passes: ${e.message}`); }
+    // Hard structure: jetties, groynes, breakwaters and piers (sheepshead, drum, bull reds, flounder in the fall run).
+    // Judgment calls, not sourced: the tip farthest from shore, named and longer ones first, 5 per zone. No Gulf filter,
+    // since the pass jetties are the point.
+    try {
+      const j = await overpass(`[out:json][timeout:120];way["man_made"~"^(pier|groyne|breakwater)$"](${s},${w},${n},${e});out tags geom;`, 'structure');
+      const tips = j.elements.map((el) => ({ el, tip: structureTip(el, idx) })).filter((x) => x.tip)
+        .sort((x, y) => ((y.el.tags && y.el.tags.name) ? 1 : 0) - ((x.el.tags && x.el.tags.name) ? 1 : 0) || y.tip.lengthMi - x.tip.lengthMi);
+      const kept = [], perZone = {}; let nS = 0;
+      for (const { el, tip } of tips) {
+        const area = zoneOf(cfg, tip.lat, tip.lng); if (!area) continue;
+        if ((perZone[area] || 0) >= STRUCT_PER_ZONE || !thinBySpacing(kept, tip, SPACING_MI * 0.5)) continue;
+        const f16 = P.fetchByDir(tip.lat, tip.lng, shore, 15); if (Math.max(...f16) < 0.2) continue; // inland or in a slip
+        perZone[area] = (perZone[area] || 0) + 1; kept.push(tip); nS++;
+        const mm = el.tags.man_made, kind = mm === 'groyne' ? 'jetty' : mm, name = el.tags.name || null;
+        const d = enc.length ? await depthAt(enc, tip.lat, tip.lng) : null, dd = d && d.atM[1] > 0 ? d : null;
+        out.push({ kind: 'structure', lat: tip.lat, lng: tip.lng, area, f16, label: name ? `${name} (${kind})` : `Unnamed ${kind}`, type: 'structure', bottom: 'mixed',
+          depthShallowFt: dd ? dd.shallowFt : 3, depthDeepFt: dd ? dd.deepFt : 8, depthKnown: !!dd && dd.quality === 'chart', depthQuality: dd ? dd.quality : 'none', vintage: 'weekly', chartFt: dd ? [round1(dd.atM[0] * M_TO_FT), round1(dd.atM[1] * M_TO_FT)] : null,
+          basis: `${name || 'Unnamed ' + kind} (OSM man_made=${mm}, ${tip.lengthMi} mi long): rock or piling structure, tip farthest from shore; ` + (dd ? `NOAA chart band ${ftR(dd.atM)} ft` : 'no usable chart depth (placeholder 3-8 ft)'),
+          sources: [{ layer: 'OpenStreetMap man_made structures', date: 'weekly' }].concat(dd ? [{ layer: `NOAA ENC ${dd.chart} Depth_Area`, date: 'current' }] : []) });
+      }
+      sources.osm_structure = { label: 'OpenStreetMap jetties, breakwaters and piers (man_made)', url: 'https://www.openstreetmap.org', features: nS, year: 'weekly' };
+    } catch (e) { problems.push(`Hard structure: ${e.message}`); }
   }
   return out;
 }
@@ -427,7 +449,7 @@ async function main() {
   };
   await mkdir(dirname(cachePath), { recursive: true });
   await writeFile(cachePath, JSON.stringify(doc));
-  console.log(`candidates: ${out.length} (${out.filter((c) => c.type === 'shell_edge').length} reef, ${out.filter((c) => c.type === 'flat_edge').length} grass, ${out.filter((c) => /-channel-/.test(c.id)).length} channel, ${out.filter((c) => /-drain-/.test(c.id)).length} drain, ${out.filter((c) => /-pass-/.test(c.id)).length} pass), ${out.filter((c) => c.depthKnown).length} with chart depth, ${out.reduce((n, c) => n + (c.stations ? c.stations.length : 1), 0)} stations; problems: ${problems.join(' | ') || 'none'}`);
+  console.log(`candidates: ${out.length} (${out.filter((c) => c.type === 'shell_edge').length} reef, ${out.filter((c) => c.type === 'flat_edge').length} grass, ${out.filter((c) => /-channel-/.test(c.id)).length} channel, ${out.filter((c) => /-drain-/.test(c.id)).length} drain, ${out.filter((c) => /-pass-/.test(c.id)).length} pass, ${out.filter((c) => /-structure-/.test(c.id)).length} structure), ${out.filter((c) => c.depthKnown).length} with chart depth, ${out.reduce((n, c) => n + (c.stations ? c.stations.length : 1), 0)} stations; problems: ${problems.join(' | ') || 'none'}`);
   await copyOut();
 }
 async function copyOut() {

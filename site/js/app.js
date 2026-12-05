@@ -14,7 +14,7 @@
   var PLAN_DAYS = 3; // days 4-7 are dimmed outlook
   var TOP_N = 10;    // suggestions drawn on the map (DJ, Dec 5: top 10 for the species, day and window)
   var LS = { fb: 'bayplanner.feedback.v1', log: 'bayplanner.log.v1', boat: 'bayplanner.boat.v2', mine: 'bayplanner.myspots.v1', base: 'bayplanner.base.v3', view: 'bayplanner.view.v1' };
-  var WIN_LABEL = { dawn: '06-09', midday: '10-13', afternoon: '14-17' };
+  var WIN_LABEL = { dawn: '06-09', midday: '10-13', afternoon: '14-17', evening: '17-20' };
 
   var CONFIG, DATA, cfg, built = {}, zoneById = {}, SPOTS = [], RAMPS = [], SPOTS_FILE = { spots: [] }, CANDS_FILE = { candidates: [] };
   var ORDER = P.SPECIES_LIST;
@@ -101,7 +101,7 @@
     // Generated candidates (spec step 5): shown as suggestions; a thumbs-down hides one.
     var cands = (CANDS_FILE.candidates || []).filter(function (s) { return hasLL(s) && !ids[s.id] && verdictOf(s.id) !== 'down'; })
       .map(function (s) { return Object.assign({ origin: 'candidate', status: 'unverified' }, s, { source: 'candidate' }); });
-    SPOTS = fileSpots.concat(mineSpots, cands).map(function (s) { s.area = zoneOf(s.lat, s.lng); var fb = fetchFor(s); if (fb) s.fetchByDir = fb; return s; });
+    SPOTS = fileSpots.concat(mineSpots, cands).map(function (s) { s.area = zoneOf(s.lat, s.lng); s.passMi = passMiOf(s); var fb = fetchFor(s); if (fb) s.fetchByDir = fb; return s; });
     $('lspot').innerHTML = SPOTS.map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>'; }).join('') || '<option value="">No spots yet</option>';
     $('mycount').textContent = mine.length + ' spot' + (mine.length === 1 ? '' : 's') + ' saved in this browser; ' + fileSpots.length + ' in the shared file.';
   }
@@ -114,11 +114,42 @@
     if (s && entry.result != null) { log.push({ spotId: id, spotType: s.type, species: cfg.species === 'both' ? null : cfg.species, result: entry.result, at: entry.at }); writeLS(LS.log, log); }
   }
 
+  // Local UTC offset (hours) on the forecast start date, e.g. -6 for CST.
+  function utcOffsetH() {
+    var p = (DATA.startDate || '2026-01-01').split('-').map(Number), t = Date.UTC(p[0], p[1] - 1, p[2], 12);
+    var parts = {}; new Intl.DateTimeFormat('en-US', { timeZone: CONFIG.timeZone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric' })
+      .formatToParts(new Date(t)).forEach(function (x) { parts[x.type] = Number(x.value); });
+    return Math.round((Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour) - t) / 3600000);
+  }
   function rebuild() {
+    var off = DATA.startDate ? utcOffsetH() : -6;
     CONFIG.areas.forEach(function (a) {
       var d = DATA.areas && DATA.areas[a.id];
-      built[a.id] = d && d.hourly ? P.buildDays({ hourly: d.hourly, tides: d.tides || [], waterF: d.waterF || [null] }, { boat: cfg.boat, fishingWindow: CONFIG.fishingWindow }) : null;
+      built[a.id] = d && d.hourly ? P.buildDays({ hourly: d.hourly, tides: d.tides || [], waterF: d.waterF || [null] }, {
+        boat: cfg.boat, fishingWindow: CONFIG.fishingWindow,
+        startDate: DATA.startDate, center: a.center, utcOffsetH: off, zone: a.id, flounderRun: d.flounderRun || null
+      }) : null;
     });
+  }
+  // Gulf pass points (config gulfPasses): coordinates from the current or tide station named there.
+  var PASSES = null;
+  function passes() {
+    if (PASSES) return PASSES;
+    var list = (CONFIG.gulfPasses && CONFIG.gulfPasses.list) || [], out = [];
+    list.forEach(function (g) {
+      var pt = null;
+      if (g.current) { var cs = ((CONFIG.currents && CONFIG.currents.stations) || []).filter(function (c) { return c.id === g.current; })[0]; if (cs) pt = [cs.lat, cs.lng]; }
+      if (!pt && g.station && DATA.areas) Object.keys(DATA.areas).some(function (k) {
+        var st = (DATA.areas[k].nearbyStations || []).filter(function (x) { return x.id === g.station && typeof x.lat === 'number'; })[0];
+        if (st) pt = [st.lat, st.lng]; return !!pt;
+      });
+      if (pt) out.push(pt);
+    });
+    return (PASSES = out);
+  }
+  function passMiOf(s) {
+    var ps = passes(); if (!ps.length || !hasLL(s)) return null;
+    return Math.min.apply(null, ps.map(function (p) { return miles([s.lat, s.lng], p); }));
   }
 
   /* ---------- helpers ---------- */
@@ -208,7 +239,7 @@
     $('summary').innerHTML =
       (s.tide ? tideTag(s.tide, false) : '') + waterLevelLine(a) + riverLine(state.zone) + currentLine(state.zone) +
       (turns ? '<span class="notice num">Tides (' + esc(t ? t.stationName : '') + ', ft MLLW): ' + turns + '</span>' : '<span class="notice">Tide not loaded for this zone, so tide is left out of the score.</span>') +
-      skyLine(z, c) + frontLine(a, b) +
+      skyLine(z, c) + frontLine(a, b) + gigLine(a, z) + baitLine() +
       '<span class="notice">' + esc(P.SPECIES[cfg.species === 'both' ? ORDER[0] : cfg.species].caveat) + '</span>' +
       '<span class="notice">Go/stay: the <a href="https://forecast.weather.gov/shmrn.php?mz=' + z.marineZone.toLowerCase() + '" target="_blank" rel="noopener">NWS marine forecast ' + esc(z.marineZone) + '</a> wins over this page.</span>';
     $('water').value = c && c.waterF != null ? Math.round(c.waterF) : '';
@@ -251,6 +282,22 @@
     var st = P.sunTimes(dayMs(state.day), z.center[0], z.center[1]), m = P.moonPhase(dayMs(state.day) + 18 * 3600000);
     return '<span class="notice num">Sunrise ' + clock(st.riseMs) + ' &middot; sunset ' + clock(st.setMs) + ' &middot; moon ' + m.name.toLowerCase() + ', ' + Math.round(m.illum * 100) + '% lit' +
       (c && c.cloud != null ? ' &middot; sky ' + Math.round(c.cloud * 100) + '% cloud (' + WIN_LABEL[state.win] + ')' : '') + '</span>';
+  }
+  // Q8 flounder gigging night, 20:00-23:00: under 30% moon, wind under 10 mph, water not more than 0.5 ft over the table.
+  function gigLine(a, z) {
+    if (!(cfg.species === 'flounder' || cfg.species === 'both') || !a.hourly) return '';
+    var h0 = state.day * 24 + 20, hrs = a.hourly.slice(h0, h0 + 4); if (hrs.length < 4) return '';
+    var m = P.moonPhase(dayMs(state.day) + 26 * 3600000), off = state.day === 0 && a.waterLevel ? a.waterLevel.offsetFt : null;
+    var g = P.gigNight(hrs, m.illum, off); if (!g) return '';
+    var why = [(g.dark ? '' : 'moon ') + Math.round(g.illum * 100) + '% lit', (g.calm ? '' : 'wind ') + Math.round(g.windMph) + ' mph'];
+    if (g.level != null) why.push(g.level ? 'water near the table' : 'water running high');
+    return '<span class="notice"><b>Gig night 20-23:</b> ' + (g.ok ? 'good, dark and calm' : 'poor') + ' (' + why.join(', ') + '). Flounder are easiest to see on dark, calm nights with the water not blown in.' +
+      (function () { var d = new Date(dayMs(state.day)); return P.seasonNote('flounder', d.getUTCMonth() + 1, d.getUTCDate()) ? ' Closed season: none can be kept, so no gigging.' : ''; })() + '</span>';
+  }
+  function baitLine() {
+    if (!DATA.startDate) return '';
+    var d = new Date(dayMs(state.day)), notes = P.baitNote(d.getUTCMonth() + 1, d.getUTCDate(), state.zone);
+    return notes.length ? '<span class="notice"><b>Bait:</b> ' + esc(notes.join(' ')) + '</span>' : '';
   }
   // Front check: the computed front (wind shift + temperature drop), the pressure jump behind it, and what the NWS forecasters wrote.
   function frontLine(a, b) {
@@ -309,6 +356,7 @@
     var best = null;
     s.stations.forEach(function (st, i) {
       var v = Object.assign({}, s, st, { stationIdx: i }); delete v.fetchByDir;
+      v.passMi = passMiOf(v);
       var fb = fetchFor(v); if (fb) v.fetchByDir = fb;
       var r = P.scoreSpot(v, c, conf, bias);
       if (!best || r.score > best.score) best = r;
