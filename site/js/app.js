@@ -257,20 +257,26 @@
     });
     return log.concat(extra);
   }
-  // Suggestions are shown only for species whose habitat fits them; your own spots always rank for every species.
+  // Species a spot ranks for: your picks on your spots (main species first), habitat fit on suggestions,
+  // every species on an older spot of yours saved before species picks existed.
+  function speciesFor(s, waterF) {
+    if (s.species && s.species.length) return s.species.filter(function (k) { return P.SPECIES[k]; });
+    if (s.source === 'candidate') return ORDER.filter(function (k) { return P.fitsSpecies(s, k, waterF); });
+    return ORDER.slice();
+  }
   function ranked() {
     var out = [], L = learnLog();
     inView().forEach(function (s) {
       var c = cond(s.area); if (!c || c.waterF == null) return;
-      var gate = s.source === 'candidate';
+      var sps = speciesFor(s, c.waterF);
       if (cfg.species === 'both') {
-        var sps = ORDER.filter(function (k) { return !gate || P.fitsSpecies(s, k, c.waterF); });
         if (!sps.length) return;
-        var all = sps.map(function (k) { var r = P.scoreSpot(s, c, Object.assign({}, cfg, { species: k }), P.typeBias(L, k)); r.species = k; return r; })
-          .sort(function (x, y) { return y.score - x.score; });
+        var all = sps.map(function (k) { var r = P.scoreSpot(s, c, Object.assign({}, cfg, { species: k }), P.typeBias(L, k)); r.species = k; return r; });
+        // Your main species leads on your spots; on suggestions the best-scoring fit leads.
+        if (!(s.species && s.species.length)) all.sort(function (x, y) { return y.score - x.score; });
         all[0].fits = sps; out.push(all[0]);
       } else {
-        if (gate && !P.fitsSpecies(s, cfg.species, c.waterF)) return;
+        if (sps.indexOf(cfg.species) < 0) return;
         var r = P.scoreSpot(s, c, cfg, P.typeBias(L, cfg.species)); r.species = cfg.species; out.push(r);
       }
     });
@@ -302,7 +308,8 @@
         (s.source === 'candidate' ? '<br><span class="meta cand-tag">Suggested, unverified' + (open && s.basis ? ': ' + esc(s.basis) : '') + '</span>' +
           (open && s.sources ? '<br><span class="meta">Sources: ' + s.sources.map(function (x) { return esc(x.layer) + (x.date ? ' (' + esc(x.date) + ')' : ''); }).join('; ') + '</span>' : '') : '') +
         (nr ? '<br><span class="meta">Nearest public ramp: ' + esc(nr.ramp.name) + ' (' + nr.miles.toFixed(1) + ' mi straight line)</span>' : '') +
-        (r.fits && r.fits.length > 1 ? '<br><span class="alt">Also fits ' + r.fits.filter(function (k) { return k !== r.species; }).map(function (k) { return P.SPECIES[k].label.toLowerCase(); }).join(', ') + '.</span>' : '') + '</span>' +
+        (s.source === 'mine' && !(s.species && s.species.length) ? '<br><span class="alt">Species not set. Open this spot and tap Edit spot and species.</span>' : '') +
+        (r.fits && r.fits.length > 1 && !(s.source === 'mine' && !(s.species && s.species.length)) ? '<br><span class="alt">' + (s.species && s.species.length ? 'Also holds ' : 'Also fits ') + r.fits.filter(function (k) { return k !== r.species; }).map(function (k) { return P.SPECIES[k].label.toLowerCase(); }).join(', ') + '.</span>' : '') + '</span>' +
         '<span><div class="score">' + Math.round(r.score) + '</div><div class="conf">' + r.confidence + '</div></span>' +
         '<ul class="why">' + why + '</ul>' + (open ? '<div class="bars">' + bars + '</div>' + fbControls(s) : '') + '</button>';
     }).join('');
@@ -315,7 +322,8 @@
     return '<div class="fbrow" data-fbfor="' + esc(s.id) + '"><span class="label">Your call</span>' +
       b('data-fb="up"', '&#128077; Looks fishy', v === 'up') + b('data-fb="down"', '&#128078; Skip it', v === 'down') +
       '<span class="label">Fished it</span>' + b('data-fbr="0"', 'Nothing') + b('data-fbr="1"', 'Fish') + b('data-fbr="2"', 'Good day') +
-      (n ? '<span class="notice">' + n + ' result' + (n === 1 ? '' : 's') + ' logged</span>' : '') + '</div>';
+      (n ? '<span class="notice">' + n + ' result' + (n === 1 ? '' : 's') + ' logged</span>' : '') +
+      (s.source === 'mine' ? b('data-edit="' + esc(s.id) + '"', '&#9998; Edit spot and species') : '') + '</div>';
   }
 
   function renderPills() {
@@ -488,6 +496,13 @@
       ['name', 'type', 'bottom', 'depthShallowFt', 'depthDeepFt', 'orientationDeg', 'fetchMi', 'drain'].forEach(function (k) { if (spot[k] != null) form.elements[k].value = spot[k]; });
       form.querySelector('[data-delete]').hidden = false;
     }
+    // Your spots carry your species picks; the planner never guesses them.
+    var picked = spot.species && spot.species.length ? spot.species : [cfg.species === 'both' ? ORDER[0] : cfg.species];
+    form.elements.primary.value = picked[0];
+    form.querySelectorAll('[name="also"]').forEach(function (x) { x.checked = picked.indexOf(x.value) > 0; x.disabled = x.value === picked[0]; });
+    form.elements.primary.addEventListener('change', function () {
+      form.querySelectorAll('[name="also"]').forEach(function (x) { x.disabled = x.value === form.elements.primary.value; if (x.disabled) x.checked = false; });
+    });
     // A fixed sheet instead of a map popup: on a phone the popup was taller than the visible map and Save sat under the bottom panel.
     var sheet = document.createElement('div'); sheet.className = 'pinsheet'; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-label', existing ? 'Edit spot' : 'New spot');
     var head = document.createElement('div'); head.className = 'pinhead'; head.innerHTML = '<b>' + (existing ? 'Edit spot' : 'New spot') + '</b><span class="muted num">' + spot.lat.toFixed(4) + ', ' + spot.lng.toFixed(4) + '</span>';
@@ -503,7 +518,8 @@
         id: existing ? spot.id : 'my-' + Date.now().toString(36), name: f.name.value.trim() || 'Unnamed spot',
         lat: Math.round(spot.lat * 1e5) / 1e5, lng: Math.round(spot.lng * 1e5) / 1e5,
         type: f.type.value, bottom: f.bottom.value, depthShallowFt: +f.depthShallowFt.value, depthDeepFt: +f.depthDeepFt.value,
-        orientationDeg: +f.orientationDeg.value, fetchMi: +f.fetchMi.value, drain: +f.drain.value, vintage: new Date().getFullYear(), knownBy: 'DJ'
+        orientationDeg: +f.orientationDeg.value, fetchMi: +f.fetchMi.value, drain: +f.drain.value, vintage: new Date().getFullYear(), knownBy: 'DJ',
+        species: [f.primary.value].concat(Array.prototype.filter.call(form.querySelectorAll('[name="also"]:checked'), function (x) { return x.value !== f.primary.value; }).map(function (x) { return x.value; }))
       };
       if (s.depthDeepFt < s.depthShallowFt) { var t = s.depthDeepFt; s.depthDeepFt = s.depthShallowFt; s.depthShallowFt = t; }
       mine = mine.filter(function (x) { return x.id !== s.id; }).concat([s]);
@@ -519,6 +535,8 @@
   /* ---------- events ---------- */
   function bind() {
     document.addEventListener('click', function (e) {
+      var ed = e.target.closest('[data-edit]');
+      if (ed) { var es = mine.filter(function (x) { return x.id === ed.dataset.edit; })[0]; if (es) openPinForm(es); return; }
       var fb = e.target.closest('[data-fb],[data-fbr]');
       if (fb) {
         var id = fb.closest('[data-fbfor]').dataset.fbfor;

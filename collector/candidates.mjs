@@ -200,7 +200,7 @@ async function main() {
       vintage: c.layer.year,
       origin: 'candidate', status: 'unverified', confidence: 'low',
       basis: `${reef ? 'Mapped oyster reef' : 'Mapped seagrass edge'}, ${round1(c.acres)} acres` +
-        (depth ? `; NOAA chart band here ${ftR(depth.atM)} ft, deepest band within 0.25 mi starts at ${round1(depth.nearDeepM * M_TO_FT)} ft` + (depth.quality === 'coarse' ? ' (coarse chart; deep side is a placeholder)' : '') : '; no chart depth here (placeholder 2-4 ft)'),
+        (depth ? `; NOAA chart band here ${ftR(depth.atM)} ft, ` + (depth.nearDeepM > depth.atM[0] ? `deepest band within 0.25 mi starts at ${round1(depth.nearDeepM * M_TO_FT)} ft` : 'no deeper band charted within 0.25 mi') + (depth.quality === 'coarse' ? ' (coarse chart; deep side is a placeholder)' : '') : '; no chart depth here (placeholder 2-4 ft)'),
       sources: [{ layer: c.layer.label, date: String(c.layer.year) }].concat(depth ? [{ layer: `NOAA ENC ${depth.chart} Depth_Area`, date: 'current' }] : []).concat(fetch16 ? [{ layer: 'OpenStreetMap coastline', date: 'weekly' }] : [])
     });
   }

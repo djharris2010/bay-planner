@@ -35,3 +35,10 @@ test('offline app files are in place and stamped at deploy', () => {
   for (const i of man.icons) assert.ok(readFileSync(new URL('../site/' + i.src, import.meta.url)).length > 100, i.src);
   assert.match(html, /rel="manifest"/);
 });
+
+test('drop-a-spot form asks for a main species and other species', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(new URL('../site/index.html', import.meta.url), 'utf8');
+  assert.match(html, /name="primary" required/);
+  for (const k of ['trout', 'redfish', 'flounder', 'drum', 'sheepshead']) assert.match(html, new RegExp(`name="also" value="${k}"`));
+});
