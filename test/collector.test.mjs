@@ -68,7 +68,9 @@ test('water temp: day 0 measured, later days damped from air trend', () => {
 });
 
 import { parseRamps } from '../collector/lib.mjs';
-test('ramps parse from an ArcGIS query', () => {
+test('ramps parse from an ArcGIS query (TPWD fields)', () => {
+  const t = parseRamps([{ attributes: { AccessType: 'Bay/Beach', AccessTypeDescription: 'Galveston Island State Park - Oak Bayou' }, geometry: { x: -94.9571, y: 29.2048 } }]);
+  assert.equal(t[0].name, 'Galveston Island State Park - Oak Bayou'); assert.equal(t[0].note, 'Bay/Beach');
   const r = parseRamps([{ attributes: { name: 'Eight Mile Road', descriptio: '2 lanes' }, geometry: { x: -94.95, y: 29.24 } }, { attributes: {}, geometry: { x: -95, y: 29 } }, { attributes: { name: 'no geom' } }]);
   assert.equal(r.length, 2);
   assert.deepEqual(r[0], { name: 'Eight Mile Road', note: '2 lanes', address: null, lat: 29.24, lng: -94.95 });

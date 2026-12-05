@@ -319,7 +319,7 @@
     });
     RAMPS.forEach(function (r) {
       L.marker([r.lat, r.lng], { icon: L.divIcon({ className: 'launchpin', html: '<span>&#9650;</span>', iconSize: [16, 16] }) })
-        .bindPopup('<b>' + esc(r.name) + '</b>' + (r.note ? '<br>' + esc(r.note) : '') + (r.address ? '<br>' + esc(r.address) : '') + '<br><i>Public ramp (TPWD list). Confirm it is open.</i>')
+        .bindPopup('<b>' + esc(r.name) + '</b>' + (r.note ? '<br>' + esc(r.note) : '') + (r.address ? '<br>' + esc(r.address) : '') + '<br><i>Public access (TPWD list). Confirm it is a usable ramp and open.</i>')
         .addTo(LAY.ramps);
     });
 

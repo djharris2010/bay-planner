@@ -232,7 +232,8 @@
     "defaultSpecies": "trout"
   },
   "rampSearch": {
-    "source": "NOAA Gulf Data Atlas, Texas Boat Ramps (TPWD data)",
-    "url": "https://gis.ngdc.noaa.gov/arcgis/rest/services/GulfDataAtlas/RecFac_MarinasRamps/MapServer/9"
+    "source": "TPWD Boat Ramps (public), last edited Jul 31, 2025",
+    "url": "https://services1.arcgis.com/1mtXwieMId59thmg/ArcGIS/rest/services/BoatRamps_Public/FeatureServer/0",
+    "_note": "TPWD Inland Fisheries layer; TPWD says it is a reference, not authoritative. The NOAA Gulf Data Atlas ramp layer returned 'Service not found' on Dec 5, 2026."
   }
 }

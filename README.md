@@ -29,7 +29,7 @@ Each day card shows the number of tide changes, hours of moving water from 06:00
 - **Conditions follow the map:** the top bar and day strip show the zone nearest the map center; the list ranks spots inside the current map view, each scored with its own zone's conditions.
 - **Base layers:** NOAA nautical chart (default), USGS aerial (land only, water shows dark), and Esri World Imagery once `map.esriApiKey` is set (then it becomes the default). Restrict the key to `https://djharris2010.github.io/`; it is visible in the page.
 - **Scoring is fish behavior only** (DJ, Dec 5): the access/run-distance factor is gone; trout is the default species, then reds. The boat wind badge is information only.
-- **Ramps:** each spot shows the nearest public ramp (straight line) from the Texas Boat Ramps layer (TPWD data, via NOAA Gulf Data Atlas). Confirm the ramp is open.
+- **Ramps:** each spot shows the nearest public ramp (straight line) from TPWD's public Boat Ramps layer (last edited Jul 2025; TPWD calls it a reference, not authoritative). Confirm the ramp is open.
 - **Spots:** "+ Drop a spot" on the map; spots save in the browser. Export them from "My spots" and commit as `site/data/spots.json` (or send the file to Claude). The 16 invented prototype spots are gone.
 - **Suggestions and feedback:** `site/data/candidates.json` holds generated candidate spots (empty until the generator is built). Candidates show as dashed pins tagged "Suggested, unverified". Every spot card has "Looks fishy / Skip it" and "Fished it: Nothing / Fish / Good day". A skip hides the candidate; results feed the ranking (same learning as the trip log) and export with your spots.
 

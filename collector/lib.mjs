@@ -189,8 +189,8 @@ export function parseRamps(features) {
     .map((f) => {
       const a = f.attributes || {};
       return {
-        name: pick(a, ['name', 'RampName', 'Site_Name']) || 'Public ramp',
-        note: pick(a, ['descriptio', 'description', 'services']),
+        name: pick(a, ['AccessTypeDescription', 'name', 'RampName', 'Site_Name']) || 'Public ramp',
+        note: pick(a, ['AccessType', 'descriptio', 'description', 'services']),
         address: pick(a, ['address']),
         lat: Math.round(f.geometry.y * 1e5) / 1e5,
         lng: Math.round(f.geometry.x * 1e5) / 1e5
