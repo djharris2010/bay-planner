@@ -1,4 +1,5 @@
-/* Bay Spot Planner page. Reads config.json, data/spots.json and data/latest.json (written by the collector). */
+/* Bay Spot Planner page. Reads config.json, data/spots.json and data/latest.json (written by the hourly collector).
+ * Map-first: conditions follow the zone nearest the map center; the list ranks spots inside the map view. */
 (function () {
   'use strict';
   var P = window.Planner;
@@ -9,60 +10,101 @@
     return el;
   };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-  var SPC = { redfish: 'red', trout: 'yellow', flounder: 'green', drum: 'violet', sheepshead: 'orange' };
   var boatWord = { go: 'Good to run', caution: 'Rough, be careful', stay: 'Too windy, stay home' };
   var PLAN_DAYS = 3; // days 4-7 are dimmed outlook
-  var LS = { log: 'bayplanner.log.v1', boat: 'bayplanner.boat.v2' };
+  var LS = { fb: 'bayplanner.feedback.v1', log: 'bayplanner.log.v1', boat: 'bayplanner.boat.v2', mine: 'bayplanner.myspots.v1', base: 'bayplanner.base.v2', view: 'bayplanner.view.v1' };
+  var WIN_LABEL = { dawn: '06-09', midday: '10-13', afternoon: '14-17' };
 
-  var CONFIG, SPOTS, LAUNCHES, DATA, cfg, built = {}, areaName = {}, areaCfg = {};
-  var state = { day: 0, win: 'dawn', area: null, spot: null };
+  var CONFIG, DATA, cfg, built = {}, zoneById = {}, SPOTS = [], RAMPS = [], SPOTS_FILE = { spots: [] }, CANDS_FILE = { candidates: [] };
+  var ORDER = P.SPECIES_LIST;
+  var state = { day: 0, win: 'dawn', zone: null, spot: null, placing: false };
   var log = readLS(LS.log, []);
+  var mine = readLS(LS.mine, []);
+  var feedback = readLS(LS.fb, {}); // { spotId: [{at, verdict: 'up'|'down', result: null|0|1|2, species, day, window}] }
+  var MAP = null, LAY = {};
 
   function readLS(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
   function writeLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function getJSON(url) { return fetch(url, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(url + ': HTTP ' + r.status); return r.json(); }); }
 
-  Promise.all([getJSON('config.json'), getJSON('data/spots.json'), getJSON('data/latest.json').catch(function (e) { return { _error: e.message }; })])
-    .then(function (r) { init(r[0], r[1], r[2]); })
+  Promise.all([getJSON('config.json'), getJSON('data/spots.json').catch(function () { return { spots: [] }; }), getJSON('data/latest.json').catch(function (e) { return { _error: e.message, areas: {} }; }), getJSON('data/candidates.json').catch(function () { return { candidates: [] }; })])
+    .then(function (r) { CANDS_FILE = r[3] || { candidates: [] }; init(r[0], r[1], r[2]); })
     .catch(function (e) { $('fatal').hidden = false; $('fatal').textContent = 'Could not load the planner: ' + e.message; });
 
-  function init(config, spots, data) {
-    CONFIG = config; DATA = data;
-    LAUNCHES = {}; spots.launches.forEach(function (l) { LAUNCHES[l.id] = l; });
-    SPOTS = spots.spots.map(function (s) {
-      var l = LAUNCHES[s.launch.id] || { name: s.launch.id };
-      return Object.assign({}, s, { launch: { id: s.launch.id, name: l.name, miles: s.launch.miles } });
-    });
-    config.areas.forEach(function (a) { areaName[a.id] = a.name; areaCfg[a.id] = a; });
+  /* ---------- setup ---------- */
+  function init(config, spotsFile, data) {
+    CONFIG = config; DATA = data; SPOTS_FILE = spotsFile || { spots: [] };
+    CONFIG.areas.forEach(function (a) { zoneById[a.id] = a; });
+    ORDER = (config.scoring && config.scoring.speciesOrder) || P.SPECIES_LIST;
     cfg = JSON.parse(JSON.stringify(P.DEFAULT_CONFIG));
+    cfg.species = (config.scoring && config.scoring.defaultSpecies) || 'trout';
     cfg.boat = Object.assign({}, cfg.boat, { greenMph: config.boat.greenMph, amberMph: config.boat.amberMph }, readLS(LS.boat, {}));
-    state.area = config.areas[0].id;
-
+    RAMPS = data.ramps || [];
+    state.zone = CONFIG.areas[0].id;
+    loadSpots();
     if (data._error) {
       $('fatal').hidden = false;
       $('fatal').innerHTML = 'No forecast file yet (' + esc(data._error) + '). The hourly GitHub job writes <code>data/latest.json</code>; locally, run <code>node collector/collect.mjs</code>.';
     }
-    config.areas.forEach(function (a) {
-      var d = data.areas && data.areas[a.id];
-      if (d && d.hourly) built[a.id] = P.buildDays({ hourly: d.hourly, tides: d.tides || [], waterF: d.waterF || [null] }, { boat: cfg.boat, fishingWindow: config.fishingWindow });
-    });
-
-    $('area').innerHTML = config.areas.map(function (a) { return '<option value="' + a.id + '">' + esc(a.name) + '</option>'; }).join('') + '<option value="all">All areas</option>';
-    $('lspot').innerHTML = SPOTS.map(function (s) { return '<option value="' + s.id + '">' + esc(areaName[s.area] + ': ' + s.name) + '</option>'; }).join('');
-    $('lsp').innerHTML = P.SPECIES_LIST.map(function (k) { return '<option value="' + k + '">' + P.SPECIES[k].label + '</option>'; }).join('');
-    $('sleg').innerHTML = P.SPECIES_LIST.map(function (k) { return '<span><i class="dot ' + k + '"></i>' + SPC[k].charAt(0).toUpperCase() + SPC[k].slice(1) + ' = ' + P.SPECIES[k].label.toLowerCase() + '</span>'; }).join('');
+    rebuild();
+    $('zone').innerHTML = CONFIG.areas.map(function (a) { return '<option value="' + a.id + '">' + esc(a.name) + '</option>'; }).join('');
+    $('lsp').innerHTML = ORDER.map(function (k) { return '<option value="' + k + '">' + P.SPECIES[k].label + '</option>'; }).join('');
     $('g').value = cfg.boat.greenMph; $('a').value = cfg.boat.amberMph;
-    renderPlaceholders();
     bind();
     initMap();
     render();
   }
 
+  function miles(a, b) {
+    var R = 3958.8, r = Math.PI / 180, dLat = (b[0] - a[0]) * r, dLon = (b[1] - a[1]) * r;
+    var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+  function zoneOf(lat, lng) {
+    var best = null, bd = Infinity;
+    CONFIG.areas.forEach(function (a) { var d = miles([lat, lng], a.center); if (d < bd) { bd = d; best = a.id; } });
+    return best;
+  }
+  function hasLL(o) { return !!o && typeof o.lat === 'number' && typeof o.lng === 'number' && isFinite(o.lat) && isFinite(o.lng); }
+  function nearestRamp(s) {
+    var best = null, bd = Infinity;
+    RAMPS.forEach(function (r) { var d = miles([s.lat, s.lng], [r.lat, r.lng]); if (d < bd) { bd = d; best = r; } });
+    return best ? { ramp: best, miles: bd } : null;
+  }
+
+  function loadSpots() {
+    var fileSpots = (SPOTS_FILE.spots || []).filter(hasLL).map(function (s) { return Object.assign({}, s, { source: 'file' }); });
+    var ids = {}; fileSpots.forEach(function (s) { ids[s.id] = true; });
+    var mineSpots = mine.filter(function (s) { return hasLL(s) && !ids[s.id]; }).map(function (s) { return Object.assign({}, s, { source: 'mine' }); });
+    mineSpots.forEach(function (s) { ids[s.id] = true; });
+    // Generated candidates (spec step 5): shown as suggestions; a thumbs-down hides one.
+    var cands = (CANDS_FILE.candidates || []).filter(function (s) { return hasLL(s) && !ids[s.id] && verdictOf(s.id) !== 'down'; })
+      .map(function (s) { return Object.assign({ origin: 'candidate', status: 'unverified' }, s, { source: 'candidate' }); });
+    SPOTS = fileSpots.concat(mineSpots, cands).map(function (s) { s.area = zoneOf(s.lat, s.lng); return s; });
+    $('lspot').innerHTML = SPOTS.map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>'; }).join('') || '<option value="">No spots yet</option>';
+    $('mycount').textContent = mine.length + ' spot' + (mine.length === 1 ? '' : 's') + ' saved in this browser; ' + fileSpots.length + ' in the shared file.';
+  }
+
+  function verdictOf(id) { var f = feedback[id]; if (!f) return null; for (var i = f.length - 1; i >= 0; i--) if (f[i].verdict) return f[i].verdict; return null; }
+  function addFeedback(id, entry) {
+    entry.at = new Date().toISOString(); entry.species = cfg.species; entry.day = DATA.startDate ? dayDate(state.day).date : null; entry.window = state.win;
+    (feedback[id] = feedback[id] || []).push(entry); writeLS(LS.fb, feedback);
+    var s = SPOTS.filter(function (x) { return x.id === id; })[0];
+    if (s && entry.result != null) { log.push({ spotId: id, spotType: s.type, species: cfg.species === 'both' ? null : cfg.species, result: entry.result, at: entry.at }); writeLS(LS.log, log); }
+  }
+
+  function rebuild() {
+    CONFIG.areas.forEach(function (a) {
+      var d = DATA.areas && DATA.areas[a.id];
+      built[a.id] = d && d.hourly ? P.buildDays({ hourly: d.hourly, tides: d.tides || [], waterF: d.waterF || [null] }, { boat: cfg.boat, fishingWindow: CONFIG.fishingWindow }) : null;
+    });
+  }
+
   /* ---------- helpers ---------- */
-  function condArea() { return state.area === 'all' ? CONFIG.areas[0].id : state.area; }
   function areaData(id) { return DATA.areas && DATA.areas[id]; }
+  function cond(id) { var b = built[id]; return b ? b.days[state.day].windows[state.win] : null; }
   function dayDate(i) {
-    var p = DATA.startDate.split('-').map(Number);
+    var p = (DATA.startDate || '2026-01-01').split('-').map(Number);
     var d = new Date(Date.UTC(p[0], p[1] - 1, p[2] + i));
     return { label: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()], date: (d.getUTCMonth() + 1) + '/' + d.getUTCDate() };
   }
@@ -73,286 +115,320 @@
   function fmtH(h) { var hh = Math.floor(h % 24), mm = Math.round((h % 1) * 60); if (mm === 60) { hh += 1; mm = 0; } return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm; }
   function tideTag(t, small) {
     if (!t) return '';
-    var head = t.changes + ' tide changes';
-    var txt = head + ' &middot; ' + t.movingHrs + ' h moving &middot; ' + t.rangeFt.toFixed(1) + ' ft range';
-    return '<span class="tide-tag' + (t.fourTide ? ' four' : '') + '" title="' + (t.fourTide ? 'Two highs and two lows today: more moving water. ' : '') + 'Moving water = hours ' + CONFIG.fishingWindow[0] + ':00-' + CONFIG.fishingWindow[1] + ':59 more than 45 min from a turn. Range = largest high-to-low swing.">' +
-      (t.fourTide ? '<b>4-tide day</b> ' : small ? t.changes + (t.changes === 1 ? ' change' : ' changes') + ' &middot; ' : '') + (small ? t.movingHrs + ' h moving &middot; ' + t.rangeFt.toFixed(1) + ' ft' : txt) + '</span>' +
+    var body = small ? t.movingHrs + ' h moving &middot; ' + t.rangeFt.toFixed(1) + ' ft' : t.changes + ' tide changes &middot; ' + t.movingHrs + ' h moving &middot; ' + t.rangeFt.toFixed(1) + ' ft range';
+    return '<span class="tide-tag' + (t.fourTide ? ' four' : '') + '" title="Moving water = hours ' + CONFIG.fishingWindow[0] + ':00-' + CONFIG.fishingWindow[1] + ':59 more than 45 min from a turn. Range = largest high-to-low swing.">' +
+      (t.fourTide ? '<b>4-tide day</b> ' : small ? t.changes + (t.changes === 1 ? ' change' : ' changes') + ' &middot; ' : '') + body + '</span>' +
       (t.northBlow ? '<span class="front-tag">North wind may drain the flats</span>' : '');
   }
 
   /* ---------- render ---------- */
-  function renderPlaceholders() {
-    var items = [];
-    if (CONFIG.boat.placeholder) items.push('Boat wind limits (' + CONFIG.boat.greenMph + ' / ' + CONFIG.boat.amberMph + ' mph)');
-    if (LAUNCHES && Object.keys(LAUNCHES).some(function (k) { return LAUNCHES[k].placeholder; })) items.push('Launches (4 samples)');
-    if (SPOTS.some(function (s) { return s.sample; })) items.push('Spots (16 invented samples)');
-    var auto = CONFIG.areas.filter(function (a) { return !a.tideStation || !a.waterTempStation; }).map(function (a) { return a.name; });
-    if (auto.length) items.push('Tide and water-temp stations auto-picked by distance for ' + auto.join(', '));
-    items.push('Species rules and depth targets not yet reviewed by DJ');
-    $('placeholders').innerHTML = '<b>Placeholders in use:</b> ' + items.map(esc).join('; ') + '. See the README for how to set them.';
-  }
-
-  function renderPills() {
-    var a = areaData(condArea()) || { sources: {}, problems: ['No data for this area'] };
-    var s = a.sources || {};
-    var pills = [];
-    pills.push(s.forecast ? ['ok', 'Wind, temp, sky, rain', 'NWS gridded forecast (' + s.forecast.office + '), issued ' + hhmm(s.forecast.issued) + '. Hours past the end of the NWS grid repeat its last value.'] : ['miss', 'Forecast', 'NWS forecast missing for this area this run.']);
-    pills.push(s.tides ? ['ok', 'Tides', 'NOAA CO-OPS high/low predictions, ' + (s.tides.stationName || s.tides.station) + (s.tides.miles != null ? ', ' + s.tides.miles + ' mi' : '') + (s.tides.subordinate ? ' (subordinate station)' : '') + (s.tides.pinned ? ', DJ pick' : ', auto-picked nearest') + '. Wind-driven offset not modeled yet.'] : ['miss', 'Tides', 'Not loaded. Tide is left out of every score.']);
-    pills.push(s.waterTemp ? ['est', 'Water temp', 'Gauge ' + (s.waterTemp.stationName || s.waterTemp.station) + (s.waterTemp.miles != null ? ' (' + s.waterTemp.miles + ' mi)' : '') + ' read ' + s.waterTemp.f + ' F at ' + s.waterTemp.t + '. Today is measured; later days are an estimate from the air trend.'] : ['miss', 'Water temp', 'No gauge reading. Enter it in the box.']);
-    pills.push(['miss', 'Pressure', 'Not in the NWS gridded data. Trend reads steady; not used.']);
-    pills.push(['est', 'Front timing', 'Derived from the forecast wind shift and temperature drop.']);
-    pills.push(['sample', 'Spots and launches', 'Invented samples until DJ loads real ones.']);
-    var label = { ok: 'Real', part: 'Partly assumed', est: 'Estimate', miss: 'Missing', sample: 'Sample' };
-    $('pills').innerHTML = pills.map(function (p) { return '<span class="pill ' + p[0] + '" title="' + esc(p[2]) + '"><i></i>' + p[1] + ': ' + label[p[0]] + '</span>'; }).join('') +
-      '<details class="src" style="flex-basis:100%;margin-top:4px"><summary>What each of these means</summary><ul>' +
-      pills.map(function (p) { return '<li><b>' + p[1] + '.</b> ' + esc(p[2]) + '</li>'; }).join('') +
-      (a.problems && a.problems.length ? '<li class="warnline"><b>Problems this run:</b> ' + esc(a.problems.join(' | ')) + '</li>' : '') + '</ul></details>';
-    var age = (Date.now() - Date.parse(DATA.generatedAt)) / 3600000;
-    $('asof').innerHTML = 'Data pulled ' + esc(hhmm(DATA.generatedAt)) + (age > 3 ? ' <b class="stale">(' + Math.round(age) + ' h old: the hourly job may have missed runs)</b>' : '') + '. ' + CONFIG.areas.map(function (x) { return esc(x.name); }).join(', ') + '.';
+  function renderTop() {
+    var z = zoneById[state.zone], b = built[state.zone], c = cond(state.zone), a = areaData(state.zone) || { sources: {} };
+    $('zone').value = state.zone;
+    var age = DATA.generatedAt ? (Date.now() - Date.parse(DATA.generatedAt)) / 3600000 : null;
+    $('asof').innerHTML = DATA.generatedAt ? 'Data ' + esc(hhmm(DATA.generatedAt)) + (age > 3 ? ' <b class="stale">(' + Math.round(age) + ' h old)</b>' : '') : '';
+    if (!b) { $('cond').innerHTML = '<b class="zname">' + esc(z.name) + '</b><span class="notice">No forecast for this zone this run.</span>'; return; }
+    var s = b.days[state.day].summary, dd = dayDate(state.day);
+    var phase = { pre: 'Ahead of a front', post: 'Right after a front', warming: 'Warming after a front', stable: 'Stable pattern' }[c.phase];
+    var wt = c.waterF == null ? 'Water n/a' : 'Water ' + Math.round(c.waterF) + ' F' + (state.day === 0 && a.sources && a.sources.waterTemp ? '' : ' (est)');
+    $('cond').innerHTML =
+      '<b class="zname">' + esc(z.name) + '</b><span class="muted">' + dd.label + ' ' + dd.date + ' &middot; ' + WIN_LABEL[state.win] + '</span>' +
+      '<span class="num">' + arrow(c.windFromDeg, 14) + ' ' + Math.round(c.windMph) + ' mph ' + P.dirName(c.windFromDeg) + '</span>' +
+      '<span>Tide ' + (c.tideStage === 'unknown' ? 'n/a' : c.tideStage) + '</span>' +
+      '<span>' + wt + '</span><span>' + phase + '</span>' +
+      '<span class="badge ' + s.boat + '">Boat: ' + boatWord[s.boat] + ' (avg ' + Math.round(s.windAvgMph) + ' mph)</span>';
   }
 
   function renderDays() {
-    var b = built[condArea()];
-    if (!b) { $('days').innerHTML = '<p class="notice">No forecast for ' + esc(areaName[condArea()]) + ' this run.</p>'; return; }
-    var rain = (areaData(condArea()) || {}).rain || [];
+    var b = built[state.zone];
+    if (!b) { $('days').innerHTML = ''; $('daynote').textContent = ''; return; }
+    var rain = (areaData(state.zone) || {}).rain || [];
     $('days').innerHTML = b.days.map(function (d, i) {
       var s = d.summary, m = dayDate(i), r = rain[i] || {};
       return '<button class="day' + (i >= PLAN_DAYS ? ' outlook' : '') + (s.tide && s.tide.fourTide ? ' fourtide' : '') + '" data-d="' + i + '" aria-pressed="' + (i === state.day) + '">' +
         '<span class="st ' + s.boat + '" title="Boat: ' + boatWord[s.boat] + '"></span>' +
         '<span class="d">' + m.label + ' <small>' + m.date + '</small></span>' +
-        '<span class="w num">' + arrow(s.windFromDeg, 14) + Math.round(s.windAvgMph) + '-' + Math.round(s.windMaxMph) + ' mph ' + P.dirName(s.windFromDeg) + '</span>' +
-        '<small class="num">' + Math.round(s.loF) + '/' + Math.round(s.hiF) + ' F</small>' +
-        (r.pct != null ? '<small class="num">Rain ' + r.pct + '%' + (r.inches ? ' ' + r.inches + '"' : '') + '</small>' : '') +
-        (s.frontToday ? '<span class="front-tag">Front passes</span>' : '') +
-        tideTag(s.tide, true) + '</button>';
+        '<span class="w num">' + arrow(s.windFromDeg, 13) + Math.round(s.windAvgMph) + '-' + Math.round(s.windMaxMph) + ' ' + P.dirName(s.windFromDeg) + '</span>' +
+        '<small class="num">' + Math.round(s.loF) + '/' + Math.round(s.hiF) + ' F' + (r.pct != null ? ' &middot; ' + r.pct + '%' : '') + '</small>' +
+        (s.frontToday ? '<span class="front-tag">Front passes</span>' : '') + tideTag(s.tide, true) + '</button>';
     }).join('');
-    $('daynote').textContent = (state.area === 'all' ? 'Day strip shows ' + areaName[condArea()] + '. ' : '') + 'Days 1-3 are the plan; days 4-7 are dimmed outlook (tides still hold up that far). Highlighted days have two highs and two lows.';
+    $('daynote').textContent = 'Days 1-3 are the plan; 4-7 are dimmed outlook. Highlighted days have two highs and two lows.';
   }
 
-  function cond(areaId) { var b = built[areaId]; return b ? b.days[state.day].windows[state.win] : null; }
-
   function renderSummary() {
-    var id = condArea(), b = built[id];
+    var c = cond(state.zone), b = built[state.zone], a = areaData(state.zone) || {}, z = zoneById[state.zone];
     if (!b) { $('summary').innerHTML = ''; return; }
-    var d = b.days[state.day], c = cond(id), s = d.summary, a = areaData(id) || {}, ac = areaCfg[id];
-    var phase = { pre: 'Ahead of the front', post: 'Right after the front', warming: 'Warming after the front', stable: 'Stable pattern' }[c.phase];
-    var tideTxt = c.tideStage === 'unknown' ? '<span class="notice">Tide not loaded, so tide is left out of the score.</span>' : '<span>Tide this window: ' + c.tideStage + '</span>';
+    var s = b.days[state.day].summary;
     var turns = (a.tides || []).filter(function (e) { return e.h >= state.day * 24 && e.h < state.day * 24 + 24; })
-      .map(function (e) { return (e.type === 'H' ? 'High ' : 'Low ') + fmtH(e.h) + ' ' + e.ft.toFixed(1) + ' ft'; }).join(', ');
-    var mz = ac.marineZone ? '<a href="https://forecast.weather.gov/shmrn.php?mz=' + ac.marineZone.toLowerCase() + '" target="_blank" rel="noopener">NWS marine forecast ' + esc(ac.marineZone) + '</a>' : '';
+      .map(function (e) { return (e.type === 'H' ? 'H ' : 'L ') + fmtH(e.h) + ' ' + e.ft.toFixed(1); }).join(' &middot; ');
+    var t = a.sources && a.sources.tides;
     $('summary').innerHTML =
-      '<span class="badge ' + s.boat + '">Boat: ' + boatWord[s.boat] + ' (avg ' + Math.round(s.windAvgMph) + ' mph, peak hour ' + Math.round(s.windMaxMph) + ')</span>' +
-      '<span class="num">Wind this window ' + Math.round(c.windMph) + ' mph from ' + P.dirName(c.windFromDeg) + '</span>' +
-      '<span>' + phase + '</span>' + tideTxt +
-      (s.tide ? '<span>' + tideTag(s.tide, false) + '</span>' : '') +
-      (turns ? '<span class="notice num" style="flex-basis:100%">Tides ' + esc(areaName[id]) + ': ' + turns + ' (MLLW)</span>' : '') +
-      '<span class="notice" style="flex-basis:100%">Go/stay: the ' + mz + ' wins over this page when they disagree.</span>' +
-      (cfg.species !== 'both' ? '<span class="notice" style="flex-basis:100%"><b>' + P.SPECIES[cfg.species].label + ':</b> ' + P.SPECIES[cfg.species].caveat + '</span>' : '');
-    var wf = c.waterF;
-    $('water').value = wf == null ? '' : Math.round(wf);
-    $('waterlbl').textContent = 'Water temp (F)' + (wf == null ? ': missing' : state.day === 0 ? ': gauge' : ': estimate');
+      (s.tide ? tideTag(s.tide, false) : '') +
+      (turns ? '<span class="notice num">Tides (' + esc(t ? t.stationName : '') + ', ft MLLW): ' + turns + '</span>' : '<span class="notice">Tide not loaded for this zone, so tide is left out of the score.</span>') +
+      '<span class="notice">' + esc(P.SPECIES[cfg.species === 'both' ? ORDER[0] : cfg.species].caveat) + '</span>' +
+      '<span class="notice">Go/stay: the <a href="https://forecast.weather.gov/shmrn.php?mz=' + z.marineZone.toLowerCase() + '" target="_blank" rel="noopener">NWS marine forecast ' + esc(z.marineZone) + '</a> wins over this page.</span>';
+    $('water').value = c && c.waterF != null ? Math.round(c.waterF) : '';
+    $('waterlbl').textContent = 'Water temp (F), ' + z.name;
+  }
+
+  function renderSpecies() {
+    $('sp').innerHTML = ORDER.map(function (k) {
+      return '<button data-sp="' + k + '" aria-pressed="' + (cfg.species === k) + '"><span class="dot ' + k + '"></span>' + P.SPECIES[k].label + '</button>';
+    }).join('') + '<button data-sp="both" aria-pressed="' + (cfg.species === 'both') + '">All</button>';
+  }
+
+  function inView() {
+    if (!MAP) return SPOTS;
+    var bb = MAP.getBounds();
+    return SPOTS.filter(function (s) { return bb.contains([s.lat, s.lng]); });
   }
 
   function ranked() {
-    var areas = state.area === 'all' ? CONFIG.areas.map(function (a) { return a.id; }) : [state.area];
-    var all = [];
-    areas.forEach(function (id) {
-      var c = cond(id); if (!c || c.waterF == null) return;
-      SPOTS.filter(function (s) { return s.area === id; }).forEach(function (s) {
-        if (cfg.species === 'both') {
-          var two = P.SPECIES_LIST.map(function (k) {
-            var r = P.scoreSpot(s, c, Object.assign({}, cfg, { species: k }), P.typeBias(log, k)); r.species = k; return r;
-          }).sort(function (x, y) { return y.score - x.score; });
-          two[0].other = two[1]; two[0].close = two[0].score - two[1].score < 3;
-          all.push(two[0]);
-        } else {
-          var r = P.scoreSpot(s, c, cfg, P.typeBias(log, cfg.species)); r.species = cfg.species; all.push(r);
-        }
-      });
+    var out = [];
+    inView().forEach(function (s) {
+      var c = cond(s.area); if (!c || c.waterF == null) return;
+      if (cfg.species === 'both') {
+        var all = ORDER.map(function (k) { var r = P.scoreSpot(s, c, Object.assign({}, cfg, { species: k }), P.typeBias(log, k)); r.species = k; return r; })
+          .sort(function (x, y) { return y.score - x.score; });
+        all[0].other = all[1]; all[0].close = all[0].score - all[1].score < 3; out.push(all[0]);
+      } else {
+        var r = P.scoreSpot(s, c, cfg, P.typeBias(log, cfg.species)); r.species = cfg.species; out.push(r);
+      }
     });
-    return all.sort(function (x, y) { return y.score - x.score; });
+    return out.sort(function (x, y) { return y.score - x.score; });
   }
 
   function renderSpots(list) {
-    var top = list.slice(0, 6);
-    if (!top.length) {
-      var c = cond(condArea());
-      $('spots').innerHTML = '<p class="panel notice">' + (c && c.waterF == null ? 'Water temperature is missing for this area. Enter a gauge reading above to rank spots.' : 'No forecast for this area, so nothing is ranked.') + '</p>';
-      return top;
+    if (!SPOTS.length) {
+      $('spots').innerHTML = '<p class="empty">No spots yet. Tap <b>+ Drop a spot</b>, then tap the map where you fish. Each spot is ranked for the day, time and species you pick, using the conditions of the zone it sits in.</p>';
+      return;
     }
-    if (!state.spot || !top.some(function (x) { return x.spot.id === state.spot; })) state.spot = top[0].spot.id;
-    $('spots').innerHTML = top.map(function (r, i) {
+    if (!list.length) { $('spots').innerHTML = '<p class="empty">No spots in this map view. Zoom out or pan to where your spots are.</p>'; return; }
+    $('spots').innerHTML = list.slice(0, 10).map(function (r, i) {
       var s = r.spot, open = s.id === state.spot;
-      // Compact cards: only the selected spot shows every reason and the factor bars.
-      var whyList = open ? r.why : r.why.slice(0, 1);
-      var why = whyList.map(function (w) { return '<li class="' + (w.neg ? 'neg' : '') + '">' + esc(w.t) + '</li>'; }).join('') +
+      var why = (open ? r.why : r.why.slice(0, 1)).map(function (w) { return '<li class="' + (w.neg ? 'neg' : '') + '">' + esc(w.t) + '</li>'; }).join('') +
         r.warn.map(function (w) { return '<li class="warn">' + esc(w) + '</li>'; }).join('');
-      var bars = !open ? '' : Object.keys(r.parts).map(function (k) {
+      var bars = Object.keys(r.parts).map(function (k) {
         var p = r.parts[k];
         return '<div class="bar' + (p.missing ? ' miss' : '') + '">' + P.FACTOR_LABELS[k] + (p.missing ? ' (no data)' : '') + '<div><b style="width:' + Math.round((p.value || 0) * 100) + '%"></b></div></div>';
       }).join('');
-      return '<button class="spot" data-s="' + s.id + '" aria-pressed="' + (s.id === state.spot) + '">' +
+      var nr = nearestRamp(s);
+      return '<button class="spot" data-s="' + esc(s.id) + '" aria-pressed="' + open + '">' +
         '<span class="rank ' + r.species + '">' + (i + 1) + '</span>' +
-        '<span><h3>' + esc(s.name) + (s.sample ? ' <small class="samp">sample</small>' : '') + '</h3><span class="meta">' + (cfg.species === 'both' ? '<b>' + P.SPECIES[r.species].label + '</b> &middot; ' : '') + esc(areaName[s.area]) + ' &middot; ' + P.TYPE_LABEL[s.type] + ' &middot; ' + s.depthShallowFt + '-' + s.depthDeepFt + ' ft &middot; ' + s.launch.miles + ' mi run &middot; survey ' + s.vintage + '</span>' +
+        '<span><h3>' + esc(s.name) + '</h3><span class="meta">' + (cfg.species === 'both' ? '<b>' + P.SPECIES[r.species].label + '</b> &middot; ' : '') + esc(zoneById[s.area].name) + ' &middot; ' + P.TYPE_LABEL[s.type] + ' &middot; ' + s.depthShallowFt + '-' + s.depthDeepFt + ' ft</span>' +
+        (s.source === 'candidate' ? '<br><span class="meta cand-tag">Suggested, unverified' + (s.basis ? ': ' + esc(s.basis) : '') + '</span>' : '') +
+        (nr ? '<br><span class="meta">Nearest public ramp: ' + esc(nr.ramp.name) + ' (' + nr.miles.toFixed(1) + ' mi straight line)</span>' : '') +
         (r.close ? '<br><span class="alt">Nearly as good for ' + P.SPECIES[r.other.species].label.toLowerCase() + '.</span>' : '') + '</span>' +
-        '<span><div class="score">' + Math.round(r.score) + '</div><div class="conf">' + r.confidence + ' confidence</div></span>' +
-        '<ul class="why">' + why + '</ul>' + (open ? '<div class="bars">' + bars + '</div>' : '<span class="more">Tap for all reasons and factors</span>') + '</button>';
+        '<span><div class="score">' + Math.round(r.score) + '</div><div class="conf">' + r.confidence + '</div></span>' +
+        '<ul class="why">' + why + '</ul>' + (open ? '<div class="bars">' + bars + '</div>' + fbControls(s) : '') + '</button>';
     }).join('');
-    return top;
   }
 
-  /* ---------- Map (Leaflet; USGS aerial or NOAA chart base) ---------- */
-  var MAP = null, LAY = {}, mapArea = null;
-  var BASES = {
-    aerial: { name: 'Aerial (USGS NAIP)', url: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}', opts: { maxNativeZoom: 16, maxZoom: 18, attribution: 'Imagery: <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank" rel="noopener">USGS The National Map</a> (USDA NAIP)' } },
-    chart: { name: 'NOAA nautical chart', url: 'https://gis.charttools.noaa.gov/arcgis/rest/services/MarineChart_Services/NOAACharts/MapServer/WMTS/tile/1.0.0/MarineChart_Services_NOAACharts/default/GoogleMapsCompatible/{z}/{y}/{x}.png', opts: { maxNativeZoom: 17, maxZoom: 18, attribution: 'Chart: <a href="https://nauticalcharts.noaa.gov/data/gis-data-and-services.html" target="_blank" rel="noopener">NOAA Office of Coast Survey</a>. Not for navigation.' } }
-  };
-  function hasLL(o) { return o && isFinite(o.lat) && isFinite(o.lng); }
+  // Feedback on any suggestion: a quick verdict, or a result after fishing it. Results also feed the trip-log learning.
+  function fbControls(s) {
+    var v = verdictOf(s.id), n = (feedback[s.id] || []).filter(function (e) { return e.result != null; }).length;
+    var b = function (attr, label, on) { return '<span role="button" tabindex="0" class="fb' + (on ? ' on' : '') + '" ' + attr + '>' + label + '</span>'; };
+    return '<div class="fbrow" data-fbfor="' + esc(s.id) + '"><span class="label">Your call</span>' +
+      b('data-fb="up"', '&#128077; Looks fishy', v === 'up') + b('data-fb="down"', '&#128078; Skip it', v === 'down') +
+      '<span class="label">Fished it</span>' + b('data-fbr="0"', 'Nothing') + b('data-fbr="1"', 'Fish') + b('data-fbr="2"', 'Good day') +
+      (n ? '<span class="notice">' + n + ' result' + (n === 1 ? '' : 's') + ' logged</span>' : '') + '</div>';
+  }
 
+  function renderPills() {
+    var a = areaData(state.zone) || { sources: {}, problems: [] }, s = a.sources || {};
+    var pills = [
+      s.forecast ? ['ok', 'Wind, temp, sky, rain', 'NWS gridded forecast (' + s.forecast.office + '), issued ' + hhmm(s.forecast.issued) + '.'] : ['miss', 'Forecast', 'NWS forecast missing for this zone this run.'],
+      s.tides ? ['ok', 'Tide predictions', 'NOAA CO-OPS high/low predictions (not measured water level), ' + (s.tides.stationName || s.tides.station) + (s.tides.miles != null ? ', ' + s.tides.miles + ' mi' : '') + (s.tides.pinned ? ', pinned' : ', nearest') + '.'] : ['miss', 'Tides', 'Not loaded. Tide is left out of the score.'],
+      s.waterTemp ? ['est', 'Water temp', 'Gauge ' + (s.waterTemp.stationName || s.waterTemp.station) + (s.waterTemp.miles != null ? ' (' + s.waterTemp.miles + ' mi)' : '') + ' read ' + s.waterTemp.f + ' F at ' + s.waterTemp.t + '. Today is measured; later days are an estimate from the air trend.'] : ['miss', 'Water temp', 'No gauge reading. Enter it under Boat wind limits and water temp.'],
+      ['miss', 'Pressure', 'Not in the NWS gridded data yet (coming in the next update).'],
+      ['est', 'Front timing', 'Derived from the forecast wind shift and temperature drop.'],
+      RAMPS.length ? ['ok', 'Ramps', RAMPS.length + ' public ramps from ' + (DATA.rampsSource || 'TPWD') + '. Straight-line distance; confirm the ramp is open.'] : ['miss', 'Ramps', 'Ramp list did not load this run.']
+    ];
+    var label = { ok: 'Real', est: 'Estimate', miss: 'Missing' };
+    $('pills').innerHTML = pills.map(function (p) { return '<span class="pill ' + p[0] + '" title="' + esc(p[2]) + '"><i></i>' + p[1] + ': ' + label[p[0]] + '</span>'; }).join('') +
+      '<ul class="srcs">' + pills.map(function (p) { return '<li><b>' + p[1] + '.</b> ' + esc(p[2]) + '</li>'; }).join('') +
+      (a.problems && a.problems.length ? '<li class="warnline"><b>Problems this run:</b> ' + esc(a.problems.join(' | ')) + '</li>' : '') + '</ul>';
+  }
+
+  function renderStations() {
+    var a = areaData(state.zone);
+    if (!a) { $('stations').innerHTML = ''; return; }
+    var rows = (a.nearbyStations || []).slice(0, 10).map(function (s) {
+      var used = [];
+      if (a.sources.tides && a.sources.tides.station === s.id) used.push('tides');
+      if (a.sources.waterTemp && a.sources.waterTemp.station === s.id) used.push('water temp');
+      return '<tr><td class="mono">' + esc(s.id) + '</td><td>' + esc(s.name) + '</td><td class="num">' + s.miles + '</td><td>' + (s.tidePredictions ? (s.subordinate ? 'sub' : 'yes') : '') + '</td><td>' + (s.waterLevel ? 'yes' : '') + '</td><td>' + used.join(', ') + '</td></tr>';
+    }).join('');
+    $('stations').innerHTML = rows ? '<div class="tbl"><table><thead><tr><th>ID</th><th>Station</th><th>mi</th><th>Tides</th><th>Gauge</th><th>Used</th></tr></thead><tbody>' + rows + '</tbody></table></div><p class="notice">Pin a station for this zone with <code>tideStation</code> / <code>waterTempStation</code> in config.json.</p>' : '';
+  }
+
+  function renderLog() {
+    var m = log.filter(function (e) { return cfg.species === 'both' || !e.species || e.species === cfg.species; });
+    var hits = m.filter(function (e) { return e.result >= 1; }).length;
+    $('lsum').textContent = m.length ? m.length + ' trips logged, ' + hits + ' with fish.' : 'No trips logged yet. Rankings use the model alone.';
+  }
+
+  function render() {
+    renderSpecies(); renderTop(); renderDays(); renderSummary();
+    var list = ranked();
+    renderSpots(list); renderMap(list);
+    renderPills(); renderStations(); renderLog();
+  }
+
+  /* ---------- map ---------- */
   function initMap() {
-    if (MAP || !window.L) { if (!window.L) $('map').innerHTML = '<p class="notice">Map library did not load.</p>'; return; }
-    MAP = L.map('map', { zoomControl: true, tap: true, scrollWheelZoom: false });
+    if (!window.L) { $('map').innerHTML = '<p class="notice" style="padding:16px">Map library did not load.</p>'; return; }
+    var BASES = {
+      chart: { name: 'NOAA nautical chart', url: 'https://gis.charttools.noaa.gov/arcgis/rest/services/MarineChart_Services/NOAACharts/MapServer/WMTS/tile/1.0.0/MarineChart_Services_NOAACharts/default/GoogleMapsCompatible/{z}/{y}/{x}.png', opts: { maxNativeZoom: 17, maxZoom: 18, attribution: 'Chart: <a href="https://nauticalcharts.noaa.gov/data/gis-data-and-services.html" target="_blank" rel="noopener">NOAA Office of Coast Survey</a>. Not for navigation.' } },
+      aerial: { name: 'Aerial, land only (USGS)', url: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}', opts: { maxNativeZoom: 16, maxZoom: 18, attribution: 'Imagery: <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank" rel="noopener">USGS The National Map</a> (USDA NAIP)' } }
+    };
+    var key = CONFIG.map && CONFIG.map.esriApiKey;
+    if (key) BASES.esri = { name: 'Aerial (Esri World Imagery)', url: 'https://static-map-tiles-api.arcgis.com/arcgis/rest/services/static-basemap-tiles-service/v1/arcgis/imagery/static/tile/{z}/{y}/{x}?token=' + encodeURIComponent(key), opts: { maxZoom: 19, attribution: 'Imagery: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, Maxar, Earthstar Geographics' } };
+    MAP = L.map('map', { zoomControl: false, tap: true });
+    L.control.zoom({ position: 'bottomleft' }).addTo(MAP);
     var base = {};
-    // Esri World Imagery only when DJ adds an ArcGIS Location Platform key (restrict it to this site's URL; it is visible in the page).
-    if (CONFIG.map && CONFIG.map.esriApiKey) BASES.esri = { name: 'Aerial (Esri World Imagery)', url: 'https://static-map-tiles-api.arcgis.com/arcgis/rest/services/static-basemap-tiles-service/v1/arcgis/imagery/static/tile/{z}/{y}/{x}?token=' + encodeURIComponent(CONFIG.map.esriApiKey), opts: { maxZoom: 19, attribution: 'Imagery: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, Maxar, Earthstar Geographics' } };
     Object.keys(BASES).forEach(function (k) { base[BASES[k].name] = L.tileLayer(BASES[k].url, BASES[k].opts); });
-    var pick = readLS('bayplanner.base.v1', (CONFIG.map && CONFIG.map.defaultBase) || 'aerial');
-    base[(BASES[pick] || BASES.aerial).name].addTo(MAP);
-    MAP.on('baselayerchange', function (e) { Object.keys(BASES).forEach(function (k) { if (BASES[k].name === e.name) writeLS('bayplanner.base.v1', k); }); });
-    LAY.areas = L.layerGroup().addTo(MAP);
+    var pick = readLS(LS.base, key ? 'esri' : (CONFIG.map && CONFIG.map.defaultBase) || 'chart');
+    base[(BASES[pick] || BASES.chart).name].addTo(MAP);
+    MAP.on('baselayerchange', function (e) { Object.keys(BASES).forEach(function (k) { if (BASES[k].name === e.name) writeLS(LS.base, k); }); });
+    LAY.zones = L.layerGroup().addTo(MAP);
     LAY.stations = L.layerGroup().addTo(MAP);
-    LAY.launches = L.layerGroup().addTo(MAP);
+    LAY.ramps = L.layerGroup().addTo(MAP);
     LAY.spots = L.layerGroup().addTo(MAP);
-    L.control.layers(base, { 'Spots': LAY.spots, 'Launches': LAY.launches, 'NOAA stations': LAY.stations, 'Area labels': LAY.areas }, { collapsed: true }).addTo(MAP);
-    L.control.scale({ imperial: true, metric: false }).addTo(MAP);
-    var Wind = L.Control.extend({ options: { position: 'topright' }, onAdd: function () { var d = L.DomUtil.create('div', 'windctl'); d.id = 'windctl'; return d; } });
-    MAP.addControl(new Wind());
+    L.control.layers(base, { 'Spots': LAY.spots, 'Public ramps': LAY.ramps, 'NOAA stations': LAY.stations, 'Zone labels': LAY.zones }, { collapsed: true, position: 'topright' }).addTo(MAP);
+    L.control.scale({ imperial: true, metric: false, position: 'bottomright' }).addTo(MAP);
 
-    // Area labels (click to pick that area)
     CONFIG.areas.forEach(function (a) {
-      var m = L.marker(a.center, { icon: L.divIcon({ className: 'arealbl', html: '<span>' + esc(a.name) + '</span>', iconSize: null }) , keyboard: false });
-      m.on('click', function () { state.area = a.id; $('area').value = a.id; state.spot = null; render(); });
-      m.addTo(LAY.areas);
+      L.marker(a.center, { icon: L.divIcon({ className: 'arealbl', html: '<span>' + esc(a.name) + '</span>', iconSize: null }), keyboard: false, interactive: false }).addTo(LAY.zones);
     });
-    // NOAA stations (deduped across areas); used ones are filled
     var seen = {};
     CONFIG.areas.forEach(function (ac) {
       var a = areaData(ac.id); if (!a) return;
       (a.nearbyStations || []).forEach(function (s) {
-        if (seen[s.id] || !isFinite(s.lat)) return;
-        var usedT = Object.keys(DATA.areas).some(function (k) { var t = DATA.areas[k].sources.tides; return t && t.station === s.id; });
-        var wt = null; Object.keys(DATA.areas).forEach(function (k) { var w = DATA.areas[k].sources.waterTemp; if (w && w.station === s.id) wt = w; });
-        if (!usedT && !wt && !s.tidePredictions && !s.waterLevel) return;
+        if (seen[s.id] || !isFinite(s.lat) || !(s.tidePredictions || s.waterLevel)) return;
         seen[s.id] = true;
+        var usedT = false, wt = null;
+        Object.keys(DATA.areas).forEach(function (k) { var x = DATA.areas[k].sources || {}; if (x.tides && x.tides.station === s.id) usedT = true; if (x.waterTemp && x.waterTemp.station === s.id) wt = x.waterTemp; });
         var used = usedT || wt;
-        var what = [s.tidePredictions ? 'tide predictions' + (s.subordinate ? ' (subordinate)' : '') : '', s.waterLevel ? 'water level gauge' : '', s.waterTempListed ? 'water temp' : ''].filter(Boolean).join(', ');
-        var pop = '<b>' + esc(s.name) + '</b><br>NOAA ' + esc(s.id) + '<br>' + esc(what) +
-          (wt ? '<br>Water ' + wt.f + ' F at ' + esc(wt.t) : '') + (used ? '<br><i>Used now for ' + [usedT ? 'tides' : '', wt ? 'water temp' : ''].filter(Boolean).join(' and ') + '</i>' : '') +
-          '<br><a href="https://tidesandcurrents.noaa.gov/stationhome.html?id=' + encodeURIComponent(s.id) + '" target="_blank" rel="noopener">Station page</a>';
-        L.circleMarker([s.lat, s.lng], { radius: used ? 7 : 5, weight: 2, color: '#ffffff', fillColor: used ? '#0e7c86' : '#5b6f78', fillOpacity: used ? 1 : 0.8 })
-          .bindPopup(pop).bindTooltip(esc(s.name), { direction: 'top' }).addTo(LAY.stations);
+        var what = [s.tidePredictions ? 'tide predictions' : '', s.waterLevel ? 'water level gauge' : '', s.waterTempListed ? 'water temp' : ''].filter(Boolean).join(', ');
+        L.circleMarker([s.lat, s.lng], { radius: used ? 6 : 4, weight: 2, color: '#ffffff', fillColor: used ? '#0e7c86' : '#5b6f78', fillOpacity: used ? 1 : 0.8 })
+          .bindPopup('<b>' + esc(s.name) + '</b><br>NOAA ' + esc(s.id) + '<br>' + esc(what) + (wt ? '<br>Water ' + wt.f + ' F at ' + esc(wt.t) : '') +
+            '<br><a href="https://tidesandcurrents.noaa.gov/stationhome.html?id=' + encodeURIComponent(s.id) + '" target="_blank" rel="noopener">Station page</a>')
+          .addTo(LAY.stations);
       });
     });
-    // Launches with coordinates
-    Object.keys(LAUNCHES).forEach(function (k) {
-      var l = LAUNCHES[k]; if (!hasLL(l)) return;
-      L.marker([l.lat, l.lng], { icon: L.divIcon({ className: 'launchpin', html: '<span>&#9650;</span>', iconSize: [18, 18] }) })
-        .bindTooltip(esc(l.name), { direction: 'top' }).addTo(LAY.launches);
+    RAMPS.forEach(function (r) {
+      L.marker([r.lat, r.lng], { icon: L.divIcon({ className: 'launchpin', html: '<span>&#9650;</span>', iconSize: [16, 16] }) })
+        .bindPopup('<b>' + esc(r.name) + '</b>' + (r.note ? '<br>' + esc(r.note) : '') + (r.address ? '<br>' + esc(r.address) : '') + '<br><i>Public access (TPWD list). Confirm it is a usable ramp and open.</i>')
+        .addTo(LAY.ramps);
     });
-    fitArea(true);
+
+    var v = readLS(LS.view, null);
+    if (v && v.c) MAP.setView(v.c, v.z);
+    else MAP.fitBounds((CONFIG.region && CONFIG.region.bounds) || CONFIG.areas.map(function (a) { return a.center; }));
+    followCenter();
+    MAP.on('moveend', function () {
+      var c = MAP.getCenter(); writeLS(LS.view, { c: [c.lat, c.lng], z: MAP.getZoom() });
+      followCenter(); render();
+    });
+    MAP.on('click', function (e) { if (state.placing) openPinForm({ lat: e.latlng.lat, lng: e.latlng.lng }); });
   }
 
-  function fitArea(force) {
+  // Conditions follow the zone nearest the map center.
+  function followCenter() {
     if (!MAP) return;
-    var id = state.area;
-    if (!force && id === mapArea) return;
-    mapArea = id;
-    var pts = (id === 'all' ? CONFIG.areas : CONFIG.areas.filter(function (a) { return a.id === id; })).map(function (a) { return a.center; });
-    SPOTS.forEach(function (s) { if (hasLL(s) && (id === 'all' || s.area === id)) pts.push([s.lat, s.lng]); });
-    if (pts.length === 1) MAP.setView(pts[0], 12); else MAP.fitBounds(L.latLngBounds(pts).pad(0.25));
+    var c = MAP.getCenter();
+    state.zone = zoneOf(c.lat, c.lng);
   }
 
   function renderMap(list) {
     if (!MAP) return;
-    fitArea(false);
-    var c = cond(condArea());
-    var wc = document.getElementById('windctl');
-    if (wc) wc.innerHTML = c ? '<span class="num">' + arrow(c.windFromDeg, 18) + ' ' + Math.round(c.windMph) + ' mph ' + P.dirName(c.windFromDeg) + '</span><small>' + { dawn: '06-09', midday: '10-13', afternoon: '14-17' }[state.win] + '</small>' : '';
     LAY.spots.clearLayers();
     var rank = {}; list.forEach(function (r, i) { rank[r.spot.id] = { i: i + 1, r: r }; });
-    var placed = 0, sel = null;
     SPOTS.forEach(function (s) {
-      if (!hasLL(s) || (state.area !== 'all' && s.area !== state.area)) return;
-      placed++;
-      var rk = rank[s.id], sp = rk ? rk.r.species : cfg.species === 'both' ? 'redfish' : cfg.species;
+      var rk = rank[s.id], sp = rk ? rk.r.species : (cfg.species === 'both' ? ORDER[0] : cfg.species);
       var isSel = s.id === state.spot;
-      var ring = rk && rk.r.close ? ' ring-' + rk.r.other.species : '';
-      var html = '<span class="pin ' + sp + (rk && rk.i <= 3 ? ' top' : '') + (isSel ? ' sel' : '') + ring + '">' + (rk ? rk.i : '') + '</span>';
-      var m = L.marker([s.lat, s.lng], { icon: L.divIcon({ className: 'spotpin', html: html, iconSize: [30, 30] }), zIndexOffset: isSel ? 1000 : rk ? 500 - rk.i : 0, opacity: rk ? 1 : 0.5 })
+      var html = '<span class="pin ' + sp + (s.source === 'candidate' ? ' cand' : '') + (rk && rk.i <= 3 ? ' top' : '') + (isSel ? ' sel' : '') + (rk && rk.r.close ? ' ring-' + rk.r.other.species : '') + '">' + (rk ? rk.i : '') + '</span>';
+      var m = L.marker([s.lat, s.lng], { icon: L.divIcon({ className: 'spotpin', html: html, iconSize: [30, 30] }), zIndexOffset: isSel ? 1000 : rk ? 500 - rk.i : 0, opacity: rk ? 1 : 0.6 })
         .bindTooltip(esc(s.name) + (rk ? ' &middot; ' + Math.round(rk.r.score) : ''), { direction: 'top', offset: [0, -12] });
-      m.on('click', function () { state.spot = s.id; render(); var el = document.querySelector('.spot[data-s="' + s.id + '"]'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
+      m.on('click', function () {
+        if (state.spot === s.id && s.source === 'mine') { openPinForm(s); return; }
+        state.spot = s.id; render();
+        var el = document.querySelector('.spot[data-s="' + s.id + '"]'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
       m.addTo(LAY.spots);
-      if (isSel) sel = [s.lat, s.lng];
-    });
-    if (sel && state.panTo) { MAP.panTo(sel); state.panTo = false; }
-    var missing = SPOTS.filter(function (s) { return !hasLL(s) && (state.area === 'all' || s.area === state.area); }).length;
-    $('mapnote').textContent = missing ? missing + ' spot' + (missing === 1 ? ' has' : 's have') + ' no coordinates yet (the samples are invented), so ' + (placed ? 'only ' + placed + ' are' : 'none are') + ' on the map. Real spots and launches go in data/spots.json with lat/lng.' : '';
-  }
-
-  function renderStations() {
-    $('stations').innerHTML = CONFIG.areas.map(function (ac) {
-      var a = areaData(ac.id); if (!a) return '';
-      var rows = (a.nearbyStations || []).slice(0, 12).map(function (s) {
-        var used = [];
-        if (a.sources.tides && a.sources.tides.station === s.id) used.push('tides');
-        if (a.sources.waterTemp && a.sources.waterTemp.station === s.id) used.push('water temp');
-        return '<tr><td class="mono">' + esc(s.id) + '</td><td>' + esc(s.name) + '</td><td class="num">' + s.miles + '</td><td>' + (s.tidePredictions ? (s.subordinate ? 'Yes (subordinate)' : 'Yes') : '') + '</td><td>' + (s.waterLevel ? 'Yes' : '') + '</td><td>' + (s.waterTempListed ? 'Listed' : '') + '</td><td>' + used.join(', ') + '</td></tr>';
-      }).join('');
-      return '<h3>' + esc(ac.name) + '</h3>' + (rows ? '<div class="tbl"><table><thead><tr><th>ID</th><th>Station</th><th>mi</th><th>Tide predictions</th><th>Water level gauge</th><th>Water temp</th><th>Used now</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<p class="notice">No stations found within ' + (CONFIG.stationSearchMiles || 30) + ' mi.</p>');
-    }).join('');
-  }
-
-  function renderLog() {
-    var mine = log.filter(function (e) { return cfg.species === 'both' || !e.species || e.species === cfg.species; });
-    var hits = mine.filter(function (e) { return e.result >= 1; }).length;
-    var nm = cfg.species === 'both' ? '' : P.SPECIES[cfg.species].label.toLowerCase() + ' ';
-    $('lsum').textContent = mine.length ? mine.length + ' ' + nm + 'trips logged, ' + hits + ' with fish. The ranking nudges toward spot types that produced for you.' : 'No ' + nm + 'trips logged yet. Rankings use the model alone.';
-  }
-
-  function renderSpecies() {
-    $('sp').innerHTML = P.SPECIES_LIST.map(function (k) {
-      return '<button data-sp="' + k + '" aria-pressed="' + (cfg.species === k) + '"><span class="dot ' + k + '"></span>' + P.SPECIES[k].label + '</button>';
-    }).join('') + '<button data-sp="both" aria-pressed="' + (cfg.species === 'both') + '">All species</button>';
-  }
-
-  function rebuild() {
-    CONFIG.areas.forEach(function (a) {
-      var d = areaData(a.id);
-      if (d && d.hourly) built[a.id] = P.buildDays({ hourly: d.hourly, tides: d.tides || [], waterF: d.waterF || [null] }, { boat: cfg.boat, fishingWindow: CONFIG.fishingWindow });
     });
   }
 
-  function render() {
-    renderSpecies(); renderPills(); renderDays(); renderSummary();
-    var list = ranked();
-    renderSpots(list);
-    renderMap(list.slice(0, 6));
-    renderStations(); renderLog();
+  /* ---------- drop-a-pin spots ---------- */
+  function setPlacing(on) {
+    state.placing = on;
+    $('pinhint').hidden = !on;
+    $('addpin').textContent = on ? 'Cancel' : '+ Drop a spot';
+    document.body.classList.toggle('placing', on);
+  }
+  function openPinForm(spot) {
+    setPlacing(false);
+    var tpl = document.getElementById('pinform'); if (!tpl || !MAP) return;
+    var form = tpl.content.firstElementChild.cloneNode(true);
+    var existing = !!spot.id && mine.some(function (s) { return s.id === spot.id; });
+    if (existing) {
+      ['name', 'type', 'bottom', 'depthShallowFt', 'depthDeepFt', 'orientationDeg', 'fetchMi', 'drain'].forEach(function (k) { if (spot[k] != null) form.elements[k].value = spot[k]; });
+      form.querySelector('[data-delete]').hidden = false;
+    }
+    var pop = L.popup({ maxWidth: 300, closeOnClick: false, autoClose: true }).setLatLng([spot.lat, spot.lng]).setContent(form).openOn(MAP);
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var f = form.elements;
+      var s = {
+        id: existing ? spot.id : 'my-' + Date.now().toString(36), name: f.name.value.trim() || 'Unnamed spot',
+        lat: Math.round(spot.lat * 1e5) / 1e5, lng: Math.round(spot.lng * 1e5) / 1e5,
+        type: f.type.value, bottom: f.bottom.value, depthShallowFt: +f.depthShallowFt.value, depthDeepFt: +f.depthDeepFt.value,
+        orientationDeg: +f.orientationDeg.value, fetchMi: +f.fetchMi.value, drain: +f.drain.value, vintage: new Date().getFullYear(), knownBy: 'DJ'
+      };
+      if (s.depthDeepFt < s.depthShallowFt) { var t = s.depthDeepFt; s.depthDeepFt = s.depthShallowFt; s.depthShallowFt = t; }
+      mine = mine.filter(function (x) { return x.id !== s.id; }).concat([s]);
+      writeLS(LS.mine, mine); MAP.closePopup(pop);
+      loadSpots(); state.spot = s.id; render();
+    });
+    form.querySelector('[data-cancel]').addEventListener('click', function () { MAP.closePopup(pop); });
+    form.querySelector('[data-delete]').addEventListener('click', function () {
+      mine = mine.filter(function (x) { return x.id !== spot.id; }); writeLS(LS.mine, mine); MAP.closePopup(pop); loadSpots(); state.spot = null; render();
+    });
   }
 
+  /* ---------- events ---------- */
   function bind() {
     document.addEventListener('click', function (e) {
-      var t = e.target.closest('[data-d],[data-w],[data-s],[data-sp]'); if (!t) return;
-      if (t.dataset.sp) { cfg.species = t.dataset.sp; state.spot = null; }
-      if (t.dataset.d != null) { state.day = +t.dataset.d; state.spot = null; }
-      if (t.dataset.w) { state.win = t.dataset.w; state.spot = null; document.querySelectorAll('#win button').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.w === state.win); }); }
-      if (t.dataset.s) { state.spot = t.dataset.s; state.panTo = true; }
+      var fb = e.target.closest('[data-fb],[data-fbr]');
+      if (fb) {
+        var id = fb.closest('[data-fbfor]').dataset.fbfor;
+        if (fb.dataset.fb) addFeedback(id, { verdict: fb.dataset.fb, result: null });
+        else addFeedback(id, { verdict: null, result: +fb.dataset.fbr });
+        if (fb.dataset.fb === 'down') { loadSpots(); state.spot = null; }
+        render(); return;
+      }
+      var t = e.target.closest('[data-d],[data-w],[data-s],[data-sp]'); if (!t || t.closest('.leaflet-container')) return;
+      if (t.dataset.sp) cfg.species = t.dataset.sp;
+      if (t.dataset.d != null) state.day = +t.dataset.d;
+      if (t.dataset.w) { state.win = t.dataset.w; document.querySelectorAll('#win button').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.w === state.win); }); }
+      if (t.dataset.s) {
+        state.spot = t.dataset.s;
+        var s = SPOTS.filter(function (x) { return x.id === state.spot; })[0];
+        if (s && MAP) { MAP.panTo([s.lat, s.lng]); return; } // moveend re-renders
+      }
       render();
     });
-    $('area').addEventListener('change', function () { state.area = $('area').value; state.spot = null; render(); });
+    $('zone').addEventListener('change', function () {
+      var z = zoneById[$('zone').value]; state.zone = z.id;
+      if (MAP) MAP.setView(z.center, Math.max(MAP.getZoom(), 11)); else render();
+    });
+    $('addpin').addEventListener('click', function () { setPlacing(!state.placing); });
+    $('pincancel').addEventListener('click', function () { setPlacing(false); });
+    $('grab').addEventListener('click', function () { $('side').classList.toggle('open'); });
     $('water').addEventListener('change', function () {
       var v = +$('water').value; if (!(v >= 40 && v <= 90)) return;
-      var d = areaData(condArea()); if (!d) return;
+      var d = areaData(state.zone); if (!d) return;
       if (!d.waterF) d.waterF = new Array(7).fill(v);
       d.waterF[state.day] = v; rebuild(); render();
     });
@@ -360,10 +436,28 @@
     $('g').addEventListener('change', function () { var v = +$('g').value; if (v > 0) { cfg.boat.greenMph = v; if (cfg.boat.amberMph < v) { cfg.boat.amberMph = v; $('a').value = v; } saveBoat(); } });
     $('a').addEventListener('change', function () { var v = +$('a').value; if (v > 0) { cfg.boat.amberMph = Math.max(v, cfg.boat.greenMph); $('a').value = cfg.boat.amberMph; saveBoat(); } });
     $('ladd').addEventListener('click', function () {
-      var s = SPOTS.filter(function (x) { return x.id === $('lspot').value; })[0];
+      var s = SPOTS.filter(function (x) { return x.id === $('lspot').value; })[0]; if (!s) return;
       log.push({ spotId: s.id, spotType: s.type, species: $('lsp').value, lure: $('llure').value.trim(), result: +$('lres').value, at: new Date().toISOString() });
       $('llure').value = ''; writeLS(LS.log, log); render();
     });
     $('lclr').addEventListener('click', function () { log = []; writeLS(LS.log, log); render(); });
+    $('export').addEventListener('click', function () {
+      var ids = {}; mine.forEach(function (s) { ids[s.id] = true; });
+      var all = (SPOTS_FILE.spots || []).filter(function (s) { return hasLL(s) && !ids[s.id]; }).concat(mine);
+      var blob = new Blob([JSON.stringify({ _readme: 'Bay Planner spots and feedback exported ' + new Date().toISOString(), spots: all, feedback: feedback }, null, 1)], { type: 'application/json' });
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'spots.json'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    });
+    $('import').addEventListener('change', function () {
+      var file = $('import').files[0]; if (!file) return;
+      file.text().then(function (t) {
+        var j = JSON.parse(t), add = (j.spots || []).filter(hasLL);
+        var ids = {}; add.forEach(function (s) { ids[s.id] = true; });
+        mine = mine.filter(function (s) { return !ids[s.id]; }).concat(add); writeLS(LS.mine, mine);
+        if (j.feedback) { Object.keys(j.feedback).forEach(function (k) { feedback[k] = j.feedback[k]; }); writeLS(LS.fb, feedback); }
+        loadSpots(); render();
+        $('mycount').textContent += ' Imported ' + add.length + '.';
+      }).catch(function (e) { $('mycount').textContent = 'Could not read that file: ' + e.message; });
+    });
   }
 })();

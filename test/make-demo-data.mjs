@@ -16,4 +16,6 @@ for (const a of cfg.areas) {
     hourly: r.hourly, rain: r.rain, tides, waterF: projectWater(61, r.hourly, 7)
   };
 }
+out.ramps = [{ name: 'Demo ramp A', lat: 29.25, lng: -94.93 }, { name: 'Demo ramp B', lat: 29.10, lng: -95.10 }];
+out.rampsSource = 'DEMO';
 writeFileSync(process.argv[2], JSON.stringify(out));

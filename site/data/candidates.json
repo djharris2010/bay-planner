@@ -1,0 +1,4 @@
+{
+  "_readme": "Generated candidate spots (spec build step 5). Empty until the candidate generator is built. Each candidate: id, name, lat, lng, type, bottom, depthShallowFt, depthDeepFt, orientationDeg, fetchMi, drain, vintage (data year), origin 'candidate', status 'unverified', basis (why it was suggested, e.g. 'TPWD oyster reef edge next to 5 ft charted water'), sources [{layer, date}], confidence 0-1. DJ's thumbs up/down and fished-it results are stored per spot id and exported with My spots.",
+  "candidates": []
+}
