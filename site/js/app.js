@@ -12,7 +12,7 @@
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var boatWord = { go: 'Good to run', caution: 'Rough, be careful', stay: 'Too windy, stay home' };
   var PLAN_DAYS = 3; // days 4-7 are dimmed outlook
-  var LS = { fb: 'bayplanner.feedback.v1', log: 'bayplanner.log.v1', boat: 'bayplanner.boat.v2', mine: 'bayplanner.myspots.v1', base: 'bayplanner.base.v2', view: 'bayplanner.view.v1' };
+  var LS = { fb: 'bayplanner.feedback.v1', log: 'bayplanner.log.v1', boat: 'bayplanner.boat.v2', mine: 'bayplanner.myspots.v1', base: 'bayplanner.base.v3', view: 'bayplanner.view.v1' };
   var WIN_LABEL = { dawn: '06-09', midday: '10-13', afternoon: '14-17' };
 
   var CONFIG, DATA, cfg, built = {}, zoneById = {}, SPOTS = [], RAMPS = [], SPOTS_FILE = { spots: [] }, CANDS_FILE = { candidates: [] };

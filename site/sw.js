@@ -45,5 +45,7 @@ self.addEventListener('fetch', (e) => {
     else e.respondWith(cacheFirst(req, SHELL));
     return;
   }
-  if (/\/tile\/|charttools|nationalmap|arcgis/.test(url.href)) e.respondWith(cacheFirst(req, TILES, MAX_TILES));
+  // Esri imagery is not stored offline (display-only license); NOAA chart and USGS tiles are public domain.
+  if (/static-map-tiles-api\.arcgis\.com/.test(url.host)) return;
+  if (/charttools|nationalmap/.test(url.href)) e.respondWith(cacheFirst(req, TILES, MAX_TILES));
 });

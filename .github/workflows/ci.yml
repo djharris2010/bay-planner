@@ -50,6 +50,21 @@ jobs:
           require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
           console.log(lines.join('\n'));
           "
+      - name: Esri imagery key check (loads from the site; refused from elsewhere if referrer-locked)
+        if: always()
+        run: |
+          K=$(node -p "require('./site/config.json').map.esriApiKey || ''")
+          [ -z "$K" ] && { echo "No Esri key set"; exit 0; }
+          U="https://static-map-tiles-api.arcgis.com/arcgis/rest/services/static-basemap-tiles-service/v1/arcgis/imagery/static/tile/12/1712/963?token=$K"
+          {
+            echo "### Esri imagery key"
+            for R in https://djharris2010.github.io/bay-planner/ https://example.com/ none; do
+              if [ "$R" = none ]; then H=(); else H=(-H "Referer: $R"); fi
+              code=$(curl -s -o /tmp/t -w '%{http_code} %{content_type} %{size_download}B' "${H[@]}" "$U")
+              msg=$(head -c 300 /tmp/t | tr -d '\0' | grep -a -o '"message":"[^"]*"' || true)
+              echo "- Referer $R: $code $msg"
+            done
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
