@@ -1,0 +1,36 @@
+name: Keep-alive and data watch
+
+# 1. GitHub turns off scheduled workflows in a repo with no activity for 60 days. Re-enabling them through the API
+#    every week resets that clock without commits.
+# 2. Every 3 hours, check the live site's data age. Over 3 hours old -> open (or update) an issue assigned to the
+#    owner so GitHub emails him. Closed again automatically once fresh data lands.
+# 3. Warn 30 days before the Esri key expiry date in site/config.json (map.esriKeyExpires).
+on:
+  schedule:
+    - cron: '43 */3 * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  issues: write
+  contents: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Keep scheduled workflows enabled
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for wf in pages.yml keepalive.yml; do
+            gh api -X PUT "repos/${{ github.repository }}/actions/workflows/$wf/enable" && echo "enabled $wf"
+          done
+      - name: Data age and Esri key expiry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          node collector/watch.mjs "https://djharris2010.github.io/bay-planner/data/latest.json" | tee -a "$GITHUB_STEP_SUMMARY"
