@@ -282,7 +282,11 @@
       $('spots').innerHTML = '<p class="empty">No spots yet. Tap <b>+ Drop a spot</b>, then tap the map where you fish. Each spot is ranked for the day, time and species you pick, using the conditions of the zone it sits in.</p>';
       return;
     }
-    if (!list.length) { $('spots').innerHTML = '<p class="empty">No spots in this map view. Zoom out or pan to where your spots are.</p>'; return; }
+    if (!list.length) {
+      var sp = cfg.species === 'both' ? null : P.SPECIES[cfg.species];
+      $('spots').innerHTML = '<p class="empty">No spots in this map view' + (sp ? ' fit ' + esc(sp.label.toLowerCase()) + '. Suggested spots are mapped reef and grass edges only, so some species have none yet' : '') + '. Zoom out, pan, or pick another species.</p>';
+      return;
+    }
     $('spots').innerHTML = list.slice(0, TOP_N).map(function (r, i) {
       var s = r.spot, open = s.id === state.spot;
       var why = (open ? r.why : r.why.slice(0, 1)).map(function (w) { return '<li class="' + (w.neg ? 'neg' : '') + '">' + esc(w.t) + '</li>'; }).join('') +
