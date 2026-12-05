@@ -2,7 +2,12 @@
 (function () {
   'use strict';
   var P = window.Planner;
-  var $ = function (id) { return document.getElementById(id); };
+  // Missing element -> detached stand-in, so a stale cached page (old HTML + new JS) degrades instead of crashing.
+  var $ = function (id) {
+    var el = document.getElementById(id);
+    if (!el) { if (window.console) console.warn('Bay Planner: no element #' + id + ' (page may be cached; reload)'); el = document.createElement('div'); }
+    return el;
+  };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var SPC = { redfish: 'red', trout: 'yellow', flounder: 'green', drum: 'violet', sheepshead: 'orange' };
   var boatWord = { go: 'Good to run', caution: 'Rough, be careful', stay: 'Too windy, stay home' };
@@ -271,7 +276,7 @@
     if (!MAP) return;
     fitArea(false);
     var c = cond(condArea());
-    var wc = $('windctl');
+    var wc = document.getElementById('windctl');
     if (wc) wc.innerHTML = c ? '<span class="num">' + arrow(c.windFromDeg, 18) + ' ' + Math.round(c.windMph) + ' mph ' + P.dirName(c.windFromDeg) + '</span><small>' + { dawn: '06-09', midday: '10-13', afternoon: '14-17' }[state.win] + '</small>' : '';
     LAY.spots.clearLayers();
     var rank = {}; list.forEach(function (r, i) { rank[r.spot.id] = { i: i + 1, r: r }; });

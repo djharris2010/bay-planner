@@ -29,6 +29,8 @@ jobs:
           node-version: 22
       - name: Test
         run: npm test
+      - name: Stamp asset versions (cache-busting)
+        run: sed -i "s/?v=dev/?v=${GITHUB_SHA::8}/g" site/index.html
       - name: Collect forecast, tides, water temp
         run: node collector/collect.mjs
       - uses: actions/configure-pages@v5
