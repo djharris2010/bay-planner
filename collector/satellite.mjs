@@ -10,29 +10,34 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const S2_SERVICE = 'https://sentinel.arcgis.com/arcgis/rest/services/Sentinel2/ImageServer';
 export const MAX_CLOUD = 0.2;   // scene cloud fraction (judgment call)
-export const MIN_SHARE = 0.6;   // share of the region's zone centers that day's clear scenes must cover (judgment call)
+export const MIN_SHARE = 0.6;   // share of zone centers that must have a clear scene in the lookback (judgment call)
 const LOOKBACK_DAYS = 45;
 
-// features: [{ attributes: { acquisitiondate (ms), cloudcover (0-1), name } , geometry? }]
-// covers(feature, point) says whether a scene footprint covers a zone center.
-// Returns the newest UTC day where clear scenes cover at least MIN_SHARE of the centers, or null.
-export function pickPass(features, centers, covers) {
+// features: [{ attributes: { objectid, acquisitiondate (ms), cloudcover (0-1) }, geometry }]; areas: [{ id, center }].
+// covers(feature, [lat, lng]) says whether a scene footprint holds a zone center. Sentinel-2 passes over the coast come
+// from two orbits that each see about half the zones, so each zone gets the newest clear day that covers it.
+// Returns { date (newest), oldest, byZone: { zoneId: day }, ids: every clear scene of the chosen days, ... } or null.
+export function pickPass(features, areas, covers) {
   const byDay = new Map();
   for (const f of features) {
     const a = f.attributes || {}; if (a.acquisitiondate == null || a.cloudcover == null || a.cloudcover > MAX_CLOUD) continue;
     const day = new Date(a.acquisitiondate).toISOString().slice(0, 10);
     (byDay.get(day) || byDay.set(day, []).get(day)).push(f);
   }
-  const days = [...byDay.keys()].sort().reverse();
-  for (const day of days) {
-    const fs = byDay.get(day);
-    const hit = centers.filter((c) => fs.some((f) => covers(f, c))).length;
-    if (centers.length && hit / centers.length >= MIN_SHARE) {
-      const clouds = fs.map((f) => f.attributes.cloudcover);
-      return { date: day, scenes: fs.length, zonesCovered: hit, zones: centers.length, maxCloudPct: Math.round(Math.max(...clouds) * 100), ids: fs.map((f) => f.attributes.objectid).filter((x) => x != null) };
-    }
+  const days = [...byDay.keys()].sort().reverse(), byZone = {};
+  for (const ar of areas) {
+    const d = days.find((day) => byDay.get(day).some((f) => covers(f, ar.center)));
+    if (d) byZone[ar.id] = d;
   }
-  return null;
+  const used = [...new Set(Object.values(byZone))].sort();
+  if (!used.length || Object.keys(byZone).length / areas.length < MIN_SHARE) return null;
+  const fs = used.flatMap((d) => byDay.get(d));
+  return {
+    date: used[used.length - 1], oldest: used[0], days: used, byZone,
+    zonesCovered: Object.keys(byZone).length, zones: areas.length, scenes: fs.length,
+    maxCloudPct: Math.round(Math.max(...fs.map((f) => f.attributes.cloudcover)) * 100),
+    ids: fs.map((f) => f.attributes.objectid).filter((x) => x != null)
+  };
 }
 // Point inside any ring of an Esri polygon (rings in lng/lat). Each ring is tested on its own: scene footprints can
 // come as several overlapping rings, and an even-odd test across rings would cancel out where they overlap.
@@ -64,17 +69,15 @@ async function main() {
   try {
     const r = await fetch(`${S2_SERVICE}/query?${q}`); if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const j = await r.json(); if (j.error) throw new Error(j.error.message || 'query error');
-    out.pass = pickPass(j.features || [], centers, (f, c) => inRings(f.geometry, c));
+    out.pass = pickPass(j.features || [], cfg.areas, (f, c) => inRings(f.geometry, c));
     // Log the newest days so a skipped recent pass can be explained (coverage or cloud).
     const days = {};
     for (const f of j.features || []) { const d = new Date(f.attributes.acquisitiondate).toISOString().slice(0, 10); const x = days[d] || (days[d] = { n: 0, cov: new Set(), cloud: [] }); x.n++; x.rings = (x.rings || 0) + ((f.geometry && f.geometry.rings) || []).length; x.cloud.push(f.attributes.cloudcover); centers.forEach((c, i) => { if (inRings(f.geometry, c)) x.cov.add(i); }); }
     Object.keys(days).sort().reverse().slice(0, 6).forEach((d) => console.log(`  ${d}: ${days[d].n} scenes, covers ${days[d].cov.size}/${centers.length} zones, ${days[d].rings} rings, cloud ${days[d].cloud.map((c) => Math.round(c * 100)).join('/')}%`));
-    const miss = centers.map((c, i) => i).filter((i) => !(days[out.pass ? out.pass.date : ''] || { cov: new Set() }).cov.has(i)).map((i) => cfg.areas[i].id);
-    if (out.pass) console.log(`  zones outside the ${out.pass.date} pass: ${miss.join(', ') || 'none'}`);
     console.log(`  query returned ${(j.features || []).length} scenes${j.exceededTransferLimit ? ' (limit hit)' : ''}`);
-    if (!out.pass) out.problem = `No pass in the last ${LOOKBACK_DAYS} days with scenes under ${MAX_CLOUD * 100}% cloud over most of the bays`;
+    if (!out.pass) out.problem = `Under ${MIN_SHARE * 100}% of zones had a scene under ${MAX_CLOUD * 100}% cloud in the last ${LOOKBACK_DAYS} days`;
   } catch (err) { out.problem = `Sentinel-2 query: ${err.message}`; }
   await writeFile(resolve(ROOT, 'site/data/satellite.json'), JSON.stringify(out, null, 1));
-  console.log(out.pass ? `satellite: ${out.pass.date}, ${out.pass.scenes} scenes, ${out.pass.zonesCovered}/${out.pass.zones} zones, max cloud ${out.pass.maxCloudPct}%` : `satellite: none (${out.problem})`);
+  console.log(out.pass ? `satellite: ${out.pass.oldest} to ${out.pass.date}, ${out.pass.scenes} scenes, ${out.pass.zonesCovered}/${out.pass.zones} zones (${Object.entries(out.pass.byZone).map(([z, d]) => z + ' ' + d.slice(5)).join(', ')}), max cloud ${out.pass.maxCloudPct}%` : `satellite: none (${out.problem})`);
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
