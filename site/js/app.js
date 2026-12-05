@@ -33,7 +33,10 @@
     .catch(function (e) { $('fatal').hidden = false; $('fatal').textContent = 'Could not load the planner: ' + e.message; });
 
   // Offline: cache the page, data and recently viewed chart tiles on the phone.
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
+  // The first offline version cached map tiles and could fill browser storage, blanking the NOAA and USGS layers.
+  // Clear that cache from the page too (works even while the old worker is still in charge), then update the worker.
+  if (window.caches) caches.delete('bp-tiles').catch(function () {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(function (r) { r.update(); }).catch(function () {});
 
   // Shoreline loads after the page is up; once in, each spot's shelter uses measured open water upwind.
   function loadShoreline() {
