@@ -230,3 +230,17 @@ test('structure tip: the end farthest from shore', async () => {
   assert.equal(t.lat, 29.01); assert.ok(t.lengthMi > 0.6 && t.lengthMi < 0.8);
   assert.equal(structureTip({ geometry: [] }, idx), null);
 });
+
+test('satellite: newest mostly-clear pass over the bays', async () => {
+  const { pickPass, inRings } = await import('../collector/satellite.mjs');
+  const sq = (x0, y0, x1, y1) => ({ rings: [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]] });
+  const centers = [[29.2, -95.0], [29.5, -94.7], [28.6, -96.2]];
+  const f = (day, cloud, g, id) => ({ attributes: { objectid: id, acquisitiondate: Date.parse(day + 'T17:00:00Z'), cloudcover: cloud }, geometry: g });
+  const all = sq(-97, 28, -94, 30), east = sq(-95.5, 29, -94, 30);
+  assert.equal(inRings(all, [29.2, -95.0]), true); assert.equal(inRings(east, [28.6, -96.2]), false);
+  const cov = (x, c) => inRings(x.geometry, c);
+  // Dec 4 is cloudy, Dec 3 clear but only the east part (2 of 3 zones = 67% >= 60%), Dec 1 clear everywhere.
+  const r = pickPass([f('2026-12-04', 0.8, all, 1), f('2026-12-03', 0.05, east, 2), f('2026-12-01', 0.03, all, 3)], centers, cov);
+  assert.equal(r.date, '2026-12-03'); assert.equal(r.zonesCovered, 2); assert.deepEqual(r.ids, [2]);
+  assert.equal(pickPass([f('2026-12-04', 0.8, all, 1)], centers, cov), null);
+});
