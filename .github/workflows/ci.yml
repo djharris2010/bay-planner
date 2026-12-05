@@ -19,6 +19,9 @@ jobs:
         with:
           node-version: 22
       - run: npm test
+      - name: Probe NOAA chart endpoints (temporary)
+        if: github.event_name == 'workflow_dispatch'
+        run: tools/probe-chart.sh | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Week number (shoreline cache key)
         id: week
         run: echo "w=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
