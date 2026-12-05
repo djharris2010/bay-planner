@@ -133,3 +133,29 @@ body { margin: 0; }
 #stations h3 { font-size: 14px; margin-top: 8px; }
 a { color: var(--accent); }
 @media (max-width: 860px) { .seg { flex-wrap: wrap; } .seg button { padding: 10px 12px; } .bars { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- Map (Dec 5, 2026) ---------- */
+.mapwrap { padding: 8px; position: sticky; top: 12px; }
+#map { height: 520px; border-radius: 8px; background: var(--water); }
+.mapwrap .legend, .mapwrap .notice { padding: 0 6px; }
+@media (max-width: 860px) {
+  .mapwrap { order: -1; position: static; }
+  #map { height: 340px; }
+}
+.windctl { background: var(--panel); color: var(--ink); border-radius: 8px; padding: 4px 8px; box-shadow: 0 1px 4px rgba(0,0,0,.3); display: flex; flex-direction: column; align-items: center; font-size: 12px; }
+.windctl span { display: flex; align-items: center; gap: 4px; font-weight: 600; }
+.windctl small { color: var(--ink-2); }
+.arealbl span { display: inline-block; transform: translate(-50%, -50%); white-space: nowrap; font: 600 12px var(--f-display); color: #fff; text-shadow: 0 0 3px #000, 0 0 6px #000; letter-spacing: .03em; cursor: pointer; }
+.launchpin span { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; background: #fff; color: #0f2a33; font-size: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
+.spotpin .pin { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 3px solid var(--sp-red); background: #fff; color: #0f2a33; font: 700 12px var(--f-display); box-shadow: 0 1px 4px rgba(0,0,0,.5); }
+.spotpin .pin.trout { border-color: var(--sp-yellow); } .spotpin .pin.flounder { border-color: var(--sp-green); }
+.spotpin .pin.drum { border-color: var(--sp-violet); } .spotpin .pin.sheepshead { border-color: var(--sp-orange); }
+.spotpin .pin.top.redfish { background: var(--sp-red); color: var(--on-red); } .spotpin .pin.top.trout { background: var(--sp-yellow); color: var(--on-yellow); }
+.spotpin .pin.top.flounder { background: var(--sp-green); color: var(--on-green); } .spotpin .pin.top.drum { background: var(--sp-violet); color: var(--on-violet); }
+.spotpin .pin.top.sheepshead { background: var(--sp-orange); color: var(--on-orange); }
+.spotpin .pin.sel { outline: 3px solid #fff; outline-offset: 2px; }
+.spotpin .pin.ring-redfish { box-shadow: 0 0 0 3px var(--sp-red); } .spotpin .pin.ring-trout { box-shadow: 0 0 0 3px var(--sp-yellow); }
+.spotpin .pin.ring-flounder { box-shadow: 0 0 0 3px var(--sp-green); } .spotpin .pin.ring-drum { box-shadow: 0 0 0 3px var(--sp-violet); }
+.spotpin .pin.ring-sheepshead { box-shadow: 0 0 0 3px var(--sp-orange); }
+.leaflet-container { font-family: var(--f-body); }
+.spot .more { grid-column: 2 / 4; font-size: 11px; color: var(--ink-2); }

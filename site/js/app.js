@@ -49,6 +49,7 @@
     $('g').value = cfg.boat.greenMph; $('a').value = cfg.boat.amberMph;
     renderPlaceholders();
     bind();
+    initMap();
     render();
   }
 
@@ -176,10 +177,12 @@
     }
     if (!state.spot || !top.some(function (x) { return x.spot.id === state.spot; })) state.spot = top[0].spot.id;
     $('spots').innerHTML = top.map(function (r, i) {
-      var s = r.spot;
-      var why = r.why.map(function (w) { return '<li class="' + (w.neg ? 'neg' : '') + '">' + esc(w.t) + '</li>'; }).join('') +
+      var s = r.spot, open = s.id === state.spot;
+      // Compact cards: only the selected spot shows every reason and the factor bars.
+      var whyList = open ? r.why : r.why.slice(0, 1);
+      var why = whyList.map(function (w) { return '<li class="' + (w.neg ? 'neg' : '') + '">' + esc(w.t) + '</li>'; }).join('') +
         r.warn.map(function (w) { return '<li class="warn">' + esc(w) + '</li>'; }).join('');
-      var bars = Object.keys(r.parts).map(function (k) {
+      var bars = !open ? '' : Object.keys(r.parts).map(function (k) {
         var p = r.parts[k];
         return '<div class="bar' + (p.missing ? ' miss' : '') + '">' + P.FACTOR_LABELS[k] + (p.missing ? ' (no data)' : '') + '<div><b style="width:' + Math.round((p.value || 0) * 100) + '%"></b></div></div>';
       }).join('');
@@ -188,38 +191,107 @@
         '<span><h3>' + esc(s.name) + (s.sample ? ' <small class="samp">sample</small>' : '') + '</h3><span class="meta">' + (cfg.species === 'both' ? '<b>' + P.SPECIES[r.species].label + '</b> &middot; ' : '') + esc(areaName[s.area]) + ' &middot; ' + P.TYPE_LABEL[s.type] + ' &middot; ' + s.depthShallowFt + '-' + s.depthDeepFt + ' ft &middot; ' + s.launch.miles + ' mi run &middot; survey ' + s.vintage + '</span>' +
         (r.close ? '<br><span class="alt">Nearly as good for ' + P.SPECIES[r.other.species].label.toLowerCase() + '.</span>' : '') + '</span>' +
         '<span><div class="score">' + Math.round(r.score) + '</div><div class="conf">' + r.confidence + ' confidence</div></span>' +
-        '<ul class="why">' + why + '</ul><div class="bars">' + bars + '</div></button>';
+        '<ul class="why">' + why + '</ul>' + (open ? '<div class="bars">' + bars + '</div>' : '<span class="more">Tap for all reasons and factors</span>') + '</button>';
     }).join('');
     return top;
   }
 
-  function renderChart(list) {
-    var sel = SPOTS.filter(function (s) { return s.id === state.spot; })[0];
-    var area = sel ? sel.area : condArea();
-    var c = cond(area);
-    $('charttitle').textContent = areaName[area] + ' (schematic)';
-    if (!c) { $('chart').innerHTML = ''; return; }
-    var rank = {}; list.forEach(function (r, i) { rank[r.spot.id] = { i: i + 1, r: r }; });
-    var inArea = SPOTS.filter(function (s) { return s.area === area; });
-    var W = 400, H = 300, sx = W / 100, sy = H / 100, wdir = (c.windFromDeg + 180) % 360;
-    var out = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Schematic chart of ' + esc(areaName[area]) + '">' +
-      '<rect width="' + W + '" height="' + H + '" fill="var(--water)"/>' +
-      '<path d="M0 0 H' + W + ' V70 C320 90 260 60 200 84 C140 108 80 80 0 100 Z" fill="var(--land)"/>' +
-      '<path d="M0 ' + (H - 60) + ' C80 ' + (H - 80) + ' 160 ' + (H - 40) + ' 260 ' + (H - 70) + ' C330 ' + (H - 90) + ' 370 ' + (H - 60) + ' ' + W + ' ' + (H - 80) + ' V' + H + ' H0 Z" fill="var(--shoal)" opacity=".6"/>';
-    for (var ax = 60; ax < W; ax += 120) for (var ay = 120; ay < H; ay += 100) out += '<g transform="translate(' + ax + ' ' + ay + ') rotate(' + wdir + ')" opacity=".35"><path d="M0 -14 L7 10 L0 5 L-7 10 Z" fill="var(--ink-2)"/></g>';
-    inArea.forEach(function (s) {
-      var x = s.x * sx, y = s.y * sy, rk = rank[s.id], isSel = s.id === state.spot;
-      var col = rk ? 'var(--sp-' + SPC[rk.r.species] + ')' : 'var(--ink-2)';
-      var onc = rk ? 'var(--on-' + SPC[rk.r.species] + ')' : 'var(--ink)';
-      var altc = rk && rk.r.close ? 'var(--sp-' + SPC[rk.r.other.species] + ')' : null;
-      out += '<g data-s="' + s.id + '" style="cursor:pointer" opacity="' + (rk ? 1 : 0.35) + '">' +
-        (isSel ? '<circle cx="' + x + '" cy="' + y + '" r="21" fill="none" stroke="var(--ink)" stroke-width="2.5"/>' : '') +
-        (altc ? '<circle cx="' + x + '" cy="' + y + '" r="17" fill="none" stroke="' + altc + '" stroke-width="3"/>' : '') +
-        '<circle cx="' + x + '" cy="' + y + '" r="13" fill="' + (rk && rk.i <= 3 ? col : 'var(--panel)') + '" stroke="' + col + '" stroke-width="2.5"/>' +
-        '<text x="' + x + '" y="' + (y + 4) + '" text-anchor="middle" font-size="12" font-weight="700" font-family="var(--f-display)" fill="' + (rk && rk.i <= 3 ? onc : 'var(--ink)') + '">' + (rk ? rk.i : '') + '</text>' +
-        '<text x="' + x + '" y="' + (y + 28) + '" text-anchor="middle" font-size="9.5" fill="var(--ink)" font-family="var(--f-body)">' + esc(s.name) + '</text></g>';
+  /* ---------- Map (Leaflet; USGS aerial or NOAA chart base) ---------- */
+  var MAP = null, LAY = {}, mapArea = null;
+  var BASES = {
+    aerial: { name: 'Aerial (USGS NAIP)', url: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}', opts: { maxNativeZoom: 16, maxZoom: 18, attribution: 'Imagery: <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank" rel="noopener">USGS The National Map</a> (USDA NAIP)' } },
+    chart: { name: 'NOAA nautical chart', url: 'https://gis.charttools.noaa.gov/arcgis/rest/services/MarineChart_Services/NOAACharts/MapServer/WMTS/tile/1.0.0/MarineChart_Services_NOAACharts/default/GoogleMapsCompatible/{z}/{y}/{x}.png', opts: { maxNativeZoom: 17, maxZoom: 18, attribution: 'Chart: <a href="https://nauticalcharts.noaa.gov/data/gis-data-and-services.html" target="_blank" rel="noopener">NOAA Office of Coast Survey</a>. Not for navigation.' } }
+  };
+  function hasLL(o) { return o && isFinite(o.lat) && isFinite(o.lng); }
+
+  function initMap() {
+    if (MAP || !window.L) { if (!window.L) $('map').innerHTML = '<p class="notice">Map library did not load.</p>'; return; }
+    MAP = L.map('map', { zoomControl: true, tap: true, scrollWheelZoom: false });
+    var base = {};
+    // Esri World Imagery only when DJ adds an ArcGIS Location Platform key (restrict it to this site's URL; it is visible in the page).
+    if (CONFIG.map && CONFIG.map.esriApiKey) BASES.esri = { name: 'Aerial (Esri World Imagery)', url: 'https://static-map-tiles-api.arcgis.com/arcgis/rest/services/static-basemap-tiles-service/v1/arcgis/imagery/static/tile/{z}/{y}/{x}?token=' + encodeURIComponent(CONFIG.map.esriApiKey), opts: { maxZoom: 19, attribution: 'Imagery: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, Maxar, Earthstar Geographics' } };
+    Object.keys(BASES).forEach(function (k) { base[BASES[k].name] = L.tileLayer(BASES[k].url, BASES[k].opts); });
+    var pick = readLS('bayplanner.base.v1', (CONFIG.map && CONFIG.map.defaultBase) || 'aerial');
+    base[(BASES[pick] || BASES.aerial).name].addTo(MAP);
+    MAP.on('baselayerchange', function (e) { Object.keys(BASES).forEach(function (k) { if (BASES[k].name === e.name) writeLS('bayplanner.base.v1', k); }); });
+    LAY.areas = L.layerGroup().addTo(MAP);
+    LAY.stations = L.layerGroup().addTo(MAP);
+    LAY.launches = L.layerGroup().addTo(MAP);
+    LAY.spots = L.layerGroup().addTo(MAP);
+    L.control.layers(base, { 'Spots': LAY.spots, 'Launches': LAY.launches, 'NOAA stations': LAY.stations, 'Area labels': LAY.areas }, { collapsed: true }).addTo(MAP);
+    L.control.scale({ imperial: true, metric: false }).addTo(MAP);
+    var Wind = L.Control.extend({ options: { position: 'topright' }, onAdd: function () { var d = L.DomUtil.create('div', 'windctl'); d.id = 'windctl'; return d; } });
+    MAP.addControl(new Wind());
+
+    // Area labels (click to pick that area)
+    CONFIG.areas.forEach(function (a) {
+      var m = L.marker(a.center, { icon: L.divIcon({ className: 'arealbl', html: '<span>' + esc(a.name) + '</span>', iconSize: null }) , keyboard: false });
+      m.on('click', function () { state.area = a.id; $('area').value = a.id; state.spot = null; render(); });
+      m.addTo(LAY.areas);
     });
-    $('chart').innerHTML = out + '</svg>';
+    // NOAA stations (deduped across areas); used ones are filled
+    var seen = {};
+    CONFIG.areas.forEach(function (ac) {
+      var a = areaData(ac.id); if (!a) return;
+      (a.nearbyStations || []).forEach(function (s) {
+        if (seen[s.id] || !isFinite(s.lat)) return;
+        var usedT = Object.keys(DATA.areas).some(function (k) { var t = DATA.areas[k].sources.tides; return t && t.station === s.id; });
+        var wt = null; Object.keys(DATA.areas).forEach(function (k) { var w = DATA.areas[k].sources.waterTemp; if (w && w.station === s.id) wt = w; });
+        if (!usedT && !wt && !s.tidePredictions && !s.waterLevel) return;
+        seen[s.id] = true;
+        var used = usedT || wt;
+        var what = [s.tidePredictions ? 'tide predictions' + (s.subordinate ? ' (subordinate)' : '') : '', s.waterLevel ? 'water level gauge' : '', s.waterTempListed ? 'water temp' : ''].filter(Boolean).join(', ');
+        var pop = '<b>' + esc(s.name) + '</b><br>NOAA ' + esc(s.id) + '<br>' + esc(what) +
+          (wt ? '<br>Water ' + wt.f + ' F at ' + esc(wt.t) : '') + (used ? '<br><i>Used now for ' + [usedT ? 'tides' : '', wt ? 'water temp' : ''].filter(Boolean).join(' and ') + '</i>' : '') +
+          '<br><a href="https://tidesandcurrents.noaa.gov/stationhome.html?id=' + encodeURIComponent(s.id) + '" target="_blank" rel="noopener">Station page</a>';
+        L.circleMarker([s.lat, s.lng], { radius: used ? 7 : 5, weight: 2, color: '#ffffff', fillColor: used ? '#0e7c86' : '#5b6f78', fillOpacity: used ? 1 : 0.8 })
+          .bindPopup(pop).bindTooltip(esc(s.name), { direction: 'top' }).addTo(LAY.stations);
+      });
+    });
+    // Launches with coordinates
+    Object.keys(LAUNCHES).forEach(function (k) {
+      var l = LAUNCHES[k]; if (!hasLL(l)) return;
+      L.marker([l.lat, l.lng], { icon: L.divIcon({ className: 'launchpin', html: '<span>&#9650;</span>', iconSize: [18, 18] }) })
+        .bindTooltip(esc(l.name), { direction: 'top' }).addTo(LAY.launches);
+    });
+    fitArea(true);
+  }
+
+  function fitArea(force) {
+    if (!MAP) return;
+    var id = state.area;
+    if (!force && id === mapArea) return;
+    mapArea = id;
+    var pts = (id === 'all' ? CONFIG.areas : CONFIG.areas.filter(function (a) { return a.id === id; })).map(function (a) { return a.center; });
+    SPOTS.forEach(function (s) { if (hasLL(s) && (id === 'all' || s.area === id)) pts.push([s.lat, s.lng]); });
+    if (pts.length === 1) MAP.setView(pts[0], 12); else MAP.fitBounds(L.latLngBounds(pts).pad(0.25));
+  }
+
+  function renderMap(list) {
+    if (!MAP) return;
+    fitArea(false);
+    var c = cond(condArea());
+    var wc = $('windctl');
+    if (wc) wc.innerHTML = c ? '<span class="num">' + arrow(c.windFromDeg, 18) + ' ' + Math.round(c.windMph) + ' mph ' + P.dirName(c.windFromDeg) + '</span><small>' + { dawn: '06-09', midday: '10-13', afternoon: '14-17' }[state.win] + '</small>' : '';
+    LAY.spots.clearLayers();
+    var rank = {}; list.forEach(function (r, i) { rank[r.spot.id] = { i: i + 1, r: r }; });
+    var placed = 0, sel = null;
+    SPOTS.forEach(function (s) {
+      if (!hasLL(s) || (state.area !== 'all' && s.area !== state.area)) return;
+      placed++;
+      var rk = rank[s.id], sp = rk ? rk.r.species : cfg.species === 'both' ? 'redfish' : cfg.species;
+      var isSel = s.id === state.spot;
+      var ring = rk && rk.r.close ? ' ring-' + rk.r.other.species : '';
+      var html = '<span class="pin ' + sp + (rk && rk.i <= 3 ? ' top' : '') + (isSel ? ' sel' : '') + ring + '">' + (rk ? rk.i : '') + '</span>';
+      var m = L.marker([s.lat, s.lng], { icon: L.divIcon({ className: 'spotpin', html: html, iconSize: [30, 30] }), zIndexOffset: isSel ? 1000 : rk ? 500 - rk.i : 0, opacity: rk ? 1 : 0.5 })
+        .bindTooltip(esc(s.name) + (rk ? ' &middot; ' + Math.round(rk.r.score) : ''), { direction: 'top', offset: [0, -12] });
+      m.on('click', function () { state.spot = s.id; render(); var el = document.querySelector('.spot[data-s="' + s.id + '"]'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
+      m.addTo(LAY.spots);
+      if (isSel) sel = [s.lat, s.lng];
+    });
+    if (sel && state.panTo) { MAP.panTo(sel); state.panTo = false; }
+    var missing = SPOTS.filter(function (s) { return !hasLL(s) && (state.area === 'all' || s.area === state.area); }).length;
+    $('mapnote').textContent = missing ? missing + ' spot' + (missing === 1 ? ' has' : 's have') + ' no coordinates yet (the samples are invented), so ' + (placed ? 'only ' + placed + ' are' : 'none are') + ' on the map. Real spots and launches go in data/spots.json with lat/lng.' : '';
   }
 
   function renderStations() {
@@ -259,7 +331,7 @@
     renderSpecies(); renderPills(); renderDays(); renderSummary();
     var list = ranked();
     renderSpots(list);
-    renderChart(list.slice(0, 6));
+    renderMap(list.slice(0, 6));
     renderStations(); renderLog();
   }
 
@@ -269,7 +341,7 @@
       if (t.dataset.sp) { cfg.species = t.dataset.sp; state.spot = null; }
       if (t.dataset.d != null) { state.day = +t.dataset.d; state.spot = null; }
       if (t.dataset.w) { state.win = t.dataset.w; state.spot = null; document.querySelectorAll('#win button').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.w === state.win); }); }
-      if (t.dataset.s) state.spot = t.dataset.s;
+      if (t.dataset.s) { state.spot = t.dataset.s; state.panTo = true; }
       render();
     });
     $('area').addEventListener('change', function () { state.area = $('area').value; state.spot = null; render(); });
