@@ -85,6 +85,21 @@ check(db.feedback.some((r) => r.user_id === 'u1' && r.spot_id === 'cand1'), 'thu
 check(db.results.some((r) => r.user_id === 'u1' && r.data.lure === 'paddle tail'), 'result uploaded');
 check(!mineA.includes('other'), 'other user rows not visible');
 
+// 2b. Catch log entry through the form syncs as a result row with the catch fields.
+await A.p.evaluate(() => { document.querySelectorAll('details').forEach((d) => { if (/Catch log/.test(d.textContent)) d.open = true; }); });
+await A.p.selectOption('#lspot', 'srv1');
+await A.p.fill('#lcount', '3'); await A.p.fill('#lkept', '1'); await A.p.fill('#lbig', '21'); await A.p.fill('#llure', 'gold spoon');
+await A.p.click('#ladd');
+await A.p.waitForFunction(() => /gold spoon/.test(document.getElementById('lcatches').textContent), null, { timeout: 5000 }).catch(() => {});
+await A.p.waitForTimeout(2500); await wait(A.p);
+const row = db.results.find((r) => r.user_id === 'u1' && r.data.lure === 'gold spoon');
+check(row && row.data.count === 3 && row.data.kept === 1 && row.data.biggestIn === 21 && row.data.result === 1 && row.data.spotType === 'point', 'catch synced: ' + JSON.stringify(row && row.data));
+// Delete it (two taps) and the delete syncs.
+const del = await A.p.$('#lcatches li:has-text("gold spoon") [data-del]');
+await del.click(); await del.click();
+await A.p.waitForTimeout(2500); await wait(A.p);
+check(db.results.find((r) => r.user_id === 'u1' && r.data.lure === 'gold spoon').deleted === true, 'catch delete synced');
+
 // 3. Device A deletes its dropped pin through the app's storage path; the delete syncs.
 await A.p.evaluate(() => { const m = JSON.parse(localStorage.getItem('bayplanner.myspots.v1')).filter((s) => s.id !== 'local1'); localStorage.setItem('bayplanner.myspots.v1', JSON.stringify(m)); });
 await A.p.reload({ waitUntil: 'load' }); await wait(A.p);

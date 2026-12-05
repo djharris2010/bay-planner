@@ -19,7 +19,7 @@ sign-in box and everything stays in each browser, as before.
    - `SUPABASE_SERVICE_KEY` = the **secret** key (or legacy service_role). Never paste this one into chat or the page.
 
 ## What syncs
-- Dropped pins (with species), thumbs on suggestions, and logged results.
+- Dropped pins (with species), thumbs on suggestions, and the catch log (each entry keeps the conditions at the spot when the forecast covered that time).
 - First sign-in on a device uploads what that browser already has (one-time import) and pulls down everything else.
 - After that, a change on one device shows up on the next load or focus of another.
 - Sign out keeps the data in that browser.
