@@ -185,3 +185,16 @@ test('river flow: percentile of the past year and 7-day trend', async () => {
   assert.equal(flowStats([1, 2], 5, null).pct, null);
   assert.equal(flowStats(year, NaN, 1), null);
 });
+
+test('pass currents: CO-OPS max/slack events on the hour axis', async () => {
+  const { currentEvents } = await import('../collector/lib.mjs');
+  const ev = currentEvents([
+    { Type: 'slack', Time: '2026-12-05 00:15', Velocity_Major: 0 },
+    { Type: 'ebb', Time: '2026-12-05 06:49', Velocity_Major: -2.39 },
+    { Type: 'flood', Time: '2026-12-06 13:30', Velocity_Major: 1.94 },
+    { Type: 'bogus', Time: '2026-12-05 01:00', Velocity_Major: 1 }
+  ], '2026-12-05');
+  assert.equal(ev.length, 3);
+  assert.deepEqual(ev[1], { h: 6.82, type: 'ebb', kt: -2.4 });
+  assert.equal(ev[2].h, 37.5); assert.equal(ev[2].kt, 1.9);
+});

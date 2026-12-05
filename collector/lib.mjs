@@ -354,3 +354,10 @@ export function flowStats(dailyMeans, nowCfs, weekAgoCfs) {
   const trend = change == null ? null : change >= 1.5 ? 'rising fast' : change >= 1.15 ? 'rising' : change <= 0.67 ? 'falling fast' : change <= 0.87 ? 'falling' : 'steady';
   return { pct, change: change == null ? null : Math.round(change * 100) / 100, trend, days: v.length };
 }
+
+// ---- Pass currents ----
+// CO-OPS currents_predictions (MAX_SLACK) -> [{h, type: 'flood'|'ebb'|'slack', kt}] on the planner's hour axis.
+export function currentEvents(cp, startDate) {
+  return (cp || []).map((e) => ({ h: Math.round(localStampToH(e.Time, startDate) * 100) / 100, type: String(e.Type).toLowerCase(), kt: Math.round(Number(e.Velocity_Major) * 10) / 10 }))
+    .filter((e) => isFinite(e.h) && isFinite(e.kt) && /^(flood|ebb|slack)$/.test(e.type));
+}

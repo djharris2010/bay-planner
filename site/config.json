@@ -232,6 +232,14 @@
     ],
     "defaultSpecies": "trout"
   },
+  "currents": {
+    "_note": "NOAA CO-OPS tidal current predictions (knots; + flood, - ebb) at the passes. No prediction station exists for San Luis Pass. Display only; not in the score.",
+    "stations": [
+      { "id": "ACT8856", "bin": 2, "name": "Bolivar Roads", "lat": 29.3433, "lng": -94.7813, "zones": ["lower_gb", "bolivar_east", "west_bay"] },
+      { "id": "g05010", "bin": 26, "name": "Galveston Causeway RR bridge", "lat": 29.2975, "lng": -94.8858, "zones": ["west_bay", "lower_gb"] },
+      { "id": "mg0201", "bin": 20, "name": "Matagorda Entrance Channel", "lat": 28.4267, "lng": -96.33, "zones": ["mat_west", "mat_east", "tres_palacios"] }
+    ]
+  },
   "rivers": {
     "_note": "USGS stream gauges (discharge, ft3/s) nearest each river mouth that report live. Zones = where that river's water reaches. Display only; not in the score.",
     "gauges": [

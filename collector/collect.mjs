@@ -9,7 +9,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  flowStats,
+  flowStats, currentEvents,
   localDate, localMidnightMs, nearestStations, nwsToHourly, coopsHilo, projectWater, round1, round2, parseRamps,
   waterLevelOffset, pressureToHourly, frontLines
 } from './lib.mjs';
@@ -261,6 +261,22 @@ async function main() {
       console.log(`AFD ${office} ${out.afd[office].issued}: ${out.afd[office].lines.length} front lines`);
     } catch (e) {
       console.warn(`AFD ${office}: ${e.message}`);
+    }
+  }
+
+  // Pass currents: NOAA CO-OPS tidal current predictions (max flood, max ebb, slack) for the forecast days.
+  out.currents = [];
+  for (const st of (config.currents && config.currents.stations) || []) {
+    try {
+      const url = `${COOPS}?product=currents_predictions&interval=MAX_SLACK&units=english&time_zone=lst_ldt&format=json&application=bay_planner&station=${st.id}&bin=${st.bin}&begin_date=${startDate.replaceAll('-', '')}&range=${N_HOURS + 24}`;
+      const j = await getJson(url);
+      if (j.error) throw new Error(j.error.message);
+      const events = currentEvents(j.current_predictions && j.current_predictions.cp, startDate);
+      if (!events.length) throw new Error('no events');
+      out.currents.push({ ...st, events, source: `https://tidesandcurrents.noaa.gov/noaacurrents/predictions?id=${st.id}_${st.bin}` });
+      console.log(`current ${st.name}: ${events.length} events`);
+    } catch (e) {
+      console.warn(`current ${st.name} (${st.id}): ${e.message}`);
     }
   }
 
