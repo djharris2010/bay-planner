@@ -241,19 +241,31 @@
   function inView() {
     if (!MAP) return SPOTS;
     var bb = MAP.getBounds();
-    return SPOTS.filter(function (s) { return bb.contains([s.lat, s.lng]); });
+    var showC = !LAY.cands || MAP.hasLayer(LAY.cands);
+    return SPOTS.filter(function (s) { return bb.contains([s.lat, s.lng]) && (showC || s.source !== 'candidate'); });
   }
 
+  // Learning: trip-log results plus your verdicts on suggestions (thumbs up counts like a fish, thumbs down like nothing),
+  // per spot type and species. typeBias turns that into a 0.85-1.15 multiplier.
+  function learnLog() {
+    var extra = [];
+    Object.keys(feedback).forEach(function (id) {
+      var s = SPOTS.filter(function (x) { return x.id === id; })[0] || (CANDS_FILE.candidates || []).filter(function (x) { return x.id === id; })[0];
+      if (!s) return;
+      feedback[id].forEach(function (e) { if (e.verdict) extra.push({ spotType: s.type, species: e.species === 'both' ? null : e.species, result: e.verdict === 'up' ? 1 : 0 }); });
+    });
+    return log.concat(extra);
+  }
   function ranked() {
-    var out = [];
+    var out = [], L = learnLog();
     inView().forEach(function (s) {
       var c = cond(s.area); if (!c || c.waterF == null) return;
       if (cfg.species === 'both') {
-        var all = ORDER.map(function (k) { var r = P.scoreSpot(s, c, Object.assign({}, cfg, { species: k }), P.typeBias(log, k)); r.species = k; return r; })
+        var all = ORDER.map(function (k) { var r = P.scoreSpot(s, c, Object.assign({}, cfg, { species: k }), P.typeBias(L, k)); r.species = k; return r; })
           .sort(function (x, y) { return y.score - x.score; });
         all[0].other = all[1]; all[0].close = all[0].score - all[1].score < 3; out.push(all[0]);
       } else {
-        var r = P.scoreSpot(s, c, cfg, P.typeBias(log, cfg.species)); r.species = cfg.species; out.push(r);
+        var r = P.scoreSpot(s, c, cfg, P.typeBias(L, cfg.species)); r.species = cfg.species; out.push(r);
       }
     });
     return out.sort(function (x, y) { return y.score - x.score; });
@@ -277,7 +289,8 @@
       return '<button class="spot" data-s="' + esc(s.id) + '" aria-pressed="' + open + '">' +
         '<span class="rank ' + r.species + '">' + (i + 1) + '</span>' +
         '<span><h3>' + esc(s.name) + '</h3><span class="meta">' + (cfg.species === 'both' ? '<b>' + P.SPECIES[r.species].label + '</b> &middot; ' : '') + esc(zoneById[s.area].name) + ' &middot; ' + P.TYPE_LABEL[s.type] + ' &middot; ' + s.depthShallowFt + '-' + s.depthDeepFt + ' ft</span>' +
-        (s.source === 'candidate' ? '<br><span class="meta cand-tag">Suggested, unverified' + (s.basis ? ': ' + esc(s.basis) : '') + '</span>' : '') +
+        (s.source === 'candidate' ? '<br><span class="meta cand-tag">Suggested, unverified' + (open && s.basis ? ': ' + esc(s.basis) : '') + '</span>' +
+          (open && s.sources ? '<br><span class="meta">Sources: ' + s.sources.map(function (x) { return esc(x.layer) + (x.date ? ' (' + esc(x.date) + ')' : ''); }).join('; ') + '</span>' : '') : '') +
         (nr ? '<br><span class="meta">Nearest public ramp: ' + esc(nr.ramp.name) + ' (' + nr.miles.toFixed(1) + ' mi straight line)</span>' : '') +
         (r.close ? '<br><span class="alt">Nearly as good for ' + P.SPECIES[r.other.species].label.toLowerCase() + '.</span>' : '') + '</span>' +
         '<span><div class="score">' + Math.round(r.score) + '</div><div class="conf">' + r.confidence + '</div></span>' +
@@ -375,12 +388,14 @@
       });
     }
     order.forEach(watchBase);
+    MAP.on('overlayadd overlayremove', function () { render(); });
     MAP.on('baselayerchange', function (e) { Object.keys(BASES).forEach(function (k) { if (BASES[k].name === e.name) writeLS(LS.base, k); }); });
     LAY.zones = L.layerGroup().addTo(MAP);
     LAY.stations = L.layerGroup().addTo(MAP);
     LAY.ramps = L.layerGroup().addTo(MAP);
     LAY.spots = L.layerGroup().addTo(MAP);
-    L.control.layers(base, { 'Spots': LAY.spots, 'Public ramps': LAY.ramps, 'NOAA stations': LAY.stations, 'Zone labels': LAY.zones }, { collapsed: true, position: 'topright' }).addTo(MAP);
+    LAY.cands = L.layerGroup().addTo(MAP);
+    L.control.layers(base, { 'Your spots': LAY.spots, 'Suggested spots': LAY.cands, 'Public ramps': LAY.ramps, 'NOAA stations': LAY.stations, 'Zone labels': LAY.zones }, { collapsed: true, position: 'topright' }).addTo(MAP);
     L.control.scale({ imperial: true, metric: false, position: 'bottomright' }).addTo(MAP);
 
     CONFIG.areas.forEach(function (a) {
@@ -428,7 +443,7 @@
 
   function renderMap(list) {
     if (!MAP) return;
-    LAY.spots.clearLayers();
+    LAY.spots.clearLayers(); LAY.cands.clearLayers();
     var rank = {}; list.forEach(function (r, i) { rank[r.spot.id] = { i: i + 1, r: r }; });
     SPOTS.forEach(function (s) {
       var rk = rank[s.id], sp = rk ? rk.r.species : (cfg.species === 'both' ? ORDER[0] : cfg.species);
@@ -441,7 +456,7 @@
         state.spot = s.id; render();
         var el = document.querySelector('.spot[data-s="' + s.id + '"]'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       });
-      m.addTo(LAY.spots);
+      m.addTo(s.source === 'candidate' ? LAY.cands : LAY.spots);
     });
   }
 

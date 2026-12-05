@@ -117,3 +117,29 @@ test('shoreline simplification keeps shape, drops collinear points', () => {
   const ways = overpassToLines({ elements: [{ type: 'way', geometry: [{ lat: 29.123456, lon: -94.98771 }, { lat: 29.2, lon: -94.9 }] }, { type: 'node' }] });
   assert.deepEqual(ways, [[[29.1235, -94.9877], [29.2, -94.9]]]);
 });
+
+import { ringArea, ringCentroid, pointInRing, clusterPolys } from '../collector/lib.mjs';
+
+test('polygon helpers: area, centroid, inside test, clustering', () => {
+  // ~0.001 deg square near Galveston: about 111 m x 97 m
+  const sq = [[29.2, -95.0], [29.201, -95.0], [29.201, -94.999], [29.2, -94.999]];
+  const a = ringArea(sq);
+  assert.ok(a > 10000 && a < 11500, 'area ' + a);
+  assert.deepEqual(ringCentroid(sq).map((v) => +v.toFixed(4)), [29.2005, -94.9995]);
+  assert.equal(pointInRing([29.2005, -94.9995], sq), true);
+  assert.equal(pointInRing([29.21, -94.9995], sq), false);
+  const far = sq.map(([y, x]) => [y + 0.1, x]);          // ~7 mi north
+  const near = sq.map(([y, x]) => [y + 0.003, x]);       // ~0.2 mi north
+  const g = clusterPolys([sq, far, near], 0.5);
+  assert.equal(g.length, 2);
+  assert.equal(g.find((x) => x.length === 2).length, 2);
+});
+
+import { thinBySpacing, bearingName } from '../collector/lib.mjs';
+test('candidate spacing and bearing names', () => {
+  const kept = [{ lat: 29.2, lng: -95.0 }];
+  assert.equal(thinBySpacing(kept, { lat: 29.205, lng: -95.0 }, 0.75), false); // ~0.35 mi
+  assert.equal(thinBySpacing(kept, { lat: 29.22, lng: -95.0 }, 0.75), true);   // ~1.4 mi
+  assert.equal(bearingName([29.2, -95.0], [29.3, -95.0]), 'N');
+  assert.equal(bearingName([29.2, -95.0], [29.1, -94.9]), 'SE');
+});
