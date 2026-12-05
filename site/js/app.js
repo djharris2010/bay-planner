@@ -191,7 +191,7 @@
       .map(function (e) { return (e.type === 'H' ? 'H ' : 'L ') + fmtH(e.h) + ' ' + e.ft.toFixed(1); }).join(' &middot; ');
     var t = a.sources && a.sources.tides;
     $('summary').innerHTML =
-      (s.tide ? tideTag(s.tide, false) : '') + waterLevelLine(a) + riverLine(state.zone) +
+      (s.tide ? tideTag(s.tide, false) : '') + waterLevelLine(a) + riverLine(state.zone) + currentLine(state.zone) +
       (turns ? '<span class="notice num">Tides (' + esc(t ? t.stationName : '') + ', ft MLLW): ' + turns + '</span>' : '<span class="notice">Tide not loaded for this zone, so tide is left out of the score.</span>') +
       skyLine(z, c) + frontLine(a, b) +
       '<span class="notice">' + esc(P.SPECIES[cfg.species === 'both' ? ORDER[0] : cfg.species].caveat) + '</span>' +
@@ -208,6 +208,19 @@
     if (state.day !== 0) return '';
     var off = w.offsetFt, word = Math.abs(off) < 0.15 ? 'running close to the table' : 'running ' + Math.abs(off).toFixed(1) + ' ft ' + (off > 0 ? 'above' : 'below') + ' the table';
     return '<span class="wl ' + (off <= -0.3 ? 'low' : off >= 0.3 ? 'high' : '') + '"><b>Water level now:</b> ' + word + ' at ' + esc(w.stationName || w.station) + ' (' + w.observedFt.toFixed(1) + ' ft measured vs ' + w.predictedFt.toFixed(1) + ' ft predicted, ' + esc(String(w.t).slice(-5)) + '). Today\'s turns may come in ' + (off < 0 ? 'lower' : 'higher') + ' than listed.</span>';
+  }
+  // Pass currents for the selected day (NOAA predictions at the passes feeding this zone). Display only.
+  function currentLine(zoneId) {
+    var cs = (DATA.currents || []).filter(function (c) { return (c.zones || []).indexOf(zoneId) >= 0; });
+    if (!cs.length) return '';
+    var d0 = state.day * 24, d1 = d0 + 24;
+    return cs.map(function (c) {
+      var ev = c.events.filter(function (e) { return e.h >= d0 && e.h < d1; });
+      if (!ev.length) return '';
+      return '<span class="notice num"><b>Current, <a href="' + esc(c.source) + '" target="_blank" rel="noopener">' + esc(c.name) + '</a>:</b> ' + ev.map(function (e) {
+        return e.type === 'slack' ? 'slack ' + fmtH(e.h - d0) : (e.type === 'flood' ? 'flood ' : 'ebb ') + Math.abs(e.kt).toFixed(1) + ' kt ' + fmtH(e.h - d0);
+      }).join(' &middot; ') + '</span>';
+    }).join('');
   }
   // River flow into this zone (USGS gauges). Display only, not in the score.
   function riverLine(zoneId) {
@@ -365,6 +378,7 @@
       ['est', 'Front timing', 'Computed from the forecast wind shift and temperature drop, checked against the pressure jump and the NWS forecast discussion.'],
       SHORE ? ['ok', 'Shoreline (wind fetch)', 'OpenStreetMap coastline (ODbL, (c) OpenStreetMap contributors), fetched ' + hhmm(SHORE.fetched) + '. Open water upwind is measured from each spot.'] : ['miss', 'Shoreline', 'Not loaded; shelter uses the facing and fetch entered with each spot.'],
       (function () { var rs = (DATA.rivers || []).filter(function (r) { return (r.zones || []).indexOf(state.zone) >= 0; }); return rs.length ? ['ok', 'River flow', 'USGS stream gauges: ' + rs.map(function (r) { return r.name + ' (' + r.id + ') at ' + hhmm(r.at); }).join('; ') + '. Provisional data. Percentile is against the past year of daily means. Shown only; not in the score.'] : null; })(),
+      (function () { var cs = (DATA.currents || []).filter(function (c) { return (c.zones || []).indexOf(state.zone) >= 0; }); return cs.length ? ['ok', 'Pass currents', 'NOAA CO-OPS tidal current predictions (not measured): ' + cs.map(function (c) { return c.name + ' (' + c.id + ')'; }).join('; ') + '. Max flood, max ebb and slack times. Shown only; not in the score.'] : null; })(),
       RAMPS.length ? ['ok', 'Ramps', RAMPS.length + ' public ramps from ' + (DATA.rampsSource || 'TPWD') + '. Straight-line distance; confirm the ramp is open.'] : ['miss', 'Ramps', 'Ramp list did not load this run.']
     ];
     pills = pills.filter(Boolean);

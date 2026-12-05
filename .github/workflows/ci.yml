@@ -34,10 +34,6 @@ jobs:
           path: .cache/candidates.json
           key: candidates-v5-${{ steps.week.outputs.w }}
           restore-keys: candidates-v5-
-      - name: PROBE currents (temporary)
-        if: github.event_name == 'workflow_dispatch'
-        continue-on-error: true
-        run: node collector/probe/cur-probe.mjs
       - name: Spot generator (suggested spots from habitat maps, refreshed weekly)
         run: node collector/candidates.mjs --force
       - name: Live collector run

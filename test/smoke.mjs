@@ -20,6 +20,7 @@ try {
   out.base = await p.evaluate(() => { const a = document.querySelector('.leaflet-control-attribution'); return a ? a.textContent.slice(0, 80) : null; });
   out.baseMenu = await p.$$eval('.leaflet-control-layers-base label', (ls) => ls.map((l) => l.textContent.trim()));
   out.riverLine = await p.evaluate(() => /River flow/.test(document.getElementById('summary').textContent));
+  out.currentLine = await p.evaluate(() => /Current, /.test(document.getElementById('summary').textContent));
   await p.waitForTimeout(1500);
   for (const sp of ['trout', 'redfish', 'flounder']) {
     await p.click(`[data-sp="${sp}"]`); await p.waitForTimeout(500);
