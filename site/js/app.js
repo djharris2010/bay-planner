@@ -12,6 +12,7 @@
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var boatWord = { go: 'Good to run', caution: 'Rough, be careful', stay: 'Too windy, stay home' };
   var PLAN_DAYS = 3; // days 4-7 are dimmed outlook
+  var TOP_N = 10;    // suggestions drawn on the map (DJ, Dec 5: top 10 for the species, day and window)
   var LS = { fb: 'bayplanner.feedback.v1', log: 'bayplanner.log.v1', boat: 'bayplanner.boat.v2', mine: 'bayplanner.myspots.v1', base: 'bayplanner.base.v3', view: 'bayplanner.view.v1' };
   var WIN_LABEL = { dawn: '06-09', midday: '10-13', afternoon: '14-17' };
 
@@ -256,15 +257,26 @@
     });
     return log.concat(extra);
   }
+  // Species a spot ranks for: your picks on your spots (main species first), habitat fit on suggestions,
+  // every species on an older spot of yours saved before species picks existed.
+  function speciesFor(s, waterF) {
+    if (s.species && s.species.length) return s.species.filter(function (k) { return P.SPECIES[k]; });
+    if (s.source === 'candidate') return ORDER.filter(function (k) { return P.fitsSpecies(s, k, waterF); });
+    return ORDER.slice();
+  }
   function ranked() {
     var out = [], L = learnLog();
     inView().forEach(function (s) {
       var c = cond(s.area); if (!c || c.waterF == null) return;
+      var sps = speciesFor(s, c.waterF);
       if (cfg.species === 'both') {
-        var all = ORDER.map(function (k) { var r = P.scoreSpot(s, c, Object.assign({}, cfg, { species: k }), P.typeBias(L, k)); r.species = k; return r; })
-          .sort(function (x, y) { return y.score - x.score; });
-        all[0].other = all[1]; all[0].close = all[0].score - all[1].score < 3; out.push(all[0]);
+        if (!sps.length) return;
+        var all = sps.map(function (k) { var r = P.scoreSpot(s, c, Object.assign({}, cfg, { species: k }), P.typeBias(L, k)); r.species = k; return r; });
+        // Your main species leads on your spots; on suggestions the best-scoring fit leads.
+        if (!(s.species && s.species.length)) all.sort(function (x, y) { return y.score - x.score; });
+        all[0].fits = sps; out.push(all[0]);
       } else {
+        if (sps.indexOf(cfg.species) < 0) return;
         var r = P.scoreSpot(s, c, cfg, P.typeBias(L, cfg.species)); r.species = cfg.species; out.push(r);
       }
     });
@@ -276,8 +288,12 @@
       $('spots').innerHTML = '<p class="empty">No spots yet. Tap <b>+ Drop a spot</b>, then tap the map where you fish. Each spot is ranked for the day, time and species you pick, using the conditions of the zone it sits in.</p>';
       return;
     }
-    if (!list.length) { $('spots').innerHTML = '<p class="empty">No spots in this map view. Zoom out or pan to where your spots are.</p>'; return; }
-    $('spots').innerHTML = list.slice(0, 10).map(function (r, i) {
+    if (!list.length) {
+      var sp = cfg.species === 'both' ? null : P.SPECIES[cfg.species];
+      $('spots').innerHTML = '<p class="empty">No spots in this map view' + (sp ? ' fit ' + esc(sp.label.toLowerCase()) + '. Suggested spots are mapped reef and grass edges only, so some species have none yet' : '') + '. Zoom out, pan, or pick another species.</p>';
+      return;
+    }
+    $('spots').innerHTML = list.slice(0, TOP_N).map(function (r, i) {
       var s = r.spot, open = s.id === state.spot;
       var why = (open ? r.why : r.why.slice(0, 1)).map(function (w) { return '<li class="' + (w.neg ? 'neg' : '') + '">' + esc(w.t) + '</li>'; }).join('') +
         r.warn.map(function (w) { return '<li class="warn">' + esc(w) + '</li>'; }).join('');
@@ -292,7 +308,8 @@
         (s.source === 'candidate' ? '<br><span class="meta cand-tag">Suggested, unverified' + (open && s.basis ? ': ' + esc(s.basis) : '') + '</span>' +
           (open && s.sources ? '<br><span class="meta">Sources: ' + s.sources.map(function (x) { return esc(x.layer) + (x.date ? ' (' + esc(x.date) + ')' : ''); }).join('; ') + '</span>' : '') : '') +
         (nr ? '<br><span class="meta">Nearest public ramp: ' + esc(nr.ramp.name) + ' (' + nr.miles.toFixed(1) + ' mi straight line)</span>' : '') +
-        (r.close ? '<br><span class="alt">Nearly as good for ' + P.SPECIES[r.other.species].label.toLowerCase() + '.</span>' : '') + '</span>' +
+        (s.source === 'mine' && !(s.species && s.species.length) ? '<br><span class="alt">Species not set. Open this spot and tap Edit spot and species.</span>' : '') +
+        (r.fits && r.fits.length > 1 && !(s.source === 'mine' && !(s.species && s.species.length)) ? '<br><span class="alt">' + (s.species && s.species.length ? 'Also holds ' : 'Also fits ') + r.fits.filter(function (k) { return k !== r.species; }).map(function (k) { return P.SPECIES[k].label.toLowerCase(); }).join(', ') + '.</span>' : '') + '</span>' +
         '<span><div class="score">' + Math.round(r.score) + '</div><div class="conf">' + r.confidence + '</div></span>' +
         '<ul class="why">' + why + '</ul>' + (open ? '<div class="bars">' + bars + '</div>' + fbControls(s) : '') + '</button>';
     }).join('');
@@ -305,7 +322,8 @@
     return '<div class="fbrow" data-fbfor="' + esc(s.id) + '"><span class="label">Your call</span>' +
       b('data-fb="up"', '&#128077; Looks fishy', v === 'up') + b('data-fb="down"', '&#128078; Skip it', v === 'down') +
       '<span class="label">Fished it</span>' + b('data-fbr="0"', 'Nothing') + b('data-fbr="1"', 'Fish') + b('data-fbr="2"', 'Good day') +
-      (n ? '<span class="notice">' + n + ' result' + (n === 1 ? '' : 's') + ' logged</span>' : '') + '</div>';
+      (n ? '<span class="notice">' + n + ' result' + (n === 1 ? '' : 's') + ' logged</span>' : '') +
+      (s.source === 'mine' ? b('data-edit="' + esc(s.id) + '"', '&#9998; Edit spot and species') : '') + '</div>';
   }
 
   function renderPills() {
@@ -447,8 +465,10 @@
     var rank = {}; list.forEach(function (r, i) { rank[r.spot.id] = { i: i + 1, r: r }; });
     SPOTS.forEach(function (s) {
       var rk = rank[s.id], sp = rk ? rk.r.species : (cfg.species === 'both' ? ORDER[0] : cfg.species);
+      // Suggestions: only the top TOP_N for this species, day and window are drawn (plus the one you opened).
+      if (s.source === 'candidate' && s.id !== state.spot && (!rk || rk.i > TOP_N)) return;
       var isSel = s.id === state.spot;
-      var html = '<span class="pin ' + sp + (s.source === 'candidate' ? ' cand' : '') + (rk && rk.i <= 3 ? ' top' : '') + (isSel ? ' sel' : '') + (rk && rk.r.close ? ' ring-' + rk.r.other.species : '') + '">' + (rk ? rk.i : '') + '</span>';
+      var html = '<span class="pin ' + sp + (s.source === 'candidate' ? ' cand' : '') + (rk && rk.i <= 3 ? ' top' : '') + (isSel ? ' sel' : '')+ '">' + (rk ? rk.i : '') + '</span>';
       var m = L.marker([s.lat, s.lng], { icon: L.divIcon({ className: 'spotpin', html: html, iconSize: [30, 30] }), zIndexOffset: isSel ? 1000 : rk ? 500 - rk.i : 0, opacity: rk ? 1 : 0.6 })
         .bindTooltip(esc(s.name) + (rk ? ' &middot; ' + Math.round(rk.r.score) : ''), { direction: 'top', offset: [0, -12] });
       m.on('click', function () {
@@ -476,6 +496,13 @@
       ['name', 'type', 'bottom', 'depthShallowFt', 'depthDeepFt', 'orientationDeg', 'fetchMi', 'drain'].forEach(function (k) { if (spot[k] != null) form.elements[k].value = spot[k]; });
       form.querySelector('[data-delete]').hidden = false;
     }
+    // Your spots carry your species picks; the planner never guesses them.
+    var picked = spot.species && spot.species.length ? spot.species : [cfg.species === 'both' ? ORDER[0] : cfg.species];
+    form.elements.primary.value = picked[0];
+    form.querySelectorAll('[name="also"]').forEach(function (x) { x.checked = picked.indexOf(x.value) > 0; x.disabled = x.value === picked[0]; });
+    form.elements.primary.addEventListener('change', function () {
+      form.querySelectorAll('[name="also"]').forEach(function (x) { x.disabled = x.value === form.elements.primary.value; if (x.disabled) x.checked = false; });
+    });
     // A fixed sheet instead of a map popup: on a phone the popup was taller than the visible map and Save sat under the bottom panel.
     var sheet = document.createElement('div'); sheet.className = 'pinsheet'; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-label', existing ? 'Edit spot' : 'New spot');
     var head = document.createElement('div'); head.className = 'pinhead'; head.innerHTML = '<b>' + (existing ? 'Edit spot' : 'New spot') + '</b><span class="muted num">' + spot.lat.toFixed(4) + ', ' + spot.lng.toFixed(4) + '</span>';
@@ -491,7 +518,8 @@
         id: existing ? spot.id : 'my-' + Date.now().toString(36), name: f.name.value.trim() || 'Unnamed spot',
         lat: Math.round(spot.lat * 1e5) / 1e5, lng: Math.round(spot.lng * 1e5) / 1e5,
         type: f.type.value, bottom: f.bottom.value, depthShallowFt: +f.depthShallowFt.value, depthDeepFt: +f.depthDeepFt.value,
-        orientationDeg: +f.orientationDeg.value, fetchMi: +f.fetchMi.value, drain: +f.drain.value, vintage: new Date().getFullYear(), knownBy: 'DJ'
+        orientationDeg: +f.orientationDeg.value, fetchMi: +f.fetchMi.value, drain: +f.drain.value, vintage: new Date().getFullYear(), knownBy: 'DJ',
+        species: [f.primary.value].concat(Array.prototype.filter.call(form.querySelectorAll('[name="also"]:checked'), function (x) { return x.value !== f.primary.value; }).map(function (x) { return x.value; }))
       };
       if (s.depthDeepFt < s.depthShallowFt) { var t = s.depthDeepFt; s.depthDeepFt = s.depthShallowFt; s.depthShallowFt = t; }
       mine = mine.filter(function (x) { return x.id !== s.id; }).concat([s]);
@@ -507,6 +535,8 @@
   /* ---------- events ---------- */
   function bind() {
     document.addEventListener('click', function (e) {
+      var ed = e.target.closest('[data-edit]');
+      if (ed) { var es = mine.filter(function (x) { return x.id === ed.dataset.edit; })[0]; if (es) openPinForm(es); return; }
       var fb = e.target.closest('[data-fb],[data-fbr]');
       if (fb) {
         var id = fb.closest('[data-fbfor]').dataset.fbfor;

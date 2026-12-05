@@ -105,17 +105,17 @@ async function depthAt(encLayers, lat, lng) {
 }
 
 // Grass edge facing open water: the boundary vertex with the most open water around it (sum of 16-ray fetch).
-function edgePoint(ring, shore) {
-  const step = Math.max(1, Math.floor(ring.length / 24));
-  let best = null;
+// Patch edge points ranked by open water around them (sum of 16-ray fetch), most open first.
+function edgePoints(ring, shore) {
+  const step = Math.max(1, Math.floor(ring.length / 24)), pts = [];
   for (let i = 0; i < ring.length; i += step) {
     const [lat, lng] = ring[i];
     const f = shore ? P.fetchByDir(lat, lng, shore, 8) : null;
-    const open = f ? f.reduce((s, x) => s + x, 0) : 0;
-    if (!best || open > best.open) best = { lat, lng, open };
+    pts.push({ lat, lng, open: f ? f.reduce((s, x) => s + x, 0) : 0 });
   }
-  return best;
+  return pts.sort((a, b) => b.open - a.open);
 }
+function edgePoint(ring, shore) { return edgePoints(ring, shore)[0]; }
 
 function zoneOf(cfg, lat, lng) {
   let best = null, bd = Infinity;
@@ -175,7 +175,17 @@ async function main() {
 
   const out = [];
   for (const c of kept) {
-    const depth = enc.length ? await depthAt(enc, c.lat, c.lng) : null;
+    let depth = enc.length ? await depthAt(enc, c.lat, c.lng) : null;
+    // A point on a drying (0-0) chart band is on the mud, not in the water: try the next most open edge points.
+    if (depth && depth.atM[1] <= 0) {
+      const alts = edgePoints(c.ring, shore).slice(1, 6);
+      depth = null;
+      for (const a of alts) {
+        const d = await depthAt(enc, a.lat, a.lng);
+        if (d && d.atM[1] > 0) { c.lat = a.lat; c.lng = a.lng; depth = d; break; }
+      }
+      if (!depth) { problems.push(`Dropped ${c.kind} at ${c.lat.toFixed(4)}, ${c.lng.toFixed(4)}: edge charted as drying`); continue; }
+    }
     const fetch16 = shore ? P.fetchByDir(c.lat, c.lng, shore, 15) : null;
     const maxDir = fetch16 ? fetch16.indexOf(Math.max(...fetch16)) : 0;
     const reef = c.kind === 'reef';
@@ -190,7 +200,7 @@ async function main() {
       vintage: c.layer.year,
       origin: 'candidate', status: 'unverified', confidence: 'low',
       basis: `${reef ? 'Mapped oyster reef' : 'Mapped seagrass edge'}, ${round1(c.acres)} acres` +
-        (depth ? `; NOAA chart band here ${ftR(depth.atM)} ft, deepest band within 0.25 mi starts at ${round1(depth.nearDeepM * M_TO_FT)} ft` + (depth.quality === 'coarse' ? ' (coarse chart; deep side is a placeholder)' : '') : '; no chart depth here (placeholder 2-4 ft)'),
+        (depth ? `; NOAA chart band here ${ftR(depth.atM)} ft, ` + (depth.nearDeepM > depth.atM[0] ? `deepest band within 0.25 mi starts at ${round1(depth.nearDeepM * M_TO_FT)} ft` : 'no deeper band charted within 0.25 mi') + (depth.quality === 'coarse' ? ' (coarse chart; deep side is a placeholder)' : '') : '; no chart depth here (placeholder 2-4 ft)'),
       sources: [{ layer: c.layer.label, date: String(c.layer.year) }].concat(depth ? [{ layer: `NOAA ENC ${depth.chart} Depth_Area`, date: 'current' }] : []).concat(fetch16 ? [{ layer: 'OpenStreetMap coastline', date: 'weekly' }] : [])
     });
   }

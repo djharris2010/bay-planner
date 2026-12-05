@@ -97,3 +97,16 @@ test('sunrise and sunset for Galveston in early December', () => {
   const m = P.moonPhase(Date.UTC(2026, 11, 9, 12)); // near the Dec 9 2026 new moon
   assert.ok(m.illum < 0.05, 'illum ' + m.illum);
 });
+
+test('species fit gate: flounder stays off reefs and grass; trout leaves grass in cold water', () => {
+  const reef = { type: 'shell_edge', bottom: 'shell' }, grass = { type: 'flat_edge', bottom: 'grass' };
+  assert.equal(P.fitsSpecies(reef, 'trout', 60), true);
+  assert.equal(P.fitsSpecies(reef, 'redfish', 60), true);
+  assert.equal(P.fitsSpecies(reef, 'sheepshead', 60), true);
+  assert.equal(P.fitsSpecies(reef, 'flounder', 60), false);
+  assert.equal(P.fitsSpecies(grass, 'flounder', 60), false);
+  assert.equal(P.fitsSpecies(grass, 'drum', 60), false);
+  assert.equal(P.fitsSpecies(grass, 'trout', 60), true);
+  assert.equal(P.fitsSpecies(grass, 'trout', 48), false);
+  assert.equal(P.fitsSpecies(grass, 'redfish', 60), true);
+});

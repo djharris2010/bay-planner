@@ -231,3 +231,7 @@ details.afd li { margin-bottom: 4px; }
 .pinhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
 .pinsheet .pinform input, .pinsheet .pinform select { width: 150px; font-size: 16px; padding: 6px 8px; }
 .mapnote { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 900; background: var(--panel); border: 1px solid var(--stay); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+.pinform fieldset.also { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.pinform fieldset.also legend { padding: 0; margin-bottom: 4px; }
+.pinform fieldset.also label { display: inline-flex; justify-content: flex-start; gap: 5px; }
+.pinform fieldset.also input, .pinsheet .pinform fieldset.also input { width: 18px; height: 18px; padding: 0; margin: 0; }

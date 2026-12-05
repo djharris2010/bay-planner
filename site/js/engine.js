@@ -323,6 +323,20 @@
     return row[1] + (phase === 'post' ? 1 : 0);
   }
 
+  /* Species fit as a gate (DJ, Dec 5: "not every spot can have all 5 fish"). Same fit the score uses (feature type
+   * 65%, bottom 35%, cold gate applied); a spot is suggested for a species only at FIT_MIN or above.
+   * FIT_MIN 0.65 is a judgment call: it keeps redfish/trout/drum/sheepshead on shell, redfish/trout on grass
+   * (trout drops off grass under 50F), and keeps flounder off reefs and grass flats. */
+  const FIT_MIN = 0.65;
+  function speciesFit(spot, species, waterF) {
+    const sp = SPECIES[species];
+    if (!sp || sp.affinity[spot.type] == null) return 0;
+    let fit = clamp(0.65 * sp.affinity[spot.type] + 0.35 * (sp.bottomFit[spot.bottom] ?? 0.5));
+    if (sp.coldGate && waterF != null && waterF < sp.coldGate.below && sp.coldGate.types.indexOf(spot.type) >= 0) fit = clamp(fit * sp.coldGate.mult);
+    return fit;
+  }
+  function fitsSpecies(spot, species, waterF) { return speciesFit(spot, species, waterF) >= FIT_MIN; }
+
   function factors(spot, c, config) {
     const cfg = config || DEFAULT_CONFIG;
     const f = {};
@@ -552,7 +566,7 @@
   }
 
   return {
-    fetchByDir, frontChecks, sunTimes, moonPhase,
+    fetchByDir, frontChecks, sunTimes, moonPhase, speciesFit, fitsSpecies, FIT_MIN,
     DEFAULT_CONFIG, FACTOR_LABELS, TYPE_LABEL, WINDOWS, SPECIES, SPECIES_LIST,
     detectFronts, tideAt, tideDay, buildDays, boatStatus, typeBias,
     scoreSpot, rankSpots, dirName, vecMeanDeg, angDiff

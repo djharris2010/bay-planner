@@ -98,6 +98,13 @@
 <template id="pinform">
   <form class="pinform">
     <label>Name <input name="name" required maxlength="40" placeholder="e.g. Confederate Reef south edge"></label>
+    <label>Main species <select name="primary" required>
+      <option value="trout">Speckled trout</option><option value="redfish">Redfish</option><option value="flounder">Flounder</option>
+      <option value="drum">Black drum</option><option value="sheepshead">Sheepshead</option></select></label>
+    <fieldset class="also"><legend>Also holds</legend>
+      <label><input type="checkbox" name="also" value="trout"> Trout</label><label><input type="checkbox" name="also" value="redfish"> Reds</label>
+      <label><input type="checkbox" name="also" value="flounder"> Flounder</label><label><input type="checkbox" name="also" value="drum"> Drum</label>
+      <label><input type="checkbox" name="also" value="sheepshead"> Sheepshead</label></fieldset>
     <label>Feature <select name="type">
       <option value="shell_edge">Shell edge / reef</option><option value="cut">Cut / gut / channel edge</option>
       <option value="drain_mouth">Drain mouth</option><option value="point">Point</option>
