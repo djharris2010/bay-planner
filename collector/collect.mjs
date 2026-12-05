@@ -9,6 +9,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  flowStats,
   localDate, localMidnightMs, nearestStations, nwsToHourly, coopsHilo, projectWater, round1, round2, parseRamps,
   waterLevelOffset, pressureToHourly, frontLines
 } from './lib.mjs';
@@ -260,6 +261,36 @@ async function main() {
       console.log(`AFD ${office} ${out.afd[office].issued}: ${out.afd[office].lines.length} front lines`);
     } catch (e) {
       console.warn(`AFD ${office}: ${e.message}`);
+    }
+  }
+
+  // River flow: USGS gauges near each river mouth (new Water Data OGC API; the old waterservices API retires in 2027).
+  out.rivers = [];
+  for (const g of (config.rivers && config.rivers.gauges) || []) {
+    try {
+      const OGC = 'https://api.waterdata.usgs.gov/ogcapi/v0/collections';
+      const q = `monitoring_location_id=USGS-${g.id}&parameter_code=00060`;
+      const latest = await getJson(`${OGC}/latest-continuous/items?${q}&f=json`);
+      const f = latest.features && latest.features[0];
+      if (!f) throw new Error('no latest value');
+      const cfs = Number(f.properties.value), at = f.properties.time;
+      if (Date.now() - Date.parse(at) > 2 * 86400000) throw new Error(`latest value is old (${at})`);
+      const daily = await getJson(`${OGC}/daily/items?${q}&statistic_id=00003&time=P366D&limit=1000&f=json`);
+      const days = (daily.features || []).map((x) => ({ t: x.properties.time, v: Number(x.properties.value) })).filter((x) => isFinite(x.v)).sort((a, b) => (a.t < b.t ? -1 : 1));
+      let weekAgo = days.length >= 7 ? days[days.length - 7].v : null;
+      if (weekAgo == null) {
+        // Some gauges publish no daily means: take the reading closest to 7 days ago from the live series.
+        const cont = await getJson(`${OGC}/continuous/items?${q}&time=P8D&limit=2000&f=json`);
+        const target = Date.parse(at) - 7 * 86400000;
+        let best = null;
+        for (const x of cont.features || []) { const dt = Math.abs(Date.parse(x.properties.time) - target); if (isFinite(Number(x.properties.value)) && (!best || dt < best.dt)) best = { dt, v: Number(x.properties.value) }; }
+        if (best && best.dt < 86400000) weekAgo = best.v;
+      }
+      const st = flowStats(days.map((x) => x.v), cfs, weekAgo);
+      out.rivers.push({ ...g, cfs, at, ...st, source: `https://waterdata.usgs.gov/monitoring-location/USGS-${g.id}/` });
+      console.log(`river ${g.river}: ${cfs} cfs at ${at}, ${st.pct}th pct of ${st.days} days, ${st.trend}`);
+    } catch (e) {
+      console.warn(`river ${g.river} (${g.id}): ${e.message}`);
     }
   }
 

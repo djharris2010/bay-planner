@@ -343,3 +343,14 @@ export function waterwayMouths(ways, idx, maxMi = 0.1) {
   }
   return out;
 }
+
+// ---- River flow ----
+// Where today's discharge sits among the past year's daily means (0-100), and the change vs 7 days ago.
+export function flowStats(dailyMeans, nowCfs, weekAgoCfs) {
+  const v = (dailyMeans || []).filter((x) => isFinite(x));
+  if (!isFinite(nowCfs)) return null;
+  const pct = v.length >= 30 ? Math.round((100 * v.filter((x) => x <= nowCfs).length) / v.length) : null;
+  const change = isFinite(weekAgoCfs) && weekAgoCfs > 0 ? nowCfs / weekAgoCfs : null;
+  const trend = change == null ? null : change >= 1.5 ? 'rising fast' : change >= 1.15 ? 'rising' : change <= 0.67 ? 'falling fast' : change <= 0.87 ? 'falling' : 'steady';
+  return { pct, change: change == null ? null : Math.round(change * 100) / 100, trend, days: v.length };
+}

@@ -232,6 +232,16 @@
     ],
     "defaultSpecies": "trout"
   },
+  "rivers": {
+    "_note": "USGS stream gauges (discharge, ft3/s) nearest each river mouth that report live. Zones = where that river's water reaches. Display only; not in the score.",
+    "gauges": [
+      { "id": "08067000", "river": "Trinity River", "name": "Trinity Rv at Liberty", "zones": ["trinity", "upper_gb", "bolivar_east"] },
+      { "id": "08072050", "river": "San Jacinto River", "name": "San Jacinto Rv nr Sheldon", "zones": ["upper_gb", "lower_gb"] },
+      { "id": "08116650", "river": "Brazos River", "name": "Brazos Rv nr Rosharon", "zones": ["christmas", "san_luis"] },
+      { "id": "08117500", "river": "San Bernard River", "name": "San Bernard Rv nr Boling", "zones": ["christmas", "east_mat"] },
+      { "id": "08162501", "river": "Colorado River", "name": "Colorado Rv nr Wadsworth", "zones": ["east_mat", "mat_east", "tres_palacios"] }
+    ]
+  },
   "rampSearch": {
     "source": "TPWD Boat Ramps (public), last edited Jul 31, 2025",
     "url": "https://services1.arcgis.com/1mtXwieMId59thmg/ArcGIS/rest/services/BoatRamps_Public/FeatureServer/0",

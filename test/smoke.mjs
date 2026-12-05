@@ -18,6 +18,8 @@ try {
   await p.waitForFunction(() => document.querySelectorAll('.leaflet-tile-loaded').length >= 4, null, { timeout: 30000 }).catch(() => {});
   out.tiles = await p.locator('.leaflet-tile-loaded').count();
   out.base = await p.evaluate(() => { const a = document.querySelector('.leaflet-control-attribution'); return a ? a.textContent.slice(0, 80) : null; });
+  out.baseMenu = await p.$$eval('.leaflet-control-layers-base label', (ls) => ls.map((l) => l.textContent.trim()));
+  out.riverLine = await p.evaluate(() => /River flow/.test(document.getElementById('summary').textContent));
   await p.waitForTimeout(1500);
   for (const sp of ['trout', 'redfish', 'flounder']) {
     await p.click(`[data-sp="${sp}"]`); await p.waitForTimeout(500);
@@ -37,6 +39,7 @@ if (!(out.tiles >= 4)) fails.push('no map tiles');
 if (!out.trout || !(out.trout.cards + out.redfish.cards > 0)) fails.push('no ranked spots');
 if (!(out.flounderRegion > 0) && !(out.flounder && out.flounder.cards > 0)) fails.push('no flounder spots');
 if (wantSw && !out.sw) fails.push('no service worker');
+if ((out.baseMenu || []).some((x) => /USGS/.test(x))) fails.push('USGS in layer menu');
 out.result = fails.length ? 'FAIL: ' + fails.join(', ') : 'PASS';
 console.log(JSON.stringify(out, null, 1));
 await b.close();
