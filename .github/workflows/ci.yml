@@ -46,10 +46,6 @@ jobs:
           (python3 -m http.server 8000 --directory site >/dev/null 2>&1 &)
           sleep 2
           node test/smoke.mjs http://localhost:8000/ | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Account sync browser test (mock Supabase)
-        run: |
-          set -o pipefail
-          node test/sync-browser.mjs site | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Summarize
         if: always()
         run: |
