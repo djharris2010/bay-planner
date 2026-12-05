@@ -128,11 +128,12 @@ async function rampsNear(cfg) {
   const q = new URLSearchParams({ where: '1=1', geometry: `${w},${s},${e},${n}`, geometryType: 'esriGeometryEnvelope', inSR: '4326', outSR: '4326', spatialRel: 'esriSpatialRelIntersects', outFields: '*', returnGeometry: 'true', f: 'json' });
   return parseRamps((await getJson(`${cfg.rampSearch.url}/query?${q}`)).features);
 }
-// "2.1 mi SE of Eagle Point" from the nearest public ramp, else the zone name.
+// "West Bay, 2.1 mi SE of Eagle Point" from the nearest public ramp, else zone plus coordinates.
 function placeName(lat, lng, ramps, zone) {
   let best = null, bd = Infinity;
   for (const r of ramps) { const d = milesBetween([lat, lng], [r.lat, r.lng]); if (d < bd) { bd = d; best = r; } }
-  return best && bd < 15 ? `${bd.toFixed(1)} mi ${bearingName([best.lat, best.lng], [lat, lng])} of ${best.name}` : zone;
+  // TPWD access names are sometimes a water body ("West Bay"), so the zone always leads; a ramp within 6 mi adds a bearing.
+  return best && bd <= 6 ? `${zone}, ${bd.toFixed(1)} mi ${bearingName([best.lat, best.lng], [lat, lng])} of ${best.name}` : `${zone}, ${lat.toFixed(3)}, ${lng.toFixed(3)}`;
 }
 
 async function main() {
