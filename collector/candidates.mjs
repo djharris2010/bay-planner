@@ -36,6 +36,10 @@ export const LAYERS = [
 // Judgment calls, not sourced (tune with DJ's feedback): skip patches under 1 acre; candidates at least 0.75 mi apart;
 // at most 12 per zone so the map stays readable (largest habitat first).
 const SPACING_MI = 0.75, MIN_ACRES = 1, PER_ZONE = 12;
+// Stations: up to 4 sides per patch, each facing open water at least 90 degrees away from the others and 0.15 mi apart.
+// Judgment-call thresholds, not sourced.
+const MAX_STATIONS = 4, STATION_MIN_TURN = 90, STATION_MIN_MI = 0.15;
+const angGap = (a, b) => { const d = Math.abs(((a - b) % 360 + 360) % 360); return d > 180 ? 360 - d : d; };
 
 const getJson = async (u, tries = 3) => {
   let last;
@@ -111,7 +115,7 @@ function edgePoints(ring, shore) {
   for (let i = 0; i < ring.length; i += step) {
     const [lat, lng] = ring[i];
     const f = shore ? P.fetchByDir(lat, lng, shore, 8) : null;
-    pts.push({ lat, lng, open: f ? f.reduce((s, x) => s + x, 0) : 0 });
+    pts.push({ lat, lng, open: f ? f.reduce((s, x) => s + x, 0) : 0, face: f ? f.indexOf(Math.max(...f)) * 22.5 : null });
   }
   return pts.sort((a, b) => b.open - a.open);
 }
@@ -186,33 +190,56 @@ async function main() {
       }
       if (!depth) { problems.push(`Dropped ${c.kind} at ${c.lat.toFixed(4)}, ${c.lng.toFixed(4)}: edge charted as drying`); continue; }
     }
-    const fetch16 = shore ? P.fetchByDir(c.lat, c.lng, shore, 15) : null;
-    const maxDir = fetch16 ? fetch16.indexOf(Math.max(...fetch16)) : 0;
     const reef = c.kind === 'reef';
+    const habitat = `${reef ? 'Mapped oyster reef' : 'Mapped seagrass edge'}, ${round1(c.acres)} acres`;
+    const [plat, plng] = ringCentroid(c.ring);
+    // One station per distinct side of the patch. The page scores every station for the chosen day and window and
+    // shows the best one, so the pin moves to the lee, windward, deep or shallow edge as conditions favor it.
+    const station = (lat, lng, d) => {
+      const f16 = shore ? P.fetchByDir(lat, lng, shore, 15) : null;
+      const mx = f16 ? f16.indexOf(Math.max(...f16)) : 0;
+      return {
+        lat: Math.round(lat * 1e5) / 1e5, lng: Math.round(lng * 1e5) / 1e5,
+        side: bearingName([plat, plng], [lat, lng]),
+        depthShallowFt: d ? d.shallowFt : 2, depthDeepFt: d ? d.deepFt : 4,
+        depthKnown: !!d && d.quality === 'chart', depthQuality: d ? d.quality : 'none',
+        orientationDeg: mx * 22.5, fetchMi: f16 ? f16[mx] : 3,
+        basis: habitat + (d ? `; NOAA chart band here ${ftR(d.atM)} ft, ` + (d.nearDeepM > d.atM[0] ? `deepest band within 0.25 mi starts at ${round1(d.nearDeepM * M_TO_FT)} ft` : 'no deeper band charted within 0.25 mi') + (d.quality === 'coarse' ? ' (coarse chart; deep side is a placeholder)' : '') : '; no chart depth here (placeholder 2-4 ft)')
+      };
+    };
+    const stations = [station(c.lat, c.lng, depth)];
+    const faces = [stations[0].orientationDeg];
+    for (const a of shore ? edgePoints(c.ring, shore) : []) {
+      if (stations.length >= MAX_STATIONS) break;
+      if (a.face == null || faces.some((f) => angGap(f, a.face) < STATION_MIN_TURN)) continue;
+      if (stations.some((t) => milesBetween([t.lat, t.lng], [a.lat, a.lng]) < STATION_MIN_MI)) continue;
+      const d = enc.length ? await depthAt(enc, a.lat, a.lng) : null;
+      if (depth && !(d && d.atM[1] > 0)) continue; // charted patch: skip drying or uncharted sides
+      faces.push(a.face); stations.push(station(a.lat, a.lng, d));
+    }
+    const main = stations[0];
     const id = `cand-${c.kind}-${c.lat.toFixed(4)}-${c.lng.toFixed(4)}`.replace(/\./g, '_');
     out.push({
       id, name: `${reef ? 'Reef edge' : 'Grass edge'}, ${placeName(c.lat, c.lng, ramps, zoneName[c.area])}`,
-      lat: Math.round(c.lat * 1e5) / 1e5, lng: Math.round(c.lng * 1e5) / 1e5,
+      lat: main.lat, lng: main.lng,
       type: reef ? 'shell_edge' : 'flat_edge', bottom: reef ? 'shell' : 'grass',
-      depthShallowFt: depth ? depth.shallowFt : 2, depthDeepFt: depth ? depth.deepFt : 4,
-      depthKnown: !!depth && depth.quality === 'chart', depthQuality: depth ? depth.quality : 'none',
-      orientationDeg: maxDir * 22.5, fetchMi: fetch16 ? fetch16[maxDir] : 3, drain: 0,
+      depthShallowFt: main.depthShallowFt, depthDeepFt: main.depthDeepFt, depthKnown: main.depthKnown, depthQuality: main.depthQuality,
+      orientationDeg: main.orientationDeg, fetchMi: main.fetchMi, drain: 0,
       vintage: c.layer.year,
       origin: 'candidate', status: 'unverified', confidence: 'low',
-      basis: `${reef ? 'Mapped oyster reef' : 'Mapped seagrass edge'}, ${round1(c.acres)} acres` +
-        (depth ? `; NOAA chart band here ${ftR(depth.atM)} ft, ` + (depth.nearDeepM > depth.atM[0] ? `deepest band within 0.25 mi starts at ${round1(depth.nearDeepM * M_TO_FT)} ft` : 'no deeper band charted within 0.25 mi') + (depth.quality === 'coarse' ? ' (coarse chart; deep side is a placeholder)' : '') : '; no chart depth here (placeholder 2-4 ft)'),
-      sources: [{ layer: c.layer.label, date: String(c.layer.year) }].concat(depth ? [{ layer: `NOAA ENC ${depth.chart} Depth_Area`, date: 'current' }] : []).concat(fetch16 ? [{ layer: 'OpenStreetMap coastline', date: 'weekly' }] : [])
+      basis: main.basis, stations,
+      sources: [{ layer: c.layer.label, date: String(c.layer.year) }].concat(depth ? [{ layer: `NOAA ENC ${depth.chart} Depth_Area`, date: 'current' }] : []).concat(shore ? [{ layer: 'OpenStreetMap coastline', date: 'weekly' }] : [])
     });
   }
 
   const doc = {
     _readme: 'Generated by collector/candidates.mjs. Suggested spots from mapped habitat (TPWD oyster and seagrass layers), NOAA ENC chart depth and the OSM shoreline. Unverified: rate them on the page; a thumbs-down hides one, results tune the ranking by spot type. Placeholder depths (no chart coverage) are flagged depthKnown false.',
-    generated: new Date().toISOString(), rules: { spacingMi: SPACING_MI, minAcres: MIN_ACRES, perZone: PER_ZONE, note: 'Judgment-call thresholds, not sourced; tune with feedback.' },
+    generated: new Date().toISOString(), rules: { spacingMi: SPACING_MI, minAcres: MIN_ACRES, perZone: PER_ZONE, maxStations: MAX_STATIONS, stationMinTurnDeg: STATION_MIN_TURN, stationMinMi: STATION_MIN_MI, note: 'Judgment-call thresholds, not sourced; tune with feedback.' },
     sources, problems, candidates: out
   };
   await mkdir(dirname(cachePath), { recursive: true });
   await writeFile(cachePath, JSON.stringify(doc));
-  console.log(`candidates: ${out.length} (${out.filter((c) => c.type === 'shell_edge').length} reef, ${out.filter((c) => c.type === 'flat_edge').length} grass), ${out.filter((c) => c.depthKnown).length} with chart depth; problems: ${problems.join(' | ') || 'none'}`);
+  console.log(`candidates: ${out.length} (${out.filter((c) => c.type === 'shell_edge').length} reef, ${out.filter((c) => c.type === 'flat_edge').length} grass), ${out.filter((c) => c.depthKnown).length} with chart depth, ${out.reduce((n, c) => n + c.stations.length, 0)} stations; problems: ${problems.join(' | ') || 'none'}`);
   await copyOut();
 }
 async function copyOut() {
