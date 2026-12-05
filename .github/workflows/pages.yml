@@ -46,8 +46,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .cache/candidates.json
-          key: candidates-v4-${{ steps.week.outputs.w }}
-          restore-keys: candidates-v4-
+          key: candidates-v5-${{ steps.week.outputs.w }}
+          restore-keys: candidates-v5-
       - name: Spot generator (suggested spots from habitat maps, refreshed weekly)
         run: node collector/candidates.mjs
       - name: Collect forecast, tides, water temp
