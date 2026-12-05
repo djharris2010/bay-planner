@@ -201,9 +201,10 @@
     }
   ],
   "map": {
-    "defaultBase": "chart",
-    "esriApiKey": "",
-    "_note": "Bases: chart = NOAA nautical chart (default until an Esri key is set), aerial = USGS NAIP (land only; water shows dark), esri = Esri World Imagery (only when esriApiKey is set; becomes default). The key is public in the page: restrict it to https://djharris2010.github.io/ in the ArcGIS dashboard."
+    "defaultBase": "esri",
+    "esriApiKey": "AAPTa0YXmh3xwZ0jb9O_gg_2D5g..1FgUBt5bXEDYqjn_INcKSyvX5EFc6IQ2tvLTYjC-IBdVcWSbbxs1hHR3Xe12tIgmDmgnB0sR9WJhsDS4KslA140UZ3XdrlvjSGvOIGyofknM0j2tWcNxpMxegGN8Bqft7nVhJgE3wu77yeA4JJLtX4cLq1lJQ1BxqRyFJPr24fEt6vGVLBYOjFrDlvbAO79z9YTkRYRS7UzXkdeLNxyvLPJA18--qrenQBd-9moZCsiX_Tw2odaRNOlkcnOjAT1_8EoTn7re",
+    "_note": "Bases: chart = NOAA nautical chart (default until an Esri key is set), aerial = USGS NAIP (land only; water shows dark), esri = Esri World Imagery (only when esriApiKey is set; becomes default). The key is public in the page: restrict it to https://djharris2010.github.io/ in the ArcGIS dashboard.",
+    "_esriNote": "Display only (Esri terms bar bulk tile export and automated analysis). Never use these tiles in the spot finder. Key: public ArcGIS Location Platform key, Basemaps privilege only."
   },
   "stationSearchMiles": 30,
   "_stations": "tideStation / waterTempStation null = auto-pick the nearest NOAA CO-OPS station each run. Set a station id string to pin DJ's pick.",

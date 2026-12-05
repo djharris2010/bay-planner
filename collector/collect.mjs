@@ -9,7 +9,8 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  localDate, localMidnightMs, nearestStations, nwsToHourly, coopsHilo, projectWater, round1, parseRamps
+  localDate, localMidnightMs, nearestStations, nwsToHourly, coopsHilo, projectWater, round1, round2, parseRamps,
+  waterLevelOffset, pressureToHourly, frontLines
 } from './lib.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -21,7 +22,9 @@ const UA = 'bay-planner (https://github.com/djharris2010/bay-planner)';
 const NWS = 'https://api.weather.gov';
 const COOPS = 'https://api.tidesandcurrents.noaa.gov/api/prod/datagetter';
 const MDAPI = 'https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json';
+const OPEN_METEO = 'https://api.open-meteo.com/v1/forecast';
 const N_DAYS = 7, N_HOURS = N_DAYS * 24;
+const ymd = (ms, tz) => localDate(ms, tz).replaceAll('-', '');
 
 async function getJson(url, { tries = 3, headers = {} } = {}) {
   let last;
@@ -73,6 +76,47 @@ async function waterTempFor(stationId) {
   const v = Number(last.v);
   if (!Number.isFinite(v)) throw new Error('blank reading');
   return { f: round1(v), t: last.t };
+}
+
+// Live water level vs the gauge's own 6-minute prediction (both MLLW). Tells you whether the water is running above or below the table.
+async function waterLevelAt(stationId, now, tz) {
+  const base = `${COOPS}?datum=MLLW&units=english&time_zone=lst_ldt&format=json&application=bay_planner&station=${stationId}`;
+  const obs = await getJson(`${base}&product=water_level&date=recent`, { tries: 1 });
+  if (obs.error || !obs.data || !obs.data.length) throw new Error((obs.error && obs.error.message) || 'no observations');
+  const pred = await getJson(`${base}&product=predictions&interval=6&begin_date=${ymd(now - 86400000, tz)}&end_date=${ymd(now + 86400000, tz)}`, { tries: 1 });
+  if (pred.error || !pred.predictions) throw new Error((pred.error && pred.error.message) || 'no predictions');
+  const r = waterLevelOffset(obs.data, pred.predictions);
+  if (!r) throw new Error('observations and predictions do not overlap');
+  return r;
+}
+
+// Latest barometer reading at a CO-OPS gauge (mb). Many gauges have one; fails soft.
+async function barometerAt(stationId) {
+  const j = await getJson(`${COOPS}?product=air_pressure&date=latest&units=metric&time_zone=lst_ldt&format=json&application=bay_planner&station=${stationId}`, { tries: 1 });
+  const last = j.data && j.data[j.data.length - 1];
+  const v = last && Number(last.v);
+  if (!last || last.v === '' || !Number.isFinite(v)) throw new Error('no reading');
+  return { hPa: round1(v), t: last.t };
+}
+
+// Open-Meteo hourly sea-level pressure for all areas in one call (free, no key, non-commercial; CC BY 4.0).
+async function pressureFor(areas, startMs) {
+  const q = new URLSearchParams({
+    latitude: areas.map((a) => a.forecastPoint[0]).join(','), longitude: areas.map((a) => a.forecastPoint[1]).join(','),
+    hourly: 'pressure_msl', timeformat: 'unixtime', past_days: '1', forecast_days: String(N_DAYS + 1)
+  });
+  const j = await getJson(`${OPEN_METEO}?${q}`);
+  const list = Array.isArray(j) ? j : [j];
+  return list.map((om) => pressureToHourly(om, startMs, N_HOURS));
+}
+
+// Latest NWS Houston/Galveston Area Forecast Discussion: the forecasters' own read on front timing.
+async function latestAfd(office) {
+  const idx = await getJson(`${NWS}/products/types/AFD/locations/${office}`);
+  const first = idx['@graph'] && idx['@graph'][0];
+  if (!first) throw new Error('no AFD listed');
+  const p = await getJson(first['@id']);
+  return { office, issued: p.issuanceTime, url: `https://forecast.weather.gov/product.php?site=${office}&issuedby=${office}&product=AFD`, lines: frontLines(p.productText) };
 }
 
 async function rampsIn(layerUrl, bounds) {
@@ -168,9 +212,55 @@ async function main() {
       a.waterF = null;
     }
 
+    // Live water level: pinned gauge, else nearest gauges with a water-level feed (tide station first if it has one).
+    const wlIds = area.waterLevelStation ? [String(area.waterLevelStation)]
+      : [...new Set([tidePick && a.nearbyStations.find((s) => s.id === tidePick.id && s.waterLevel) ? tidePick.id : null, ...a.nearbyStations.filter((s) => s.waterLevel).map((s) => s.id)].filter(Boolean))].slice(0, 4);
+    for (const id of wlIds) {
+      try {
+        const r = await waterLevelAt(id, now, config.timeZone);
+        const meta = a.nearbyStations.find((s) => s.id === id) || {};
+        a.waterLevel = { name: 'NOAA CO-OPS water level vs prediction (MLLW)', station: id, stationName: meta.name || null, miles: meta.miles ?? null, ...r };
+        break;
+      } catch { /* next gauge */ }
+    }
+    if (!a.waterLevel) a.problems.push('Water level: no gauge with both observations and predictions nearby');
+    for (const id of [a.waterLevel && a.waterLevel.station, ...a.nearbyStations.filter((s) => s.waterLevel).slice(0, 3).map((s) => s.id)].filter(Boolean)) {
+      try { const b = await barometerAt(id); const meta = a.nearbyStations.find((s) => s.id === id) || {}; a.barometer = { station: id, stationName: meta.name || null, ...b }; break; } catch { /* next */ }
+    }
+
     out.areas[area.id] = a;
     console.log(`${area.name}: forecast ${a.hourly ? 'ok' : 'MISSING'}, tides ${a.tides.length} events, water ${water ? water.f + ' F @ ' + water.stationName : 'MISSING'}, ${a.nearbyStations.length} stations nearby`);
+    if (a.waterLevel) console.log(`  water level ${a.waterLevel.offsetFt >= 0 ? '+' : ''}${a.waterLevel.offsetFt} ft vs table @ ${a.waterLevel.stationName}`);
     if (a.problems.length) console.log('  problems: ' + a.problems.join(' | '));
+  }
+
+  // Pressure (Open-Meteo) onto each area's hourly forecast.
+  try {
+    const pr = await pressureFor(config.areas, startMs);
+    let n = 0;
+    config.areas.forEach((area, i) => {
+      const a = out.areas[area.id];
+      if (!a.hourly || !pr[i]) return;
+      a.hourly.forEach((h, k) => { h.pressure = pr[i][k] ?? null; });
+      if (pr[i].some((v) => v != null)) { a.sources.pressure = { name: 'Open-Meteo forecast (pressure_msl, hPa)', url: 'https://open-meteo.com/' }; n++; }
+    });
+    out.networkOk.openMeteo = true;
+    console.log(`pressure: ${n} areas`);
+  } catch (e) {
+    out.networkOk.openMeteo = false;
+    console.warn(`pressure: ${e.message}`);
+  }
+
+  // Forecaster discussion (front check), one per NWS office whose grid the areas use (HGX for this coast).
+  out.afd = {};
+  const offices = [...new Set(Object.values(out.areas).map((a) => a.sources.forecast && a.sources.forecast.office).filter(Boolean))];
+  for (const office of offices.length ? offices : ['HGX']) {
+    try {
+      out.afd[office] = await latestAfd(office);
+      console.log(`AFD ${office} ${out.afd[office].issued}: ${out.afd[office].lines.length} front lines`);
+    } catch (e) {
+      console.warn(`AFD ${office}: ${e.message}`);
+    }
   }
 
   // Public boat ramps in the region (for "nearest ramp" on each spot). Fails soft.

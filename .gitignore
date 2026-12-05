@@ -1,3 +1,5 @@
 site/data/latest.json
 node_modules/
 .DS_Store
+site/data/shoreline.json
+.cache/

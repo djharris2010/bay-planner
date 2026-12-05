@@ -76,3 +76,44 @@ test('ramps parse from an ArcGIS query (TPWD fields)', () => {
   assert.deepEqual(r[0], { name: 'Eight Mile Road', note: '2 lanes', address: null, lat: 29.24, lng: -94.95 });
   assert.equal(r[1].name, 'Public ramp');
 });
+
+import { waterLevelOffset, pressureToHourly, frontLines, simplify, overpassToLines } from '../collector/lib.mjs';
+
+test('water level offset averages the last matched readings', () => {
+  const pred = [['00:00', 1.0], ['00:06', 1.1], ['00:12', 1.2], ['00:18', 1.3]].map(([t, v]) => ({ t: '2026-12-05 ' + t, v: String(v) }));
+  const obs = [['00:00', 0.5], ['00:06', 0.6], ['00:12', ''], ['00:18', 0.9], ['00:24', 1.0]].map(([t, v]) => ({ t: '2026-12-05 ' + t, v: String(v) }));
+  const r = waterLevelOffset(obs, pred, 10);
+  assert.equal(r.points, 3);
+  assert.equal(r.offsetFt, -0.47); // (-0.5 - 0.5 - 0.4) / 3
+  assert.equal(r.t, '2026-12-05 00:18');
+  assert.equal(r.observedFt, 0.9);
+  assert.equal(waterLevelOffset([], pred), null);
+});
+
+test('Open-Meteo pressure lands on the forecast hour grid', () => {
+  const start = Date.UTC(2026, 11, 5, 6);
+  const om = { hourly: { time: [start / 1000 - 3600, start / 1000, start / 1000 + 3600, start / 1000 + 7200], pressure_msl: [1010, 1011.04, null, 1013] } };
+  assert.deepEqual(pressureToHourly(om, start, 3), [1011, null, 1013]);
+  assert.deepEqual(pressureToHourly(null, start, 2), [null, null]);
+});
+
+test('front lines pulled from a forecast discussion (header, aviation and warnings skipped)', () => {
+  const text = '000\nFXUS64 KHGX 042314\nAFDHGX\n\nArea Forecast Discussion\nNational Weather Service Houston/Galveston TX\n514 PM CST Fri Dec 4 2026\n\n...New AVIATION...\n\n.KEY MESSAGES...\n\n- Dense fog is expected again tonight near the coast.\n- A cold front moves through\n  Sunday night with cooler and drier air behind it.\n\n&&\n\n.SHORT TERM...\n(Tonight through Saturday night)\nIssued at 245 PM CST Fri Dec 4 2026\n\nSoutheast winds continue. The front stalls near the coast Monday.\n\n&&\n\n.AVIATION...\n(00Z TAF Issuance)\nVFR until the front arrives.\n\n&&\n\n.MARINE...\nNortherly winds 20 to 25 knots follow the front Monday.\n\n&&\n\n.HGX WATCHES/WARNINGS/ADVISORIES...\nTX...None.\n$$\n';
+  assert.deepEqual(frontLines(text), [
+    'A cold front moves through Sunday night with cooler and drier air behind it.',
+    'The front stalls near the coast Monday.',
+    'Northerly winds 20 to 25 knots follow the front Monday.'
+  ]);
+  assert.deepEqual(frontLines(''), []);
+});
+
+test('shoreline simplification keeps shape, drops collinear points', () => {
+  const line = [[0, 0], [0, 0.0001], [0, 0.0002], [0.01, 0.0003], [0, 0.0004]];
+  const s = simplify(line, 0.0003);
+  assert.deepEqual(s[0], [0, 0]);
+  assert.deepEqual(s[s.length - 1], [0, 0.0004]);
+  assert.ok(s.some((p) => p[0] === 0.01));
+  assert.ok(s.length < line.length);
+  const ways = overpassToLines({ elements: [{ type: 'way', geometry: [{ lat: 29.123456, lon: -94.98771 }, { lat: 29.2, lon: -94.9 }] }, { type: 'node' }] });
+  assert.deepEqual(ways, [[[29.1235, -94.9877], [29.2, -94.9]]]);
+});

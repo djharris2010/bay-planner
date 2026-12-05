@@ -60,3 +60,40 @@ test('weights: prototype values minus access (fish behavior only, DJ Dec 5)', ()
   const withLaunch = P.scoreSpot({ ...pin, launch: { id: 'x', name: 'x', miles: 15 } }, c0, P.DEFAULT_CONFIG, {});
   assert.equal(withLaunch.score, r0.score);
 });
+
+test('fetchByDir measures open water to the shoreline in 16 directions', () => {
+  // shoreline 0.01 deg north (~0.69 mi) and 0.02 deg east (~1.38 mi at the equator)
+  const f = P.fetchByDir(0, 0, [[[0.01, -1], [0.01, 1]], [[-1, 0.02], [1, 0.02]]], 15);
+  assert.equal(f.length, 16);
+  assert.ok(Math.abs(f[0] - 0.69) < 0.01, 'N ' + f[0]);
+  assert.ok(Math.abs(f[4] - 1.38) < 0.01, 'E ' + f[4]);
+  assert.equal(f[8], 15); // open to the south, capped
+});
+
+test('measured upwind fetch drives shelter when present', () => {
+  const spot = { id: 'x', name: 'x', type: 'flat_edge', bottom: 'grass', depthShallowFt: 2, depthDeepFt: 4, orientationDeg: 180, fetchMi: 4, drain: 0, vintage: 2026 };
+  const c = { windMph: 18, windFromDeg: 0, waterF: 62, cloud: 0.2, window: 'dawn', tideStage: 'rising', tideRangeFt: 1, phase: 'stable', horizonDays: 0 };
+  const open = new Array(16).fill(10), lee = new Array(16).fill(10); lee[0] = 0.05;
+  const sOpen = P.scoreSpot({ ...spot, fetchByDir: open }, c, { ...P.DEFAULT_CONFIG, species: 'trout' });
+  const sLee = P.scoreSpot({ ...spot, fetchByDir: lee }, c, { ...P.DEFAULT_CONFIG, species: 'trout' });
+  assert.ok(sLee.parts.shelter.value > 0.9);
+  assert.ok(sOpen.parts.shelter.value < 0.5);
+  assert.match(sLee.why.map((w) => w.t).join(' '), /Sheltered from the 18 mph N wind: under 0\.1 mi of open water upwind/);
+});
+
+test('front check reads the pressure jump behind a front', () => {
+  const hourly = Array.from({ length: 48 }, (_, i) => ({ pressure: i < 20 ? 1012 - i * 0.1 : 1010 + (i - 20) * 0.5 }));
+  const [k] = P.frontChecks(hourly, [20]);
+  assert.equal(k.confirmed, true);
+  assert.ok(k.riseHpa >= 5);
+  assert.equal(P.frontChecks([{ pressure: null }, { pressure: null }], [1])[0].confirmed, null);
+});
+
+test('sunrise and sunset for Galveston in early December', () => {
+  const s = P.sunTimes(Date.UTC(2026, 11, 5), 29.2, -94.95);
+  const ct = (ms) => { const d = new Date(ms - 6 * 3600000); return d.getUTCHours() + d.getUTCMinutes() / 60; };
+  assert.ok(ct(s.riseMs) > 6.8 && ct(s.riseMs) < 7.2, 'rise ' + ct(s.riseMs));
+  assert.ok(ct(s.setMs) > 17.2 && ct(s.setMs) < 17.5, 'set ' + ct(s.setMs));
+  const m = P.moonPhase(Date.UTC(2026, 11, 9, 12)); // near the Dec 9 2026 new moon
+  assert.ok(m.illum < 0.05, 'illum ' + m.illum);
+});

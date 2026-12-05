@@ -12,13 +12,23 @@ permissions:
 jobs:
   test-and-collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm test
+      - name: Week number (shoreline cache key)
+        id: week
+        run: echo "w=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: .cache/shoreline.json
+          key: shoreline-v1-${{ steps.week.outputs.w }}
+          restore-keys: shoreline-v1-
+      - name: Shoreline (OpenStreetMap coastline, refreshed weekly)
+        run: node collector/shoreline.mjs
       - name: Live collector run
         run: node collector/collect.mjs
       - name: Summarize
@@ -26,11 +36,13 @@ jobs:
         run: |
           node -e "
           const d = require('./site/data/latest.json');
-          const lines = ['### Collector run', '', 'Pulled ' + d.generatedAt + ' (start ' + d.startDate + ')', '', '| Area | Forecast | Tide station | Tide events | Water temp | Problems |', '|---|---|---|---|---|---|'];
+          const lines = ['### Collector run', '', 'Pulled ' + d.generatedAt + ' (start ' + d.startDate + ')', '', '| Area | Forecast | Tide station | Tide events | Water temp | Water level vs table | Pressure h | Barometer | Problems |', '|---|---|---|---|---|---|---|---|---|'];
           for (const a of Object.values(d.areas)) {
             const t = a.sources.tides, w = a.sources.waterTemp, f = a.sources.forecast;
-            lines.push('| ' + [a.name, f ? f.office + ', ' + f.coveredHours + ' h' : 'MISSING', t ? t.stationName + ' (' + t.station + ', ' + t.miles + ' mi)' : 'MISSING', (a.tides||[]).length, w ? w.f + ' F, ' + w.stationName + ' (' + w.miles + ' mi)' : 'MISSING', (a.problems||[]).join('; ') || '-'].join(' | ') + ' |');
+            lines.push('| ' + [a.name, f ? f.office + ', ' + f.coveredHours + ' h' : 'MISSING', t ? t.stationName + ' (' + t.station + ', ' + t.miles + ' mi)' : 'MISSING', (a.tides||[]).length, w ? w.f + ' F, ' + w.stationName + ' (' + w.miles + ' mi)' : 'MISSING', a.waterLevel ? (a.waterLevel.offsetFt >= 0 ? '+' : '') + a.waterLevel.offsetFt + ' ft, ' + a.waterLevel.stationName : 'MISSING', a.hourly ? a.hourly.filter(h => h.pressure != null).length : 0, a.barometer ? a.barometer.hPa + ' hPa, ' + a.barometer.stationName : '-', (a.problems||[]).join('; ') || '-'].join(' | ') + ' |');
           }
+          for (const [o, f] of Object.entries(d.afd || {})) { lines.push('', '#### NWS ' + o + ' discussion ' + f.issued + ' (front lines)', ''); f.lines.forEach(l => lines.push('- ' + l)); if (!f.lines.length) lines.push('- none'); }
+          try { const sh = require('./site/data/shoreline.json'); lines.push('', 'Shoreline: ' + sh.lines.length + ' lines, ' + sh.lines.reduce((t, l) => t + l.length, 0) + ' points, ' + (require('fs').statSync('./site/data/shoreline.json').size / 1e6).toFixed(1) + ' MB, fetched ' + sh.fetched); } catch (e) { lines.push('', 'Shoreline: MISSING'); }
           for (const a of Object.values(d.areas)) {
             lines.push('', '#### Stations near ' + a.name, '', '| ID | Name | mi | Tide pred | WL gauge | Temp listed |', '|---|---|---|---|---|---|');
             for (const s of a.nearbyStations.slice(0, 12)) lines.push('| ' + [s.id, s.name, s.miles, s.tidePredictions ? (s.subordinate ? 'sub' : 'yes') : '', s.waterLevel ? 'yes' : '', s.waterTempListed ? 'yes' : ''].join(' | ') + ' |');
@@ -38,6 +50,21 @@ jobs:
           require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
           console.log(lines.join('\n'));
           "
+      - name: Esri imagery key check (loads from the site; refused from elsewhere if referrer-locked)
+        if: always()
+        run: |
+          K=$(node -p "require('./site/config.json').map.esriApiKey || ''")
+          [ -z "$K" ] && { echo "No Esri key set"; exit 0; }
+          U="https://static-map-tiles-api.arcgis.com/arcgis/rest/services/static-basemap-tiles-service/v1/arcgis/imagery/static/tile/12/1712/963?token=$K"
+          {
+            echo "### Esri imagery key"
+            for R in https://djharris2010.github.io/bay-planner/ https://example.com/ none; do
+              if [ "$R" = none ]; then H=(); else H=(-H "Referer: $R"); fi
+              code=$(curl -s -o /tmp/t -w '%{http_code} %{content_type} %{size_download}B' "${H[@]}" "$U")
+              msg=$(head -c 300 /tmp/t | tr -d '\0' | grep -a -o '"message":"[^"]*"' || true)
+              echo "- Referer $R: $code $msg"
+            done
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

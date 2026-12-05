@@ -33,6 +33,16 @@ Each day card shows the number of tide changes, hours of moving water from 06:00
 - **Spots:** "+ Drop a spot" on the map; spots save in the browser. Export them from "My spots" and commit as `site/data/spots.json` (or send the file to Claude). The 16 invented prototype spots are gone.
 - **Suggestions and feedback:** `site/data/candidates.json` holds generated candidate spots (empty until the generator is built). Candidates show as dashed pins tagged "Suggested, unverified". Every spot card has "Looks fishy / Skip it" and "Fished it: Nothing / Fish / Good day". A skip hides the candidate; results feed the ranking (same learning as the trip log) and export with your spots.
 
+### Live data and offline (PR B, Dec 5)
+
+- **Water level now**: nearest CO-OPS gauge with a water-level feed, measured vs the same gauge's 6-minute prediction (MLLW), average of the last 10 readings. Shown for today only. How fast the gap fades depends on the weather, so later days don't use it.
+- **Pressure**: Open-Meteo hourly `pressure_msl` (free, no key, non-commercial, CC BY 4.0; attribution on the page). Feeds the engine's 6 h pressure trend. Latest CO-OPS barometer reading is shown when a nearby gauge has one.
+- **Front check**: computed front (wind shift + temperature drop) plus the pressure rise in the 12 h behind it (3 hPa or more reads as backing it up), plus the front sentences from the latest NWS Area Forecast Discussion for the forecast office (HGX).
+- **Water temp**: labeled live gauge (with reading time) for today, estimate for later days.
+- **Wind vs shoreline**: OpenStreetMap `natural=coastline` for the region (Overpass, refreshed weekly via the Actions cache, `collector/shoreline.mjs`). The page casts 16 rays from each spot; shelter and clarity use the open water upwind instead of the hand-entered facing and fetch. Any open water past 0.5 mi upwind counts as fully exposed; the 4 mi fetch scale is unchanged.
+- **Sun, moon, sky**: sunrise/sunset (NOAA solar equations), moon phase and % lit (mean synodic month, about half a day accuracy), and window cloud cover from NWS. Display only, no score weight.
+- **Offline**: installable (Add to Home Screen). `sw.js` caches the page and last data (network first), app files (cache first, versioned at deploy) and up to 600 recently viewed map tiles.
+
 ## What DJ needs to set
 
 Everything below runs on clearly marked placeholders today. The page shows a yellow "Placeholders in use" banner until they're replaced.
@@ -51,10 +61,9 @@ Also unverified: whether San Luis Pass falls under marine zone GMZ335 (Galveston
 
 ## Not in this first build (next steps from the spec)
 
-- Wind-driven tide offset learned from live gauge water levels (needs the verification store).
+- Learned wind-driven tide offset for future days (today's measured offset is shown now; learning needs the verification store).
 - 3-day raw store and per-source error tally (needs storage; plan is a data branch or Actions cache).
 - Second wind source and blending (HRRR / global models): NWS only for now.
-- Pressure trend (not in NWS gridded data; candidate: CO-OPS barometer observations).
 - River inflow (USGS), solunar, regulations line, spot plans with lures.
 - Hourly scoring with time slider; Basic/Advanced views.
 - Real structure: lidar coverage check, candidate spot generation (build steps 4-5). Map layers still to add: TPWD oyster, seagrass, reef closures, depth contours.
