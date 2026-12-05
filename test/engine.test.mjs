@@ -35,12 +35,17 @@ test('tide-day: strong north wind flags possible drained flats', () => {
 
 test('buildDays runs on collector output with no pressure and attaches tide summary', () => {
   const r = nwsToHourly(nwsGridFixture(), Date.parse('2026-12-05T06:00:00Z'), 168);
-  const b = P.buildDays({ hourly: r.hourly, tides, waterF: [62, 61, 60, 60, 60, 60, 60] }, { boat: { greenMph: 12, amberMph: 18 } });
+  const b = P.buildDays({ hourly: r.hourly, tides, waterF: [62, 61, 60, 60, 60, 60, 60] }, { boat: { greenMph: 15, amberMph: 20 } });
   assert.equal(b.days.length, 7);
   assert.equal(b.days[0].windows.dawn.pressureTrend, 'steady');
   assert.equal(b.days[0].summary.tide.fourTide, true);
   assert.equal(b.days[0].summary.boat, 'go');
-  assert.equal(b.days[3].summary.boat, 'stay');
+  assert.equal(b.days[3].summary.boat, 'caution'); // ~18.6 mph average: between 15 and 20 with DJ's limits
+  const dj = P.buildDays({ hourly: r.hourly, tides, waterF: [62] }, { boat: { greenMph: 15, amberMph: 20 } });
+  assert.equal(dj.days[3].summary.boat, 'caution');
+  // average, not peak: one 25 mph hour in an otherwise 10 mph day stays 'go'
+  const spiky = r.hourly.map((x) => ({ ...x, windMph: x.h === 10 ? 25 : 10 }));
+  assert.equal(P.buildDays({ hourly: spiky, tides, waterF: [62] }, { boat: { greenMph: 15, amberMph: 20 } }).days[0].summary.boat, 'go');
 });
 
 test('score scale unchanged from the prototype (regression)', () => {

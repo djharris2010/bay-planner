@@ -135,7 +135,7 @@
       .map(function (e) { return (e.type === 'H' ? 'High ' : 'Low ') + fmtH(e.h) + ' ' + e.ft.toFixed(1) + ' ft'; }).join(', ');
     var mz = ac.marineZone ? '<a href="https://forecast.weather.gov/shmrn.php?mz=' + ac.marineZone.toLowerCase() + '" target="_blank" rel="noopener">NWS marine forecast ' + esc(ac.marineZone) + '</a>' : '';
     $('summary').innerHTML =
-      '<span class="badge ' + s.boat + '">Boat: ' + boatWord[s.boat] + ' (peak ' + Math.round(s.windMaxMph) + ' mph)</span>' +
+      '<span class="badge ' + s.boat + '">Boat: ' + boatWord[s.boat] + ' (avg ' + Math.round(s.windAvgMph) + ' mph, peak hour ' + Math.round(s.windMaxMph) + ')</span>' +
       '<span class="num">Wind this window ' + Math.round(c.windMph) + ' mph from ' + P.dirName(c.windFromDeg) + '</span>' +
       '<span>' + phase + '</span>' + tideTxt +
       (s.tide ? '<span>' + tideTag(s.tide, false) + '</span>' : '') +

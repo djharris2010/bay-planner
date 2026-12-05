@@ -223,7 +223,8 @@
         waterF: waterF[Math.min(d, waterF.length - 1)],
         frontToday: fronts.some((f) => f >= d * 24 && f < d * 24 + 24),
         tide: tideDay(tides, d, fishWin, dayHours),
-        boat: boatStatus(Math.max(...spd), opts && opts.boat ? opts.boat : DEFAULT_CONFIG.boat)
+        // DJ, Dec 5: boat status uses the AVERAGE sustained wind across the fishing window, not the peak hour or gusts.
+        boat: boatStatus(mean(spd), opts && opts.boat ? opts.boat : DEFAULT_CONFIG.boat)
       };
       days.push(day);
     }
