@@ -1,8 +1,8 @@
 /* Bay Planner offline support.
  * Page and data (index.html, config.json, data/*.json): network first, cached copy when offline.
- * Versioned app files (js, css, vendor, icons): cache first. Map tiles: cache first, capped at 600 tiles. */
+ * Versioned app files (js, css, vendor, icons): cache first. Map tiles are not handled here. */
 const VERSION = 'dev'; // replaced with the commit at deploy
-const SHELL = 'bp-shell-' + VERSION, DATA = 'bp-data', TILES = 'bp-tiles', MAX_TILES = 600;
+const SHELL = 'bp-shell-' + VERSION, DATA = 'bp-data';
 const PRECACHE = ['./', 'index.html', 'config.json', 'manifest.webmanifest', 'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css', 'icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
@@ -15,8 +15,8 @@ self.addEventListener('activate', (e) => {
 async function networkFirst(req, cacheName) {
   const cache = await caches.open(cacheName);
   try {
-    const res = await fetch(req, { cache: 'no-store' });
-    if (res.ok) cache.put(req, res.clone());
+    const res = await fetch(req.mode === 'navigate' ? req : new Request(req, { cache: 'no-store' }));
+    if (res.ok) { try { await cache.put(req, res.clone()); } catch { /* storage full */ } }
     return res;
   } catch (e) {
     const hit = await cache.match(req, { ignoreSearch: true });
@@ -24,15 +24,12 @@ async function networkFirst(req, cacheName) {
     throw e;
   }
 }
-async function cacheFirst(req, cacheName, max) {
+async function cacheFirst(req, cacheName) {
   const cache = await caches.open(cacheName);
   const hit = await cache.match(req);
   if (hit) return hit;
   const res = await fetch(req);
-  if (res.ok || res.type === 'opaque') {
-    await cache.put(req, res.clone());
-    if (max) cache.keys().then((keys) => { if (keys.length > max) keys.slice(0, keys.length - max).forEach((k) => cache.delete(k)); });
-  }
+  if (res.ok) { try { await cache.put(req, res.clone()); } catch { /* storage full: still serve the file */ } }
   return res;
 }
 
@@ -40,12 +37,12 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin === location.origin) {
-    if (req.mode === 'navigate' || /\.(json|html)$/.test(url.pathname) || url.pathname.endsWith('/')) e.respondWith(networkFirst(req, DATA));
-    else e.respondWith(cacheFirst(req, SHELL));
-    return;
-  }
-  // Esri imagery is not stored offline (display-only license); NOAA chart and USGS tiles are public domain.
-  if (/arcgis\.com$/.test(url.host)) return;
-  if (/charttools|nationalmap/.test(url.href)) e.respondWith(cacheFirst(req, TILES, MAX_TILES));
+  // Only this site's own files go through the worker. Map tiles from other hosts are left to the browser:
+  // caching them here (opaque responses) filled the storage quota and blanked every map layer (Dec 5).
+  if (url.origin !== location.origin) return;
+  if (req.mode === 'navigate' || /\.(json|html)$/.test(url.pathname) || url.pathname.endsWith('/')) e.respondWith(networkFirst(req, DATA));
+  else e.respondWith(cacheFirst(req, SHELL));
 });
+
+// Clear the old tile cache from the first offline version.
+self.addEventListener('activate', (e) => { e.waitUntil(caches.delete('bp-tiles')); });
