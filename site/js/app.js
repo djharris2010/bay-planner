@@ -403,7 +403,8 @@
     var base = {};
     Object.keys(BASES).forEach(function (k) { var b = BASES[k]; base[b.name] = b.wms ? L.tileLayer.wms(b.url, b.opts) : L.tileLayer(b.url, b.opts); });
     var pick = readLS(LS.base, key ? 'esri' : (CONFIG.map && CONFIG.map.defaultBase) || 'chart');
-    if (!BASES[pick]) pick = 'chart';
+    // USGS aerial is not in the menu (DJ, Dec 5); it is only the automatic fallback when Esri and the chart both fail.
+    if (!BASES[pick] || pick === 'aerial') pick = key ? 'esri' : 'chart';
     base[BASES[pick].name].addTo(MAP);
     // Never leave a blank map: if the chosen base layer's tiles all fail, switch to the next one and say so.
     var order = ['esri', 'chart', 'aerial'].filter(function (k) { return BASES[k]; }), tried = {};
@@ -430,7 +431,8 @@
     LAY.ramps = L.layerGroup().addTo(MAP);
     LAY.spots = L.layerGroup().addTo(MAP);
     LAY.cands = L.layerGroup().addTo(MAP);
-    L.control.layers(base, { 'Your spots': LAY.spots, 'Suggested spots': LAY.cands, 'Public ramps': LAY.ramps, 'NOAA stations': LAY.stations, 'Zone labels': LAY.zones }, { collapsed: true, position: 'topright' }).addTo(MAP);
+    var menu = {}; Object.keys(BASES).forEach(function (k) { if (k !== 'aerial') menu[BASES[k].name] = base[BASES[k].name]; });
+    L.control.layers(menu, { 'Your spots': LAY.spots, 'Suggested spots': LAY.cands, 'Public ramps': LAY.ramps, 'NOAA stations': LAY.stations, 'Zone labels': LAY.zones }, { collapsed: true, position: 'topright' }).addTo(MAP);
     L.control.scale({ imperial: true, metric: false, position: 'bottomright' }).addTo(MAP);
 
     CONFIG.areas.forEach(function (a) {
