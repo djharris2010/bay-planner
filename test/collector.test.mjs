@@ -244,3 +244,9 @@ test('satellite: newest mostly-clear pass over the bays', async () => {
   assert.equal(r.date, '2026-12-03'); assert.equal(r.zonesCovered, 2); assert.deepEqual(r.ids, [2]);
   assert.equal(pickPass([f('2026-12-04', 0.8, all, 1)], centers, cov), null);
 });
+
+test('satellite: overlapping footprint rings still count as covered', async () => {
+  const { inRings } = await import('../collector/satellite.mjs');
+  const r = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
+  assert.equal(inRings({ rings: [r(-96, 28, -94, 30), r(-95.5, 28.5, -94.5, 29.5)] }, [29, -95]), true);
+});

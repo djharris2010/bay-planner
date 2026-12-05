@@ -34,16 +34,17 @@ export function pickPass(features, centers, covers) {
   }
   return null;
 }
-// Point in an Esri polygon (rings in lng/lat).
+// Point inside any ring of an Esri polygon (rings in lng/lat). Each ring is tested on its own: scene footprints can
+// come as several overlapping rings, and an even-odd test across rings would cancel out where they overlap.
 export function inRings(geom, [lat, lng]) {
-  let inside = false;
-  for (const ring of (geom && geom.rings) || []) {
+  return ((geom && geom.rings) || []).some((ring) => {
+    let inside = false;
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
       const [xi, yi] = ring[i], [xj, yj] = ring[j];
       if ((yi > lat) !== (yj > lat) && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
     }
-  }
-  return inside;
+    return inside;
+  });
 }
 
 async function main() {
@@ -66,8 +67,10 @@ async function main() {
     out.pass = pickPass(j.features || [], centers, (f, c) => inRings(f.geometry, c));
     // Log the newest days so a skipped recent pass can be explained (coverage or cloud).
     const days = {};
-    for (const f of j.features || []) { const d = new Date(f.attributes.acquisitiondate).toISOString().slice(0, 10); const x = days[d] || (days[d] = { n: 0, cov: new Set(), cloud: [] }); x.n++; x.cloud.push(f.attributes.cloudcover); centers.forEach((c, i) => { if (inRings(f.geometry, c)) x.cov.add(i); }); }
-    Object.keys(days).sort().reverse().slice(0, 6).forEach((d) => console.log(`  ${d}: ${days[d].n} scenes, covers ${days[d].cov.size}/${centers.length} zones, cloud ${days[d].cloud.map((c) => Math.round(c * 100)).join('/')}%`));
+    for (const f of j.features || []) { const d = new Date(f.attributes.acquisitiondate).toISOString().slice(0, 10); const x = days[d] || (days[d] = { n: 0, cov: new Set(), cloud: [] }); x.n++; x.rings = (x.rings || 0) + ((f.geometry && f.geometry.rings) || []).length; x.cloud.push(f.attributes.cloudcover); centers.forEach((c, i) => { if (inRings(f.geometry, c)) x.cov.add(i); }); }
+    Object.keys(days).sort().reverse().slice(0, 6).forEach((d) => console.log(`  ${d}: ${days[d].n} scenes, covers ${days[d].cov.size}/${centers.length} zones, ${days[d].rings} rings, cloud ${days[d].cloud.map((c) => Math.round(c * 100)).join('/')}%`));
+    const miss = centers.map((c, i) => i).filter((i) => !(days[out.pass ? out.pass.date : ''] || { cov: new Set() }).cov.has(i)).map((i) => cfg.areas[i].id);
+    if (out.pass) console.log(`  zones outside the ${out.pass.date} pass: ${miss.join(', ') || 'none'}`);
     console.log(`  query returned ${(j.features || []).length} scenes${j.exceededTransferLimit ? ' (limit hit)' : ''}`);
     if (!out.pass) out.problem = `No pass in the last ${LOOKBACK_DAYS} days with scenes under ${MAX_CLOUD * 100}% cloud over most of the bays`;
   } catch (err) { out.problem = `Sentinel-2 query: ${err.message}`; }
