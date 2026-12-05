@@ -32,12 +32,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .cache/candidates.json
-          key: candidates-v3-${{ steps.week.outputs.w }}
-          restore-keys: candidates-v3-
-      - name: PROBE flounder layers (temporary)
-        if: github.event_name == 'workflow_dispatch'
-        continue-on-error: true
-        run: node collector/probe/flounder-probe.mjs
+          key: candidates-v4-${{ steps.week.outputs.w }}
+          restore-keys: candidates-v4-
       - name: Spot generator (suggested spots from habitat maps, refreshed weekly)
         run: node collector/candidates.mjs --force
       - name: Live collector run

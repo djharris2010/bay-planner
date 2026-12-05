@@ -83,6 +83,8 @@
       // SOURCED: TPWD: silt and clay bottoms; ambush from the mud; adults leave the bays for the Gulf in fall, a severe front triggers a mass exit;
       //   best fishing Oct to Dec in channels and passes leading to the Gulf, after the first cold front; fish that stay spend winter in deep holes and channels.
       // SOURCED: TPWD flounder rules 2026-27: bag limit 0 from Nov 1 to Dec 14, 5 fish and 15 in minimum otherwise.
+      // Catch and release stays open in the closure, so flounder spots are always ranked; cards carry a release-only tag.
+      closedSeason: { from: [11, 1], to: [12, 14], note: 'Closed season: release only (TPWD bag limit 0, Nov 1 to Dec 14).' },
       depthTargets: [[52, 6.5], [58, 6.0], [65, 4.5], [999, 3.5]],
       affinity: { cut: 1.0, drain_mouth: 0.75, point: 0.65, flat_edge: 0.5, shell_edge: 0.4, lee_pocket: 0.4 },
       bottomFit: { mud: 1, sand: 0.8, mixed: 0.7, shell: 0.4, grass: 0.4 },
@@ -335,6 +337,12 @@
     if (sp.coldGate && waterF != null && waterF < sp.coldGate.below && sp.coldGate.types.indexOf(spot.type) >= 0) fit = clamp(fit * sp.coldGate.mult);
     return fit;
   }
+  // Harvest closure note for a species on a date (month 1-12, day), or null. Never changes the score.
+  function seasonNote(species, month, day) {
+    const cs = SPECIES[species] && SPECIES[species].closedSeason; if (!cs) return null;
+    const v = month * 100 + day, a = cs.from[0] * 100 + cs.from[1], b = cs.to[0] * 100 + cs.to[1];
+    return (a <= b ? v >= a && v <= b : v >= a || v <= b) ? cs.note : null;
+  }
   function fitsSpecies(spot, species, waterF) { return speciesFit(spot, species, waterF) >= FIT_MIN; }
 
   function factors(spot, c, config) {
@@ -566,7 +574,7 @@
   }
 
   return {
-    fetchByDir, frontChecks, sunTimes, moonPhase, speciesFit, fitsSpecies, FIT_MIN,
+    fetchByDir, frontChecks, sunTimes, moonPhase, speciesFit, fitsSpecies, FIT_MIN, seasonNote,
     DEFAULT_CONFIG, FACTOR_LABELS, TYPE_LABEL, WINDOWS, SPECIES, SPECIES_LIST,
     detectFronts, tideAt, tideDay, buildDays, boatStatus, typeBias,
     scoreSpot, rankSpots, dirName, vecMeanDeg, angDiff

@@ -143,3 +143,20 @@ test('candidate spacing and bearing names', () => {
   assert.equal(bearingName([29.2, -95.0], [29.3, -95.0]), 'N');
   assert.equal(bearingName([29.2, -95.0], [29.1, -94.9]), 'SE');
 });
+
+test('flounder structure helpers: seabed classes, shoreline distance, waterway mouths', async () => {
+  const { seabedBottom, shoreIndex, distToShoreMi, waterwayMouths } = await import('../collector/lib.mjs');
+  assert.equal(seabedBottom('clay,mud'), 'mud');
+  assert.equal(seabedBottom('sand,shells'), 'sand');
+  assert.equal(seabedBottom('shells'), 'shell');
+  assert.equal(seabedBottom(''), null);
+  const idx = shoreIndex([[[29.20, -95.00], [29.20, -94.99], [29.20, -94.98]]]);
+  assert.ok(distToShoreMi(idx, 29.2001, -94.99) < 0.02);
+  assert.equal(distToShoreMi(idx, 29.5, -94.5), Infinity);
+  const ways = [
+    { tags: { waterway: 'stream', name: 'Test Bayou' }, geometry: [{ lat: 29.25, lon: -94.99 }, { lat: 29.2003, lon: -94.99 }] },
+    { tags: { waterway: 'canal' }, geometry: [{ lat: 29.3, lon: -94.9 }, { lat: 29.31, lon: -94.9 }] }
+  ];
+  const m = waterwayMouths(ways, idx);
+  assert.equal(m.length, 1); assert.equal(m[0].name, 'Test Bayou'); assert.equal(m[0].lat, 29.2003);
+});

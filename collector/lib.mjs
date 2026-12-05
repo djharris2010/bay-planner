@@ -309,3 +309,37 @@ export function bearingName(a, b) {
   const deg = (Math.atan2(y, x) / r + 360) % 360;
   return ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'][Math.round(deg / 22.5) % 16];
 }
+
+// ---- Flounder structure helpers (drains, channels, passes) ----
+// ENC Seabed NATSUR text ("mud", "clay,mud", "sand,shells") -> planner bottom class. First listed material wins.
+export function seabedBottom(natsur) {
+  const first = String(natsur || '').toLowerCase().split(/[,;]/).map((x) => x.trim()).filter(Boolean)[0] || '';
+  if (/mud|clay|silt|ooze/.test(first)) return 'mud';
+  if (/sand/.test(first)) return 'sand';
+  if (/shell/.test(first)) return 'shell';
+  if (/weed|grass/.test(first)) return 'grass';
+  return first ? 'mixed' : null;
+}
+// Grid index of shoreline vertices (0.01 degree cells) for fast nearest-shore lookups.
+export function shoreIndex(lines) {
+  const g = new Map(), key = (a, b) => `${Math.floor(a * 100)},${Math.floor(b * 100)}`;
+  for (const l of lines) for (const p of l) { const k = key(p[0], p[1]); if (!g.has(k)) g.set(k, []); g.get(k).push(p); }
+  return { g, key };
+}
+export function distToShoreMi(idx, lat, lng) {
+  let best = Infinity; const cy = Math.floor(lat * 100), cx = Math.floor(lng * 100);
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    for (const p of idx.g.get(`${cy + dy},${cx + dx}`) || []) { const d = milesBetween([lat, lng], p); if (d < best) best = d; }
+  }
+  return best; // Infinity when no shoreline within ~0.6 mi
+}
+// Waterway ends that touch the bay shoreline: Overpass ways (out geom) -> [{lat,lng,name,kind}], one per way.
+export function waterwayMouths(ways, idx, maxMi = 0.1) {
+  const out = [];
+  for (const w of ways || []) {
+    const g = w.geometry || []; if (g.length < 2) continue;
+    const ends = [g[0], g[g.length - 1]].map((p) => ({ lat: p.lat, lng: p.lon, d: distToShoreMi(idx, p.lat, p.lon) })).sort((a, b) => a.d - b.d);
+    if (ends[0].d <= maxMi) out.push({ lat: ends[0].lat, lng: ends[0].lng, name: (w.tags && w.tags.name) || null, kind: (w.tags && w.tags.waterway) || 'stream' });
+  }
+  return out;
+}
