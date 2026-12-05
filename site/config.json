@@ -3,10 +3,10 @@
   "timeZone": "America/Chicago",
   "fishingWindow": [6, 17],
   "boat": {
-    "placeholder": true,
-    "greenMph": 12,
-    "amberMph": 18,
-    "_note": "Good boating wind, up to (greenMph) / Too windy, stay home above (amberMph). Placeholders, not safety guidance."
+    "placeholder": false,
+    "greenMph": 15,
+    "amberMph": 20,
+    "_note": "DJ set Dec 5, 2026: sustained wind, not gusts. Good boating wind, up to 15 mph; too windy, stay home above 20 mph. Compared against the strongest hourly sustained wind (NWS windSpeed) from 06:00 to 17:00."
   },
   "areas": [
     {

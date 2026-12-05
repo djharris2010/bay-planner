@@ -7,7 +7,7 @@
   var SPC = { redfish: 'red', trout: 'yellow', flounder: 'green', drum: 'violet', sheepshead: 'orange' };
   var boatWord = { go: 'Good to run', caution: 'Rough, be careful', stay: 'Too windy, stay home' };
   var PLAN_DAYS = 3; // days 4-7 are dimmed outlook
-  var LS = { log: 'bayplanner.log.v1', boat: 'bayplanner.boat.v1' };
+  var LS = { log: 'bayplanner.log.v1', boat: 'bayplanner.boat.v2' };
 
   var CONFIG, SPOTS, LAUNCHES, DATA, cfg, built = {}, areaName = {}, areaCfg = {};
   var state = { day: 0, win: 'dawn', area: null, spot: null };
