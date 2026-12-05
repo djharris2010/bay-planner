@@ -32,6 +32,8 @@ jobs:
           restore-keys: shoreline-v1-
       - name: Shoreline (OpenStreetMap coastline, refreshed weekly)
         run: node collector/shoreline.mjs
+      - name: Spot generator (candidates)
+        run: node collector/candidates.mjs --force
       - name: Live collector run
         run: node collector/collect.mjs
       - name: Summarize
