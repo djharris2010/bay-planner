@@ -264,22 +264,37 @@
     if (s.source === 'candidate') return ORDER.filter(function (k) { return P.fitsSpecies(s, k, waterF); });
     return ORDER.slice();
   }
+  // A suggested reef or flat carries up to 4 stations (sides). Every station is scored for this day and window and
+  // the best one is shown, so the pin moves to the lee, windward, deep or shallow side as the engine's rules favor it.
+  function scoreBest(s, c, conf, bias) {
+    if (!s.stations || s.stations.length < 2) return P.scoreSpot(s, c, conf, bias);
+    var best = null;
+    s.stations.forEach(function (st, i) {
+      var v = Object.assign({}, s, st, { stationIdx: i }); delete v.fetchByDir;
+      var fb = fetchFor(v); if (fb) v.fetchByDir = fb;
+      var r = P.scoreSpot(v, c, conf, bias);
+      if (!best || r.score > best.score) best = r;
+    });
+    return best;
+  }
+  var SHOWN = {}; // spot id -> the station shown for the current selection (for map pins and panning)
   function ranked() {
-    var out = [], L = learnLog();
+    var out = [], L = learnLog(); SHOWN = {};
     inView().forEach(function (s) {
       var c = cond(s.area); if (!c || c.waterF == null) return;
       var sps = speciesFor(s, c.waterF);
       if (cfg.species === 'both') {
         if (!sps.length) return;
-        var all = sps.map(function (k) { var r = P.scoreSpot(s, c, Object.assign({}, cfg, { species: k }), P.typeBias(L, k)); r.species = k; return r; });
+        var all = sps.map(function (k) { var r = scoreBest(s, c, Object.assign({}, cfg, { species: k }), P.typeBias(L, k)); r.species = k; return r; });
         // Your main species leads on your spots; on suggestions the best-scoring fit leads.
         if (!(s.species && s.species.length)) all.sort(function (x, y) { return y.score - x.score; });
         all[0].fits = sps; out.push(all[0]);
       } else {
         if (sps.indexOf(cfg.species) < 0) return;
-        var r = P.scoreSpot(s, c, cfg, P.typeBias(L, cfg.species)); r.species = cfg.species; out.push(r);
+        var r = scoreBest(s, c, cfg, P.typeBias(L, cfg.species)); r.species = cfg.species; out.push(r);
       }
     });
+    out.forEach(function (r) { SHOWN[r.spot.id] = r.spot; });
     return out.sort(function (x, y) { return y.score - x.score; });
   }
 
@@ -307,6 +322,7 @@
         '<span><h3>' + esc(s.name) + '</h3><span class="meta">' + (cfg.species === 'both' ? '<b>' + P.SPECIES[r.species].label + '</b> &middot; ' : '') + esc(zoneById[s.area].name) + ' &middot; ' + P.TYPE_LABEL[s.type] + ' &middot; ' + s.depthShallowFt + '-' + s.depthDeepFt + ' ft</span>' +
         (s.source === 'candidate' ? '<br><span class="meta cand-tag">Suggested, unverified' + (open && s.basis ? ': ' + esc(s.basis) : '') + '</span>' +
           (open && s.sources ? '<br><span class="meta">Sources: ' + s.sources.map(function (x) { return esc(x.layer) + (x.date ? ' (' + esc(x.date) + ')' : ''); }).join('; ') + '</span>' : '') : '') +
+        (s.stations && s.stations.length > 1 ? '<br><span class="meta">Best side for this window: <b>' + esc(s.side || '') + ' edge</b> (' + s.stations.length + ' sides mapped; the pin moves when wind, water temp or front timing favors another side)</span>' : '') +
         (nr ? '<br><span class="meta">Nearest public ramp: ' + esc(nr.ramp.name) + ' (' + nr.miles.toFixed(1) + ' mi straight line)</span>' : '') +
         (s.source === 'mine' && !(s.species && s.species.length) ? '<br><span class="alt">Species not set. Open this spot and tap Edit spot and species.</span>' : '') +
         (r.fits && r.fits.length > 1 && !(s.source === 'mine' && !(s.species && s.species.length)) ? '<br><span class="alt">' + (s.species && s.species.length ? 'Also holds ' : 'Also fits ') + r.fits.filter(function (k) { return k !== r.species; }).map(function (k) { return P.SPECIES[k].label.toLowerCase(); }).join(', ') + '.</span>' : '') + '</span>' +
@@ -469,7 +485,8 @@
       if (s.source === 'candidate' && s.id !== state.spot && (!rk || rk.i > TOP_N)) return;
       var isSel = s.id === state.spot;
       var html = '<span class="pin ' + sp + (s.source === 'candidate' ? ' cand' : '') + (rk && rk.i <= 3 ? ' top' : '') + (isSel ? ' sel' : '')+ '">' + (rk ? rk.i : '') + '</span>';
-      var m = L.marker([s.lat, s.lng], { icon: L.divIcon({ className: 'spotpin', html: html, iconSize: [30, 30] }), zIndexOffset: isSel ? 1000 : rk ? 500 - rk.i : 0, opacity: rk ? 1 : 0.6 })
+      var at = SHOWN[s.id] || s;
+      var m = L.marker([at.lat, at.lng], { icon: L.divIcon({ className: 'spotpin', html: html, iconSize: [30, 30] }), zIndexOffset: isSel ? 1000 : rk ? 500 - rk.i : 0, opacity: rk ? 1 : 0.6 })
         .bindTooltip(esc(s.name) + (rk ? ' &middot; ' + Math.round(rk.r.score) : ''), { direction: 'top', offset: [0, -12] });
       m.on('click', function () {
         if (state.spot === s.id && s.source === 'mine') { openPinForm(s); return; }
@@ -552,7 +569,7 @@
       if (t.dataset.s) {
         state.spot = t.dataset.s;
         var s = SPOTS.filter(function (x) { return x.id === state.spot; })[0];
-        if (s && MAP) { MAP.panTo([s.lat, s.lng]); return; } // moveend re-renders
+        if (s && MAP) { var at = SHOWN[s.id] || s; MAP.panTo([at.lat, at.lng]); return; } // moveend re-renders
       }
       render();
     });
