@@ -30,7 +30,7 @@ Everything below runs on clearly marked placeholders today. The page shows a yel
 
 | # | Setting | Where | Placeholder now |
 |---|---|---|---|
-| 1 | Boat wind limits: "Good boating wind, up to" and "Too windy, stay home above" | `site/config.json` → `boat` (set `placeholder` to `false`). The page boxes also work, but only save to one browser. | 12 / 18 mph |
+| 1 | ~~Boat wind limits~~ **Set Dec 5:** 15 mph sustained = good up to, above 20 mph sustained = stay home (not gusts) | `site/config.json` → `boat` | Done |
 | 2 | Launches you use in each area | `site/data/spots.json` → `launches` | Launch A-D (sample) |
 | 3 | Known spots (ranking test + gem-score exclusion list) | `site/data/spots.json` → `spots` | 16 invented spots from the prototype |
 | 4 | Tide and water-temp station per area | `site/config.json` → `tideStation`, `waterTempStation` (station ID as a string) | `null` = auto-pick nearest. Use the "NOAA stations near each area" table at the bottom of the page or the CI run summary to choose. |

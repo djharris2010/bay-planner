@@ -7,7 +7,7 @@
   var SPC = { redfish: 'red', trout: 'yellow', flounder: 'green', drum: 'violet', sheepshead: 'orange' };
   var boatWord = { go: 'Good to run', caution: 'Rough, be careful', stay: 'Too windy, stay home' };
   var PLAN_DAYS = 3; // days 4-7 are dimmed outlook
-  var LS = { log: 'bayplanner.log.v1', boat: 'bayplanner.boat.v1' };
+  var LS = { log: 'bayplanner.log.v1', boat: 'bayplanner.boat.v2' };
 
   var CONFIG, SPOTS, LAUNCHES, DATA, cfg, built = {}, areaName = {}, areaCfg = {};
   var state = { day: 0, win: 'dawn', area: null, spot: null };
@@ -135,7 +135,7 @@
       .map(function (e) { return (e.type === 'H' ? 'High ' : 'Low ') + fmtH(e.h) + ' ' + e.ft.toFixed(1) + ' ft'; }).join(', ');
     var mz = ac.marineZone ? '<a href="https://forecast.weather.gov/shmrn.php?mz=' + ac.marineZone.toLowerCase() + '" target="_blank" rel="noopener">NWS marine forecast ' + esc(ac.marineZone) + '</a>' : '';
     $('summary').innerHTML =
-      '<span class="badge ' + s.boat + '">Boat: ' + boatWord[s.boat] + ' (peak ' + Math.round(s.windMaxMph) + ' mph)</span>' +
+      '<span class="badge ' + s.boat + '">Boat: ' + boatWord[s.boat] + ' (avg ' + Math.round(s.windAvgMph) + ' mph, peak hour ' + Math.round(s.windMaxMph) + ')</span>' +
       '<span class="num">Wind this window ' + Math.round(c.windMph) + ' mph from ' + P.dirName(c.windFromDeg) + '</span>' +
       '<span>' + phase + '</span>' + tideTxt +
       (s.tide ? '<span>' + tideTag(s.tide, false) + '</span>' : '') +
