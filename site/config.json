@@ -1,0 +1,48 @@
+{
+  "_readme": "Settings DJ owns. Anything with \"placeholder\": true is a stand-in until DJ sets it. See README 'What DJ needs to set'.",
+  "timeZone": "America/Chicago",
+  "fishingWindow": [6, 17],
+  "boat": {
+    "placeholder": true,
+    "greenMph": 12,
+    "amberMph": 18,
+    "_note": "Good boating wind, up to (greenMph) / Too windy, stay home above (amberMph). Placeholders, not safety guidance."
+  },
+  "areas": [
+    {
+      "id": "west_bay",
+      "name": "West Bay",
+      "center": [29.19, -94.99],
+      "centerApprox": true,
+      "forecastPoint": [29.19, -94.99],
+      "tideStation": null,
+      "waterTempStation": null,
+      "marineZone": "GMZ335",
+      "marineZoneName": "Galveston Bay"
+    },
+    {
+      "id": "san_luis",
+      "name": "San Luis Pass",
+      "center": [29.08, -95.12],
+      "centerApprox": true,
+      "forecastPoint": [29.08, -95.12],
+      "tideStation": null,
+      "waterTempStation": null,
+      "marineZone": "GMZ335",
+      "marineZoneName": "Galveston Bay (unverified for San Luis Pass)"
+    },
+    {
+      "id": "east_mat",
+      "name": "East Matagorda",
+      "center": [28.72, -95.82],
+      "centerApprox": true,
+      "forecastPoint": [28.72, -95.82],
+      "tideStation": null,
+      "waterTempStation": null,
+      "marineZone": "GMZ330",
+      "marineZoneName": "Matagorda Bay"
+    }
+  ],
+  "stationSearchMiles": 30,
+  "_stations": "tideStation / waterTempStation null = auto-pick the nearest NOAA CO-OPS station each run. Set a station id string to pin DJ's pick."
+}

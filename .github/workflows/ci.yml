@@ -1,0 +1,46 @@
+name: CI
+
+# On pull requests: run tests, then do a live collector run so the PR shows whether
+# GitHub's runners can reach NWS and NOAA. The JSON is attached as a build artifact.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - name: Live collector run
+        run: node collector/collect.mjs
+      - name: Summarize
+        if: always()
+        run: |
+          node -e "
+          const d = require('./site/data/latest.json');
+          const lines = ['### Collector run', '', 'Pulled ' + d.generatedAt + ' (start ' + d.startDate + ')', '', '| Area | Forecast | Tide station | Tide events | Water temp | Problems |', '|---|---|---|---|---|---|'];
+          for (const a of Object.values(d.areas)) {
+            const t = a.sources.tides, w = a.sources.waterTemp, f = a.sources.forecast;
+            lines.push('| ' + [a.name, f ? f.office + ', ' + f.coveredHours + ' h' : 'MISSING', t ? t.stationName + ' (' + t.station + ', ' + t.miles + ' mi)' : 'MISSING', (a.tides||[]).length, w ? w.f + ' F, ' + w.stationName + ' (' + w.miles + ' mi)' : 'MISSING', (a.problems||[]).join('; ') || '-'].join(' | ') + ' |');
+          }
+          for (const a of Object.values(d.areas)) {
+            lines.push('', '#### Stations near ' + a.name, '', '| ID | Name | mi | Tide pred | WL gauge | Temp listed |', '|---|---|---|---|---|---|');
+            for (const s of a.nearbyStations.slice(0, 12)) lines.push('| ' + [s.id, s.name, s.miles, s.tidePredictions ? (s.subordinate ? 'sub' : 'yes') : '', s.waterLevel ? 'yes' : '', s.waterTempListed ? 'yes' : ''].join(' | ') + ' |');
+          }
+          require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
+          console.log(lines.join('\n'));
+          "
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: latest-json
+          path: site/data/latest.json
+          if-no-files-found: ignore
