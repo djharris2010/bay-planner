@@ -76,3 +76,43 @@ test('ramps parse from an ArcGIS query (TPWD fields)', () => {
   assert.deepEqual(r[0], { name: 'Eight Mile Road', note: '2 lanes', address: null, lat: 29.24, lng: -94.95 });
   assert.equal(r[1].name, 'Public ramp');
 });
+
+import { waterLevelOffset, pressureToHourly, frontLines, simplify, overpassToLines } from '../collector/lib.mjs';
+
+test('water level offset averages the last matched readings', () => {
+  const pred = [['00:00', 1.0], ['00:06', 1.1], ['00:12', 1.2], ['00:18', 1.3]].map(([t, v]) => ({ t: '2026-12-05 ' + t, v: String(v) }));
+  const obs = [['00:00', 0.5], ['00:06', 0.6], ['00:12', ''], ['00:18', 0.9], ['00:24', 1.0]].map(([t, v]) => ({ t: '2026-12-05 ' + t, v: String(v) }));
+  const r = waterLevelOffset(obs, pred, 10);
+  assert.equal(r.points, 3);
+  assert.equal(r.offsetFt, -0.47); // (-0.5 - 0.5 - 0.4) / 3
+  assert.equal(r.t, '2026-12-05 00:18');
+  assert.equal(r.observedFt, 0.9);
+  assert.equal(waterLevelOffset([], pred), null);
+});
+
+test('Open-Meteo pressure lands on the forecast hour grid', () => {
+  const start = Date.UTC(2026, 11, 5, 6);
+  const om = { hourly: { time: [start / 1000 - 3600, start / 1000, start / 1000 + 3600, start / 1000 + 7200], pressure_msl: [1010, 1011.04, null, 1013] } };
+  assert.deepEqual(pressureToHourly(om, start, 3), [1011, null, 1013]);
+  assert.deepEqual(pressureToHourly(null, start, 2), [null, null]);
+});
+
+test('front lines pulled from a forecast discussion', () => {
+  const text = '.SHORT TERM...\nSoutheast winds continue tonight. A strong cold front\nmoves through Sunday afternoon with north winds behind it.\nRain chances stay low. Northerly winds 20 to 25 knots\nover the bays Monday morning.';
+  const l = frontLines(text);
+  assert.equal(l.length, 2);
+  assert.match(l[0], /cold front moves through Sunday afternoon/);
+  assert.match(l[1], /Northerly winds 20 to 25 knots over the bays/);
+  assert.deepEqual(frontLines(''), []);
+});
+
+test('shoreline simplification keeps shape, drops collinear points', () => {
+  const line = [[0, 0], [0, 0.0001], [0, 0.0002], [0.01, 0.0003], [0, 0.0004]];
+  const s = simplify(line, 0.0003);
+  assert.deepEqual(s[0], [0, 0]);
+  assert.deepEqual(s[s.length - 1], [0, 0.0004]);
+  assert.ok(s.some((p) => p[0] === 0.01));
+  assert.ok(s.length < line.length);
+  const ways = overpassToLines({ elements: [{ type: 'way', geometry: [{ lat: 29.123456, lon: -94.98771 }, { lat: 29.2, lon: -94.9 }] }, { type: 'node' }] });
+  assert.deepEqual(ways, [[[29.1235, -94.9877], [29.2, -94.9]]]);
+});

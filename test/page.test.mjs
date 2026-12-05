@@ -25,3 +25,13 @@ test('shared spot files are valid and every spot has coordinates and engine fiel
   const need = ['id', 'name', 'lat', 'lng', 'type', 'bottom', 'depthShallowFt', 'depthDeepFt', 'orientationDeg', 'fetchMi'];
   for (const s of [...read('spots.json').spots, ...read('candidates.json').candidates]) for (const k of need) assert.ok(s[k] != null, `${s.id || '?'} missing ${k}`);
 });
+
+test('offline app files are in place and stamped at deploy', () => {
+  const sw = readFileSync(new URL('../site/sw.js', import.meta.url), 'utf8');
+  assert.match(sw, /const VERSION = 'dev'/);
+  const yml = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
+  assert.match(yml, /const VERSION = 'dev'\/const VERSION = '\$\{GITHUB_SHA::8\}'/);
+  const man = JSON.parse(readFileSync(new URL('../site/manifest.webmanifest', import.meta.url), 'utf8'));
+  for (const i of man.icons) assert.ok(readFileSync(new URL('../site/' + i.src, import.meta.url)).length > 100, i.src);
+  assert.match(html, /rel="manifest"/);
+});

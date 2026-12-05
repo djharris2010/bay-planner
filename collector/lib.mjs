@@ -197,3 +197,64 @@ export function parseRamps(features) {
       };
     });
 }
+
+/* ---------- Live water level vs prediction (CO-OPS, same gauge, MLLW) ---------- */
+// obs: [{t, v}], pred: [{t, v}] (6-minute, same time zone). Offset = mean(obs - pred) over the last `n` matched points.
+export function waterLevelOffset(obs, pred, n = 10) {
+  const P = new Map((pred || []).map((p) => [p.t, Number(p.v)]));
+  const pairs = (obs || []).filter((o) => o.v !== '' && Number.isFinite(Number(o.v)) && P.has(o.t)).map((o) => ({ t: o.t, o: Number(o.v), p: P.get(o.t) }));
+  if (!pairs.length) return null;
+  const last = pairs.slice(-n);
+  const off = last.reduce((s, x) => s + (x.o - x.p), 0) / last.length;
+  const end = last[last.length - 1];
+  return { t: end.t, observedFt: round2(end.o), predictedFt: round2(end.p), offsetFt: round2(off), points: last.length };
+}
+
+/* ---------- Open-Meteo hourly pressure (hPa) onto the engine's hour grid ---------- */
+// om: one location's response with hourly.time (unix s) and hourly.pressure_msl.
+export function pressureToHourly(om, startMs, nHours) {
+  const out = new Array(nHours).fill(null);
+  if (!om || !om.hourly || !om.hourly.time) return out;
+  om.hourly.time.forEach((ts, i) => {
+    const h = Math.round((ts * 1000 - startMs) / 3600000);
+    const v = om.hourly.pressure_msl[i];
+    if (h >= 0 && h < nHours && v != null) out[h] = round1(v);
+  });
+  return out;
+}
+
+/* ---------- NWS Area Forecast Discussion: lines about fronts ---------- */
+export function frontLines(text, max = 4) {
+  if (!text) return [];
+  const flat = text.replace(/\r/g, '').replace(/\n(?=\S)/g, ' ').replace(/\s+/g, ' ');
+  const sentences = flat.split(/(?<=[.!?])\s+(?=[A-Z])/);
+  return sentences.filter((s) => /\bfronts?\b|\bfrontal\b|\bnortherly winds?\b|\bnorther\b/i.test(s))
+    .map((s) => s.trim()).filter((s) => s.length > 20)
+    .slice(0, max).map((s) => (s.length > 320 ? s.slice(0, 317) + '...' : s));
+}
+
+/* ---------- Shoreline (OSM natural=coastline via Overpass) ---------- */
+// Douglas-Peucker on [lat, lng] pairs (degrees; fine at bay scale).
+export function simplify(pts, tol) {
+  if (pts.length < 3) return pts;
+  const sq = (a, b, p) => {
+    const dx = b[1] - a[1], dy = b[0] - a[0];
+    if (!dx && !dy) return (p[1] - a[1]) ** 2 + (p[0] - a[0]) ** 2;
+    const t = Math.max(0, Math.min(1, ((p[1] - a[1]) * dx + (p[0] - a[0]) * dy) / (dx * dx + dy * dy)));
+    return (p[1] - (a[1] + t * dx)) ** 2 + (p[0] - (a[0] + t * dy)) ** 2;
+  };
+  const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+  const stack = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [i, j] = stack.pop(); let md = 0, mi = -1;
+    for (let k = i + 1; k < j; k++) { const d = sq(pts[i], pts[j], pts[k]); if (d > md) { md = d; mi = k; } }
+    if (md > tol * tol) { keep[mi] = 1; stack.push([i, mi], [mi, j]); }
+  }
+  return pts.filter((_, k) => keep[k]);
+}
+export function overpassToLines(json, tol = 0.0003) {
+  return (json.elements || []).filter((e) => e.type === 'way' && e.geometry && e.geometry.length > 1)
+    .map((e) => simplify(e.geometry.map((g) => [round4(g.lat), round4(g.lon)]), tol))
+    .filter((l) => l.length > 1);
+}
+const round4 = (v) => Math.round(v * 1e4) / 1e4;

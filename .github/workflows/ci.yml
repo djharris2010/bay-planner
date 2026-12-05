@@ -12,13 +12,23 @@ permissions:
 jobs:
   test-and-collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm test
+      - name: Week number (shoreline cache key)
+        id: week
+        run: echo "w=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: .cache/shoreline.json
+          key: shoreline-v1-${{ steps.week.outputs.w }}
+          restore-keys: shoreline-v1-
+      - name: Shoreline (OpenStreetMap coastline, refreshed weekly)
+        run: node collector/shoreline.mjs
       - name: Live collector run
         run: node collector/collect.mjs
       - name: Summarize
@@ -26,11 +36,13 @@ jobs:
         run: |
           node -e "
           const d = require('./site/data/latest.json');
-          const lines = ['### Collector run', '', 'Pulled ' + d.generatedAt + ' (start ' + d.startDate + ')', '', '| Area | Forecast | Tide station | Tide events | Water temp | Problems |', '|---|---|---|---|---|---|'];
+          const lines = ['### Collector run', '', 'Pulled ' + d.generatedAt + ' (start ' + d.startDate + ')', '', '| Area | Forecast | Tide station | Tide events | Water temp | Water level vs table | Pressure h | Barometer | Problems |', '|---|---|---|---|---|---|---|---|---|'];
           for (const a of Object.values(d.areas)) {
             const t = a.sources.tides, w = a.sources.waterTemp, f = a.sources.forecast;
-            lines.push('| ' + [a.name, f ? f.office + ', ' + f.coveredHours + ' h' : 'MISSING', t ? t.stationName + ' (' + t.station + ', ' + t.miles + ' mi)' : 'MISSING', (a.tides||[]).length, w ? w.f + ' F, ' + w.stationName + ' (' + w.miles + ' mi)' : 'MISSING', (a.problems||[]).join('; ') || '-'].join(' | ') + ' |');
+            lines.push('| ' + [a.name, f ? f.office + ', ' + f.coveredHours + ' h' : 'MISSING', t ? t.stationName + ' (' + t.station + ', ' + t.miles + ' mi)' : 'MISSING', (a.tides||[]).length, w ? w.f + ' F, ' + w.stationName + ' (' + w.miles + ' mi)' : 'MISSING', a.waterLevel ? (a.waterLevel.offsetFt >= 0 ? '+' : '') + a.waterLevel.offsetFt + ' ft, ' + a.waterLevel.stationName : 'MISSING', a.hourly ? a.hourly.filter(h => h.pressure != null).length : 0, a.barometer ? a.barometer.hPa + ' hPa, ' + a.barometer.stationName : '-', (a.problems||[]).join('; ') || '-'].join(' | ') + ' |');
           }
+          for (const [o, f] of Object.entries(d.afd || {})) { lines.push('', '#### NWS ' + o + ' discussion ' + f.issued + ' (front lines)', ''); f.lines.forEach(l => lines.push('- ' + l)); if (!f.lines.length) lines.push('- none'); }
+          try { const sh = require('./site/data/shoreline.json'); lines.push('', 'Shoreline: ' + sh.lines.length + ' lines, ' + sh.lines.reduce((t, l) => t + l.length, 0) + ' points, ' + (require('fs').statSync('./site/data/shoreline.json').size / 1e6).toFixed(1) + ' MB, fetched ' + sh.fetched); } catch (e) { lines.push('', 'Shoreline: MISSING'); }
           for (const a of Object.values(d.areas)) {
             lines.push('', '#### Stations near ' + a.name, '', '| ID | Name | mi | Tide pred | WL gauge | Temp listed |', '|---|---|---|---|---|---|');
             for (const s of a.nearbyStations.slice(0, 12)) lines.push('| ' + [s.id, s.name, s.miles, s.tidePredictions ? (s.subordinate ? 'sub' : 'yes') : '', s.waterLevel ? 'yes' : '', s.waterTempListed ? 'yes' : ''].join(' | ') + ' |');

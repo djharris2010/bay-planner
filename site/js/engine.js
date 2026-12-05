@@ -335,9 +335,17 @@
     f.depth = 0.7 * fit + 0.3 * grad;
     x.target = target;
 
-    // shelter
-    const onshore = Math.max(0, Math.cos(rad(angDiff(c.windFromDeg, spot.orientationDeg))));
-    const ff = clamp(spot.fetchMi / 4);
+    // shelter. With a measured shoreline (spot.fetchByDir, 16 compass points, miles of open water looking upwind)
+    // the upwind fetch replaces the hand-entered orientation and fetch: any open water past 0.5 mi upwind counts as
+    // fully exposed, and the 4 mi fetch scale is the same as before. Without it, the hand-entered values are used.
+    let onshore, ff;
+    if (Array.isArray(spot.fetchByDir) && spot.fetchByDir.length === 16) {
+      const up = spot.fetchByDir[Math.round((((c.windFromDeg % 360) + 360) % 360) / 22.5) % 16];
+      onshore = clamp(up / 0.5); ff = clamp(up / 4); x.upwindMi = up;
+    } else {
+      onshore = Math.max(0, Math.cos(rad(angDiff(c.windFromDeg, spot.orientationDeg))));
+      ff = clamp(spot.fetchMi / 4);
+    }
     const sp = speciesOf(cfg);
     const exposure = onshore * clamp(c.windMph / 22) * (0.4 + 0.6 * ff) * sp.exposureMult;
     f.shelter = 1 - exposure;
@@ -432,8 +440,14 @@
     const out = [];
     const wind = `${Math.round(c.windMph)} mph ${dirName(c.windFromDeg)}`;
     const faces = dirName(spot.orientationDeg);
-    if (c.windMph >= 8 && f.shelter >= 0.75) out.push({ k: 'shelter', t: `Sheltered from the ${wind} wind; its open water faces ${faces}.` });
-    if (f.shelter < 0.45) out.push({ k: 'shelter', t: `Exposed. Open water faces ${faces}, into the ${wind} wind.`, neg: true });
+    if (x.upwindMi != null) {
+      const up = x.upwindMi >= 15 ? '15+' : x.upwindMi < 0.1 ? 'under 0.1' : x.upwindMi.toFixed(1);
+      if (c.windMph >= 8 && f.shelter >= 0.75) out.push({ k: 'shelter', t: `Sheltered from the ${wind} wind: ${up} mi of open water upwind (measured from the shoreline).` });
+      if (f.shelter < 0.45) out.push({ k: 'shelter', t: `Exposed: ${up} mi of open water upwind of the ${wind} wind.`, neg: true });
+    } else {
+      if (c.windMph >= 8 && f.shelter >= 0.75) out.push({ k: 'shelter', t: `Sheltered from the ${wind} wind; its open water faces ${faces}.` });
+      if (f.shelter < 0.45) out.push({ k: 'shelter', t: `Exposed. Open water faces ${faces}, into the ${wind} wind.`, neg: true });
+    }
     const spn = speciesOf(cfg);
     if (x.coldGated) out.push({ k: 'species', t: spn.coldGate.text, neg: true });
     if (f.species >= 0.8 && spn.note[spot.type]) out.push({ k: 'species', t: spn.note[spot.type] });
@@ -470,7 +484,75 @@
     return typeof n === 'number' ? scored.slice(0, n) : scored;
   }
 
+  /* ---------- Fetch from the shoreline (added Dec 5, 2026) ----------
+   * lines: [[[lat, lng], ...], ...] shoreline polylines. Casts 16 rays (N, NNE, ...) from the spot and returns the
+   * miles of open water to the first shoreline crossing, capped at maxMi. Flat-earth projection, fine at bay scale. */
+  function fetchByDir(lat, lng, lines, maxMi) {
+    const cap = maxMi || 15;
+    const kx = 69.17 * Math.cos(rad(lat)), ky = 69.05;
+    const segs = [];
+    (lines || []).forEach((l) => {
+      for (let i = 0; i < l.length - 1; i++) {
+        const ax = (l[i][1] - lng) * kx, ay = (l[i][0] - lat) * ky, bx = (l[i + 1][1] - lng) * kx, by = (l[i + 1][0] - lat) * ky;
+        if (Math.min(ax, bx) > cap || Math.max(ax, bx) < -cap || Math.min(ay, by) > cap || Math.max(ay, by) < -cap) continue;
+        segs.push([ax, ay, bx, by]);
+      }
+    });
+    const out = [];
+    for (let k = 0; k < 16; k++) {
+      const dx = Math.sin(rad(k * 22.5)), dy = Math.cos(rad(k * 22.5));
+      let best = cap;
+      for (const [ax, ay, bx, by] of segs) {
+        const ex = bx - ax, ey = by - ay, den = dx * ey - dy * ex;
+        if (Math.abs(den) < 1e-12) continue;
+        const t = (ax * ey - ay * ex) / den, u = (ax * dy - ay * dx) / den;
+        if (t > 0 && t < best && u >= 0 && u <= 1) best = t;
+      }
+      out.push(Math.round(best * 100) / 100);
+    }
+    return out;
+  }
+
+  /* ---------- Pressure check on detected fronts (display only) ----------
+   * For each front hour, the pressure change from 6 h before to 12 h after (hPa). A real cold front usually
+   * shows a trough then a sharp rise; null when pressure is missing. */
+  function frontChecks(hourly, fronts) {
+    return (fronts || []).map((h) => {
+      const before = hourly.slice(Math.max(0, h - 6), h + 1).map((x) => x.pressure).filter((v) => v != null);
+      const after = hourly.slice(h, h + 13).map((x) => x.pressure).filter((v) => v != null);
+      if (!before.length || !after.length) return { h, riseHpa: null, confirmed: null };
+      const rise = Math.max(...after) - Math.min(...before);
+      return { h, riseHpa: Math.round(rise * 10) / 10, confirmed: rise >= 3 };
+    });
+  }
+
+  /* ---------- Sun and moon (display only) ----------
+   * Sunrise/sunset: NOAA solar position equations (about 1 min accuracy). Moon: age from the mean synodic month
+   * since the 2000-01-06 18:14 UTC new moon (about half a day accuracy), illumination from the age. */
+  function sunTimes(dateUtcMidnightMs, lat, lng) {
+    const jd = dateUtcMidnightMs / 86400000 + 2440587.5 + 0.5, T = (jd - 2451545) / 36525;
+    const L0 = (280.46646 + T * (36000.76983 + 0.0003032 * T)) % 360, M = 357.52911 + T * (35999.05029 - 0.0001537 * T);
+    const e = 0.016708634 - T * (0.000042037 + 0.0000001267 * T);
+    const C = Math.sin(rad(M)) * (1.914602 - T * (0.004817 + 0.000014 * T)) + Math.sin(rad(2 * M)) * (0.019993 - 0.000101 * T) + Math.sin(rad(3 * M)) * 0.000289;
+    const om = 125.04 - 1934.136 * T, lam = L0 + C - 0.00569 - 0.00478 * Math.sin(rad(om));
+    const eps0 = 23 + (26 + (21.448 - T * (46.815 + T * (0.00059 - T * 0.001813))) / 60) / 60, eps = eps0 + 0.00256 * Math.cos(rad(om));
+    const decl = Math.asin(Math.sin(rad(eps)) * Math.sin(rad(lam)));
+    const y = Math.tan(rad(eps / 2)) ** 2;
+    const eqt = 4 * (180 / Math.PI) * (y * Math.sin(2 * rad(L0)) - 2 * e * Math.sin(rad(M)) + 4 * e * y * Math.sin(rad(M)) * Math.cos(2 * rad(L0)) - 0.5 * y * y * Math.sin(4 * rad(L0)) - 1.25 * e * e * Math.sin(2 * rad(M)));
+    const ha = Math.acos(Math.cos(rad(90.833)) / (Math.cos(rad(lat)) * Math.cos(decl)) - Math.tan(rad(lat)) * Math.tan(decl)) * 180 / Math.PI;
+    const noonMin = 720 - 4 * lng - eqt;
+    return { riseMs: dateUtcMidnightMs + (noonMin - 4 * ha) * 60000, setMs: dateUtcMidnightMs + (noonMin + 4 * ha) * 60000 };
+  }
+  function moonPhase(ms) {
+    const SYN = 29.530588853, age = ((((ms - Date.UTC(2000, 0, 6, 18, 14)) / 86400000) % SYN) + SYN) % SYN;
+    const illum = (1 - Math.cos((2 * Math.PI * age) / SYN)) / 2;
+    const name = age < 1.85 ? 'New' : age < 5.54 ? 'Waxing crescent' : age < 9.23 ? 'First quarter' : age < 12.92 ? 'Waxing gibbous'
+      : age < 16.61 ? 'Full' : age < 20.3 ? 'Waning gibbous' : age < 23.99 ? 'Last quarter' : age < 27.68 ? 'Waning crescent' : 'New';
+    return { ageDays: Math.round(age * 10) / 10, illum: Math.round(illum * 100) / 100, name };
+  }
+
   return {
+    fetchByDir, frontChecks, sunTimes, moonPhase,
     DEFAULT_CONFIG, FACTOR_LABELS, TYPE_LABEL, WINDOWS, SPECIES, SPECIES_LIST,
     detectFronts, tideAt, tideDay, buildDays, boatStatus, typeBias,
     scoreSpot, rankSpots, dirName, vecMeanDeg, angDiff

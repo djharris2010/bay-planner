@@ -22,14 +22,31 @@
   var mine = readLS(LS.mine, []);
   var feedback = readLS(LS.fb, {}); // { spotId: [{at, verdict: 'up'|'down', result: null|0|1|2, species, day, window}] }
   var MAP = null, LAY = {};
+  var SHORE = null, FETCH = {}; // shoreline polylines (OSM) and per-spot fetch cache
 
   function readLS(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
   function writeLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function getJSON(url) { return fetch(url, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(url + ': HTTP ' + r.status); return r.json(); }); }
 
   Promise.all([getJSON('config.json'), getJSON('data/spots.json').catch(function () { return { spots: [] }; }), getJSON('data/latest.json').catch(function (e) { return { _error: e.message, areas: {} }; }), getJSON('data/candidates.json').catch(function () { return { candidates: [] }; })])
-    .then(function (r) { CANDS_FILE = r[3] || { candidates: [] }; init(r[0], r[1], r[2]); })
+    .then(function (r) { CANDS_FILE = r[3] || { candidates: [] }; init(r[0], r[1], r[2]); loadShoreline(); })
     .catch(function (e) { $('fatal').hidden = false; $('fatal').textContent = 'Could not load the planner: ' + e.message; });
+
+  // Offline: cache the page, data and recently viewed chart tiles on the phone.
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
+
+  // Shoreline loads after the page is up; once in, each spot's shelter uses measured open water upwind.
+  function loadShoreline() {
+    getJSON('data/shoreline.json').then(function (j) {
+      if (!j || !j.lines || !j.lines.length) return;
+      SHORE = j; loadSpots(); render();
+    }).catch(function () { /* no shoreline this run: hand-entered orientation and fetch are used */ });
+  }
+  function fetchFor(s) {
+    if (!SHORE) return null;
+    var k = s.lat.toFixed(5) + ',' + s.lng.toFixed(5);
+    return FETCH[k] || (FETCH[k] = P.fetchByDir(s.lat, s.lng, SHORE.lines, 15));
+  }
 
   /* ---------- setup ---------- */
   function init(config, spotsFile, data) {
@@ -80,7 +97,7 @@
     // Generated candidates (spec step 5): shown as suggestions; a thumbs-down hides one.
     var cands = (CANDS_FILE.candidates || []).filter(function (s) { return hasLL(s) && !ids[s.id] && verdictOf(s.id) !== 'down'; })
       .map(function (s) { return Object.assign({ origin: 'candidate', status: 'unverified' }, s, { source: 'candidate' }); });
-    SPOTS = fileSpots.concat(mineSpots, cands).map(function (s) { s.area = zoneOf(s.lat, s.lng); return s; });
+    SPOTS = fileSpots.concat(mineSpots, cands).map(function (s) { s.area = zoneOf(s.lat, s.lng); var fb = fetchFor(s); if (fb) s.fetchByDir = fb; return s; });
     $('lspot').innerHTML = SPOTS.map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>'; }).join('') || '<option value="">No spots yet</option>';
     $('mycount').textContent = mine.length + ' spot' + (mine.length === 1 ? '' : 's') + ' saved in this browser; ' + fileSpots.length + ' in the shared file.';
   }
@@ -112,6 +129,10 @@
     return '<svg width="' + size + '" height="' + size + '" viewBox="-10 -10 20 20" aria-hidden="true" style="flex:none"><g transform="rotate(' + ((deg + 180) % 360) + ')"><path d="M0 -8 L5 6 L0 3 L-5 6 Z" fill="currentColor"/></g></svg>';
   }
   function hhmm(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('en-US', { timeZone: CONFIG.timeZone, weekday: 'short', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }); }
+  var inHg = function (hPa) { return (hPa * 0.02953).toFixed(2); };
+  function hourAt(id, h) { var a = areaData(id); return a && a.hourly ? a.hourly[Math.min(h, a.hourly.length - 1)] : null; }
+  function clock(ms) { return new Date(ms).toLocaleTimeString('en-US', { timeZone: CONFIG.timeZone, hour: '2-digit', minute: '2-digit', hour12: false }); }
+  function dayMs(i) { var p = (DATA.startDate || '2026-01-01').split('-').map(Number); return Date.UTC(p[0], p[1] - 1, p[2] + i); }
   function fmtH(h) { var hh = Math.floor(h % 24), mm = Math.round((h % 1) * 60); if (mm === 60) { hh += 1; mm = 0; } return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm; }
   function tideTag(t, small) {
     if (!t) return '';
@@ -130,12 +151,15 @@
     if (!b) { $('cond').innerHTML = '<b class="zname">' + esc(z.name) + '</b><span class="notice">No forecast for this zone this run.</span>'; return; }
     var s = b.days[state.day].summary, dd = dayDate(state.day);
     var phase = { pre: 'Ahead of a front', post: 'Right after a front', warming: 'Warming after a front', stable: 'Stable pattern' }[c.phase];
-    var wt = c.waterF == null ? 'Water n/a' : 'Water ' + Math.round(c.waterF) + ' F' + (state.day === 0 && a.sources && a.sources.waterTemp ? '' : ' (est)');
+    var gauge = a.sources && a.sources.waterTemp;
+    var wt = c.waterF == null ? 'Water n/a' : 'Water ' + Math.round(c.waterF) + ' F' + (state.day === 0 && gauge ? ' <small>(gauge ' + esc(String(gauge.t).slice(-5)) + ')</small>' : ' <small>(estimate)</small>');
+    var wa = WIN_LABEL[state.win].split('-').map(Number), hr = hourAt(state.zone, state.day * 24 + wa[0]);
+    var pr = hr && hr.pressure != null ? '<span class="num" title="Forecast sea-level pressure at the start of the window, and its 6 h trend">' + inHg(hr.pressure) + ' inHg ' + c.pressureTrend + '</span>' : '';
     $('cond').innerHTML =
       '<b class="zname">' + esc(z.name) + '</b><span class="muted">' + dd.label + ' ' + dd.date + ' &middot; ' + WIN_LABEL[state.win] + '</span>' +
       '<span class="num">' + arrow(c.windFromDeg, 14) + ' ' + Math.round(c.windMph) + ' mph ' + P.dirName(c.windFromDeg) + '</span>' +
       '<span>Tide ' + (c.tideStage === 'unknown' ? 'n/a' : c.tideStage) + '</span>' +
-      '<span>' + wt + '</span><span>' + phase + '</span>' +
+      '<span>' + wt + '</span>' + pr + '<span>' + phase + '</span>' +
       '<span class="badge ' + s.boat + '">Boat: ' + boatWord[s.boat] + ' (avg ' + Math.round(s.windAvgMph) + ' mph)</span>';
   }
 
@@ -163,12 +187,46 @@
       .map(function (e) { return (e.type === 'H' ? 'H ' : 'L ') + fmtH(e.h) + ' ' + e.ft.toFixed(1); }).join(' &middot; ');
     var t = a.sources && a.sources.tides;
     $('summary').innerHTML =
-      (s.tide ? tideTag(s.tide, false) : '') +
+      (s.tide ? tideTag(s.tide, false) : '') + waterLevelLine(a) +
       (turns ? '<span class="notice num">Tides (' + esc(t ? t.stationName : '') + ', ft MLLW): ' + turns + '</span>' : '<span class="notice">Tide not loaded for this zone, so tide is left out of the score.</span>') +
+      skyLine(z, c) + frontLine(a, b) +
       '<span class="notice">' + esc(P.SPECIES[cfg.species === 'both' ? ORDER[0] : cfg.species].caveat) + '</span>' +
       '<span class="notice">Go/stay: the <a href="https://forecast.weather.gov/shmrn.php?mz=' + z.marineZone.toLowerCase() + '" target="_blank" rel="noopener">NWS marine forecast ' + esc(z.marineZone) + '</a> wins over this page.</span>';
     $('water').value = c && c.waterF != null ? Math.round(c.waterF) : '';
     $('waterlbl').textContent = 'Water temp (F), ' + z.name;
+  }
+
+  // Measured water level vs the tide table at the nearest gauge. Shown for today only: the gap fades as the weather
+  // that caused it changes (no fixed rule; treat anything past about 12-24 h as unknown).
+  function waterLevelLine(a) {
+    var w = a.waterLevel;
+    if (!w) return state.day === 0 ? '<span class="notice">No live water-level gauge answered for this zone this run.</span>' : '';
+    if (state.day !== 0) return '';
+    var off = w.offsetFt, word = Math.abs(off) < 0.15 ? 'running close to the table' : 'running ' + Math.abs(off).toFixed(1) + ' ft ' + (off > 0 ? 'above' : 'below') + ' the table';
+    return '<span class="wl ' + (off <= -0.3 ? 'low' : off >= 0.3 ? 'high' : '') + '"><b>Water level now:</b> ' + word + ' at ' + esc(w.stationName || w.station) + ' (' + w.observedFt.toFixed(1) + ' ft measured vs ' + w.predictedFt.toFixed(1) + ' ft predicted, ' + esc(String(w.t).slice(-5)) + '). Today\'s turns may come in ' + (off < 0 ? 'lower' : 'higher') + ' than listed.</span>';
+  }
+  function skyLine(z, c) {
+    var st = P.sunTimes(dayMs(state.day), z.center[0], z.center[1]), m = P.moonPhase(dayMs(state.day) + 18 * 3600000);
+    return '<span class="notice num">Sunrise ' + clock(st.riseMs) + ' &middot; sunset ' + clock(st.setMs) + ' &middot; moon ' + m.name.toLowerCase() + ', ' + Math.round(m.illum * 100) + '% lit' +
+      (c && c.cloud != null ? ' &middot; sky ' + Math.round(c.cloud * 100) + '% cloud (' + WIN_LABEL[state.win] + ')' : '') + '</span>';
+  }
+  // Front check: the computed front (wind shift + temperature drop), the pressure jump behind it, and what the NWS forecasters wrote.
+  function frontLine(a, b) {
+    var day = state.day, out = '';
+    var fs = b.fronts.filter(function (h) { return h >= day * 24 - 12 && h < day * 24 + 36; });
+    var checks = P.frontChecks(a.hourly || [], fs);
+    checks.forEach(function (k) {
+      var d = Math.floor(k.h / 24), dd = dayDate(d);
+      out += '<span class="front-tag">Front ~' + dd.label + ' ' + fmtH(k.h) + '</span><span class="notice">Computed from the wind shift and temperature drop. ' +
+        (k.confirmed == null ? 'No pressure data to check it.' : k.confirmed ? 'Pressure jumps ' + (k.riseHpa * 0.02953).toFixed(2) + ' inHg behind it, which backs it up.' : 'Pressure only moves ' + (k.riseHpa * 0.02953).toFixed(2) + ' inHg, so it may be weak.') + '</span>';
+    });
+    var off = a.sources && a.sources.forecast && a.sources.forecast.office, afd = DATA.afd && off && DATA.afd[off];
+    if (afd) {
+      out += '<details class="afd"><summary>NWS forecasters on fronts (' + esc(afd.office) + ', ' + esc(hhmm(afd.issued)) + ')</summary>' +
+        (afd.lines.length ? '<ul>' + afd.lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' : '<p class="notice">No mention of a front in the latest discussion.</p>') +
+        '<a href="' + esc(afd.url) + '" target="_blank" rel="noopener">Full discussion</a></details>';
+    }
+    return out;
   }
 
   function renderSpecies() {
@@ -239,11 +297,15 @@
     var pills = [
       s.forecast ? ['ok', 'Wind, temp, sky, rain', 'NWS gridded forecast (' + s.forecast.office + '), issued ' + hhmm(s.forecast.issued) + '.'] : ['miss', 'Forecast', 'NWS forecast missing for this zone this run.'],
       s.tides ? ['ok', 'Tide predictions', 'NOAA CO-OPS high/low predictions (not measured water level), ' + (s.tides.stationName || s.tides.station) + (s.tides.miles != null ? ', ' + s.tides.miles + ' mi' : '') + (s.tides.pinned ? ', pinned' : ', nearest') + '.'] : ['miss', 'Tides', 'Not loaded. Tide is left out of the score.'],
-      s.waterTemp ? ['est', 'Water temp', 'Gauge ' + (s.waterTemp.stationName || s.waterTemp.station) + (s.waterTemp.miles != null ? ' (' + s.waterTemp.miles + ' mi)' : '') + ' read ' + s.waterTemp.f + ' F at ' + s.waterTemp.t + '. Today is measured; later days are an estimate from the air trend.'] : ['miss', 'Water temp', 'No gauge reading. Enter it under Boat wind limits and water temp.'],
-      ['miss', 'Pressure', 'Not in the NWS gridded data yet (coming in the next update).'],
-      ['est', 'Front timing', 'Derived from the forecast wind shift and temperature drop.'],
+      s.waterTemp ? ['ok', 'Water temp today', 'Live gauge ' + (s.waterTemp.stationName || s.waterTemp.station) + (s.waterTemp.miles != null ? ' (' + s.waterTemp.miles + ' mi)' : '') + ' read ' + s.waterTemp.f + ' F at ' + s.waterTemp.t + '.'] : ['miss', 'Water temp', 'No gauge reading. Enter it under Boat wind limits and water temp.'],
+      s.waterTemp ? ['est', 'Water temp, later days', 'Estimate: today\'s gauge reading moved with the forecast air temperature.'] : null,
+      a.waterLevel ? ['ok', 'Water level', 'Measured at ' + (a.waterLevel.stationName || a.waterLevel.station) + (a.waterLevel.miles != null ? ' (' + a.waterLevel.miles + ' mi)' : '') + ' vs the same gauge\'s prediction, average of the last ' + a.waterLevel.points + ' six-minute readings.'] : ['miss', 'Water level', 'No live gauge answered this run.'],
+      s.pressure ? ['ok', 'Pressure', 'Open-Meteo hourly forecast (sea-level pressure). Weather data by Open-Meteo.com, CC BY 4.0.' + (a.barometer ? ' Barometer now ' + inHg(a.barometer.hPa) + ' inHg at ' + (a.barometer.stationName || a.barometer.station) + ', ' + a.barometer.t + '.' : '')] : ['miss', 'Pressure', 'Open-Meteo did not answer this run; pressure trend reads steady.'],
+      ['est', 'Front timing', 'Computed from the forecast wind shift and temperature drop, checked against the pressure jump and the NWS forecast discussion.'],
+      SHORE ? ['ok', 'Shoreline (wind fetch)', 'OpenStreetMap coastline (ODbL, (c) OpenStreetMap contributors), fetched ' + hhmm(SHORE.fetched) + '. Open water upwind is measured from each spot.'] : ['miss', 'Shoreline', 'Not loaded; shelter uses the facing and fetch entered with each spot.'],
       RAMPS.length ? ['ok', 'Ramps', RAMPS.length + ' public ramps from ' + (DATA.rampsSource || 'TPWD') + '. Straight-line distance; confirm the ramp is open.'] : ['miss', 'Ramps', 'Ramp list did not load this run.']
     ];
+    pills = pills.filter(Boolean);
     var label = { ok: 'Real', est: 'Estimate', miss: 'Missing' };
     $('pills').innerHTML = pills.map(function (p) { return '<span class="pill ' + p[0] + '" title="' + esc(p[2]) + '"><i></i>' + p[1] + ': ' + label[p[0]] + '</span>'; }).join('') +
       '<ul class="srcs">' + pills.map(function (p) { return '<li><b>' + p[1] + '.</b> ' + esc(p[2]) + '</li>'; }).join('') +
