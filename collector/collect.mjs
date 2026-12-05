@@ -9,7 +9,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  flowStats, currentEvents,
+  flowStats, currentEvents, dailyMeans, flounderRunStart,
   localDate, localMidnightMs, nearestStations, nwsToHourly, coopsHilo, projectWater, round1, round2, parseRamps,
   waterLevelOffset, pressureToHourly, frontLines
 } from './lib.mjs';
@@ -206,6 +206,17 @@ async function main() {
       } catch { /* try the next gauge */ }
     }
     if (water) {
+      // Flounder fall-run trigger: water temperature history at the same gauge since Oct 1 (or Aug 1 back to Oct 1 last year in Jan).
+      try {
+        const [yy, mm] = startDate.split('-').map(Number);
+        const from = mm >= 10 ? `${yy}0926` : mm <= 1 ? `${yy - 1}0926` : null;
+        if (from) {
+          const end = startDate.replaceAll('-', '');
+          const j = await getJson(`${COOPS}?product=water_temperature&interval=h&units=english&time_zone=lst_ldt&format=json&application=bay_planner&station=${water.station}&begin_date=${from}&end_date=${end}`);
+          const run = flounderRunStart(dailyMeans((j.data || []).map((x) => ({ t: x.t, v: x.v }))));
+          a.flounderRun = run ? { ...run, station: water.station, stationName: water.stationName } : { date: null, station: water.station, stationName: water.stationName };
+        }
+      } catch (e) { a.problems.push(`Flounder run check: ${e.message}`); }
       a.sources.waterTemp = { name: 'NOAA CO-OPS gauge', ...water };
       a.waterF = a.hourly ? projectWater(water.f, a.hourly, N_DAYS) : [water.f];
     } else {

@@ -361,3 +361,36 @@ export function currentEvents(cp, startDate) {
   return (cp || []).map((e) => ({ h: Math.round(localStampToH(e.Time, startDate) * 100) / 100, type: String(e.Type).toLowerCase(), kt: Math.round(Number(e.Velocity_Major) * 10) / 10 }))
     .filter((e) => isFinite(e.h) && isFinite(e.kt) && /^(flood|ebb|slack)$/.test(e.type));
 }
+
+// ---- Flounder fall run trigger (research Q7, refining P1) ----
+// Daily means from CO-OPS hourly water temperature [{t:'YYYY-MM-DD HH:MM', v}], then the first day on or after
+// Oct 1 whose mean is 7 F or more below the warmest daily mean of the 4 days before it (a front's water drop).
+export function dailyMeans(rows) {
+  const by = {};
+  for (const r of rows || []) { const v = Number(r.v); if (!isFinite(v)) continue; const d = String(r.t).slice(0, 10); (by[d] = by[d] || []).push(v); }
+  return Object.keys(by).sort().map((d) => ({ d, f: Math.round((by[d].reduce((s, x) => s + x, 0) / by[d].length) * 10) / 10 }));
+}
+export function flounderRunStart(days, dropF = 7) {
+  for (let i = 1; i < days.length; i++) {
+    const [y, m] = days[i].d.split('-').map(Number);
+    if (m < 10 && m > 1) continue; // Oct 1 onward (and January of the following year)
+    const t = Date.parse(days[i].d + 'T00:00:00Z');
+    const prev = days.slice(Math.max(0, i - 4), i).filter((x) => t - Date.parse(x.d + 'T00:00:00Z') <= 4 * 86400000).map((x) => x.f);
+    if (!prev.length) continue;
+    const drop = Math.max(...prev) - days[i].f;
+    if (drop >= dropF) return { date: days[i].d, dropF: Math.round(drop * 10) / 10, toF: days[i].f, season: m >= 10 ? y : y - 1 };
+  }
+  return null;
+}
+
+// Hard structure (jetty, groyne, breakwater, pier) from an OSM way: the end farthest from the shoreline, which is
+// usually the tip in open water. Returns null for a way with no geometry.
+export function structureTip(el, idx) {
+  const g = (el.geometry || []).filter((p) => p && p.lat != null);
+  if (!g.length) return el.center ? { lat: el.center.lat, lng: el.center.lon, lengthMi: 0 } : (el.lat != null ? { lat: el.lat, lng: el.lon, lengthMi: 0 } : null);
+  const a = g[0], b = g[g.length - 1];
+  const da = idx ? distToShoreMi(idx, a.lat, a.lon) : 0, db = idx ? distToShoreMi(idx, b.lat, b.lon) : 0;
+  let len = 0; for (let i = 1; i < g.length; i++) len += milesBetween([g[i - 1].lat, g[i - 1].lon], [g[i].lat, g[i].lon]);
+  const t = db >= da ? b : a;
+  return { lat: t.lat, lng: t.lon, lengthMi: Math.round(len * 100) / 100 };
+}

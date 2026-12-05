@@ -32,8 +32,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .cache/candidates.json
-          key: candidates-v5-${{ steps.week.outputs.w }}
-          restore-keys: candidates-v5-
+          key: candidates-v6-${{ steps.week.outputs.w }}
+          restore-keys: candidates-v6-
       - name: Spot generator (suggested spots from habitat maps, refreshed weekly)
         run: node collector/candidates.mjs --force
       - name: Live collector run

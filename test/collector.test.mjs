@@ -208,3 +208,25 @@ test('data watch: stale data and Esri key expiry', async () => {
   assert.match(problems('2026-12-05T11:00:00Z', now, '2026-12-20')[0], /expires in 14 days/);
   assert.equal(problems('2026-12-05T11:00:00Z', now, '2027-06-01').length, 0);
 });
+
+test('flounder run trigger: first 7 F daily drop on or after Oct 1', async () => {
+  const { dailyMeans, flounderRunStart } = await import('../collector/lib.mjs');
+  const rows = [];
+  const add = (d, f) => { for (let h = 0; h < 24; h += 6) rows.push({ t: `${d} ${String(h).padStart(2, '0')}:00`, v: f }); };
+  add('2026-09-28', 82); add('2026-09-29', 72); // drop before Oct 1 does not count
+  add('2026-10-10', 76); add('2026-10-11', 75); add('2026-10-12', 71); add('2026-10-13', 68.5);
+  const days = dailyMeans(rows);
+  assert.equal(days.length, 6); assert.equal(days[0].f, 82);
+  const r = flounderRunStart(days);
+  assert.equal(r.date, '2026-10-13'); assert.equal(r.dropF, 7.5); assert.equal(r.season, 2026);
+  assert.equal(flounderRunStart(days.slice(0, 4)), null);
+});
+
+test('structure tip: the end farthest from shore', async () => {
+  const { structureTip, shoreIndex } = await import('../collector/lib.mjs');
+  const idx = shoreIndex([[[29.0, -95.0], [29.0, -94.99]]]);
+  const el = { geometry: [{ lat: 29.0, lon: -95.0 }, { lat: 29.005, lon: -95.0 }, { lat: 29.01, lon: -95.0 }] };
+  const t = structureTip(el, idx);
+  assert.equal(t.lat, 29.01); assert.ok(t.lengthMi > 0.6 && t.lengthMi < 0.8);
+  assert.equal(structureTip({ geometry: [] }, idx), null);
+});
