@@ -174,3 +174,14 @@ test('topobathy: ring sampling and NAVD88 -> feet below MLLW', async () => {
   assert.equal(depthsFromRing([null], off), null);
   assert.equal(nearestDatum([{ id: 'a', lat: 29, lng: -95 }, { id: 'b', lat: 28, lng: -96 }], 28.9, -95.1).id, 'a');
 });
+
+test('river flow: percentile of the past year and 7-day trend', async () => {
+  const { flowStats } = await import('../collector/lib.mjs');
+  const year = Array.from({ length: 365 }, (_, i) => i + 1); // 1..365 cfs
+  const s = flowStats(year, 300, 150);
+  assert.equal(s.pct, 82); assert.equal(s.trend, 'rising fast'); assert.equal(s.change, 2);
+  assert.equal(flowStats(year, 100, 100).trend, 'steady');
+  assert.equal(flowStats(year, 100, 120).trend, 'falling');
+  assert.equal(flowStats([1, 2], 5, null).pct, null);
+  assert.equal(flowStats(year, NaN, 1), null);
+});
