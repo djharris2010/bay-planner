@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths } from './lib.mjs';
 import { overpass } from './overpass.mjs';
+import { DEM_SOURCE, ringPoints, depthsFromRing, datumStations, nearestDatum, sampleNavd } from './dem.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const P = createRequire(import.meta.url)('../site/js/engine.js');
@@ -222,7 +223,7 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
       perZone[area] = (perZone[area] || 0) + 1; kept.push(v);
       const b = bottomFor(v.lat, v.lng);
       out.push({ kind: 'channel', lat: v.lat, lng: v.lng, area, f16, label: v.name ? `Channel edge, ${v.name}` : 'Channel edge', type: 'cut', bottom: b ? b.bottom : 'mixed',
-        depthShallowFt: shallowFt, depthDeepFt: deepFt, depthKnown: true, depthQuality: 'chart', vintage: 'current',
+        depthShallowFt: shallowFt, depthDeepFt: deepFt, depthKnown: true, depthQuality: 'chart', vintage: 'current', chartFt: [round1(d.atM[0] * M_TO_FT), round1(d.atM[1] * M_TO_FT)],
         basis: `Dredged channel ${round1(v.dM * M_TO_FT)} ft beside charted flats from ${shallowFt} ft (${round1(deepFt - shallowFt)} ft drop); ` + (b ? `chart bottom ${b.natsur} ${round1(b.mi)} mi away` : 'no charted bottom within 1 mi'),
         sources: [{ layer: 'NOAA ENC Dredged_Area', date: 'current' }, { layer: `NOAA ENC ${d.chart} Depth_Area`, date: 'current' }].concat(b ? [{ layer: 'NOAA ENC seabed soundings', date: 'current' }] : []) });
     }
@@ -247,7 +248,7 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
         perZone[area] = (perZone[area] || 0) + 1; kept.push(m);
         const d = enc.length ? await depthAt(enc, lat, lng) : null, b = bottomFor(lat, lng);
         out.push({ kind: 'drain', lat, lng, area, f16, label: `Drain mouth, ${m.name || 'unnamed ' + m.kind.replace('_', ' ')}`, type: 'drain_mouth', bottom: b ? b.bottom : 'mixed',
-          depthShallowFt: d ? d.shallowFt : 1, depthDeepFt: d ? d.deepFt : 3, depthKnown: !!d && d.quality === 'chart', depthQuality: d ? d.quality : 'none', vintage: 'weekly',
+          depthShallowFt: d ? d.shallowFt : 1, depthDeepFt: d ? d.deepFt : 3, depthKnown: !!d && d.quality === 'chart', depthQuality: d ? d.quality : 'none', vintage: 'weekly', chartFt: d ? [round1(d.atM[0] * M_TO_FT), round1(d.atM[1] * M_TO_FT)] : null,
           basis: `${m.name || 'Unnamed ' + m.kind.replace('_', ' ')} (OSM ${m.kind}) reaches the bay here; ` + (d ? `NOAA chart band ${ftR(d.atM)} ft` : 'no chart depth (placeholder 1-3 ft)') + '; ' + (b ? `chart bottom ${b.natsur} ${round1(b.mi)} mi away` : 'no charted bottom within 1 mi'),
           sources: [{ layer: 'OpenStreetMap waterways', date: 'weekly' }].concat(d ? [{ layer: `NOAA ENC ${d.chart} Depth_Area`, date: 'current' }] : []).concat(b ? [{ layer: 'NOAA ENC seabed soundings', date: 'current' }] : []) });
       }
@@ -263,7 +264,7 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
         const b = bottomFor(lat, lng), f16 = P.fetchByDir(lat, lng, shore, 15);
         nPass++;
         out.push({ kind: 'pass', lat, lng, area, f16, label: /pass|cut|roads/i.test(name) ? name : `${name} (narrows)`, type: 'cut', bottom: b ? b.bottom : 'mixed',
-          depthShallowFt: d ? d.shallowFt : 3, depthDeepFt: d ? d.deepFt : 8, depthKnown: !!d && d.quality === 'chart', depthQuality: d ? d.quality : 'none', vintage: 'weekly',
+          depthShallowFt: d ? d.shallowFt : 3, depthDeepFt: d ? d.deepFt : 8, depthKnown: !!d && d.quality === 'chart', depthQuality: d ? d.quality : 'none', vintage: 'weekly', chartFt: d ? [round1(d.atM[0] * M_TO_FT), round1(d.atM[1] * M_TO_FT)] : null,
           basis: `${name} (OSM strait): a constriction where tide current runs; ` + (d ? `NOAA chart band ${ftR(d.atM)} ft` + (d.nearDeepM > d.atM[0] ? `, deepest nearby ${round1(d.nearDeepM * M_TO_FT)} ft` : '') : 'no usable chart depth (placeholder 3-8 ft)') + '; ' + (b ? `chart bottom ${b.natsur} ${round1(b.mi)} mi away` : 'no charted bottom within 1 mi'),
           sources: [{ layer: 'OpenStreetMap straits', date: 'weekly' }].concat(d ? [{ layer: `NOAA ENC ${d.chart} Depth_Area`, date: 'current' }] : []).concat(b ? [{ layer: 'NOAA ENC seabed soundings', date: 'current' }] : []) });
       }
@@ -271,6 +272,41 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
     } catch (e) { problems.push(`Passes: ${e.message}`); }
   }
   return out;
+}
+
+// Replace chart-band depths with topobathy where the DEM has the point under water at MLLW. Chart bands stay in
+// the basis for comparison, and the run logs how often the DEM depth falls inside the charted band (within 1 ft).
+async function applyDem(out, cfg, problems, sources) {
+  let stations = [];
+  try { stations = await datumStations(getJson, cfg.region.bounds); } catch (e) { problems.push(`Tide datums: ${e.message}`); return null; }
+  if (!stations.length) { problems.push('Tide datums: no station with MLLW and NAVD88'); return null; }
+  const targets = [];
+  for (const c of out) for (const t of c.stations || [c]) targets.push({ c, t });
+  const stats = { points: targets.length, dem: 0, compared: 0, agree: 0 };
+  let next = 0;
+  async function worker() {
+    while (next < targets.length) {
+      const { c, t } = targets[next++];
+      const dt = nearestDatum(stations, t.lat, t.lng); if (!dt || dt.mi > 25) continue;
+      let r = null, tile = null;
+      try { const s = await sampleNavd(getJson, ringPoints(t.lat, t.lng)); tile = s.tile; r = depthsFromRing(s.z, dt.mllwRelNavd); } catch { continue; }
+      if (!r) continue;
+      stats.dem++;
+      if (t.chartFt) { stats.compared++; if (r.atFt >= t.chartFt[0] - 1 && r.atFt <= t.chartFt[1] + 1) stats.agree++; }
+      t.depthShallowFt = r.shallowFt; t.depthDeepFt = Math.max(r.deepFt, round1(r.shallowFt + 0.5));
+      t.depthKnown = true; t.depthQuality = 'dem'; t.demFt = r;
+      t.basis = (t.basis || c.basis) + `; NOAA topobathy${tile ? ' (' + tile + ')' : ''}: ${r.atFt} ft at the point, ${r.shallowFt}-${r.deepFt} ft within 0.1 mi (MLLW from ${dt.name} datums)`;
+      if (!c.sources.some((x) => x.layer.startsWith('NOAA NCEI CUDEM'))) c.sources.push({ layer: 'NOAA NCEI CUDEM topobathy', date: tile && /_(\d{4})v/.test(tile) ? tile.match(/_(\d{4})v/)[1] : 'current' });
+    }
+  }
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  // The spot itself mirrors its first station (patches) after the DEM pass.
+  for (const c of out) if (c.stations && c.stations[0]) {
+    const m = c.stations[0];
+    Object.assign(c, { depthShallowFt: m.depthShallowFt, depthDeepFt: m.depthDeepFt, depthKnown: m.depthKnown, depthQuality: m.depthQuality, basis: m.basis });
+  }
+  sources.ncei_cudem = { label: DEM_SOURCE.label, url: DEM_SOURCE.url, features: stats.dem, year: 'see tile name' };
+  return stats;
 }
 
 async function main() {
@@ -336,6 +372,7 @@ async function main() {
         side: bearingName([plat, plng], [lat, lng]),
         depthShallowFt: d ? d.shallowFt : 2, depthDeepFt: d ? d.deepFt : 4,
         depthKnown: !!d && d.quality === 'chart', depthQuality: d ? d.quality : 'none',
+        chartFt: d ? [round1(d.atM[0] * M_TO_FT), round1(d.atM[1] * M_TO_FT)] : null,
         orientationDeg: mx * 22.5, fetchMi: f16 ? f16[mx] : 3,
         basis: habitat + (d ? `; NOAA chart band here ${ftR(d.atM)} ft, ` + (d.nearDeepM > d.atM[0] ? `deepest band within 0.25 mi starts at ${round1(d.nearDeepM * M_TO_FT)} ft` : 'no deeper band charted within 0.25 mi') + (d.quality === 'coarse' ? ' (coarse chart; deep side is a placeholder)' : '') : '; no chart depth here (placeholder 2-4 ft)')
       };
@@ -356,7 +393,7 @@ async function main() {
       id, name: `${reef ? 'Reef edge' : 'Grass edge'}, ${placeName(c.lat, c.lng, ramps, zoneName[c.area])}`,
       lat: main.lat, lng: main.lng,
       type: reef ? 'shell_edge' : 'flat_edge', bottom: reef ? 'shell' : 'grass',
-      depthShallowFt: main.depthShallowFt, depthDeepFt: main.depthDeepFt, depthKnown: main.depthKnown, depthQuality: main.depthQuality,
+      depthShallowFt: main.depthShallowFt, depthDeepFt: main.depthDeepFt, depthKnown: main.depthKnown, depthQuality: main.depthQuality, chartFt: main.chartFt,
       orientationDeg: main.orientationDeg, fetchMi: main.fetchMi, drain: 0,
       vintage: c.layer.year,
       origin: 'candidate', status: 'unverified', confidence: 'low',
@@ -374,15 +411,18 @@ async function main() {
     out.push({
       id: `cand-${c.kind}-${lat.toFixed(4)}-${lng.toFixed(4)}`.replace(/\./g, '_'),
       name: `${c.label}, ${placeName(lat, lng, ramps, zoneName[c.area])}`, lat, lng, type: c.type, bottom: c.bottom,
-      depthShallowFt: c.depthShallowFt, depthDeepFt: c.depthDeepFt, depthKnown: c.depthKnown, depthQuality: c.depthQuality,
+      depthShallowFt: c.depthShallowFt, depthDeepFt: c.depthDeepFt, depthKnown: c.depthKnown, depthQuality: c.depthQuality, chartFt: c.chartFt,
       orientationDeg: mx * 22.5, fetchMi: c.f16 ? c.f16[mx] : 3, drain: c.kind === 'drain' ? 1 : c.kind === 'pass' ? 1 : 0.5,
       vintage: c.vintage, origin: 'candidate', status: 'unverified', confidence: 'low', basis: c.basis, sources: c.sources
     });
   }
 
+  const demStats = await applyDem(out, cfg, problems, sources);
+  if (demStats) console.log(`topobathy: ${demStats.dem} of ${demStats.points} points under water in the DEM; inside the charted band (+-1 ft) at ${demStats.agree} of ${demStats.compared} compared`);
+
   const doc = {
     _readme: 'Generated by collector/candidates.mjs. Suggested spots from mapped habitat (TPWD oyster and seagrass layers), NOAA ENC dredged channels, seabed soundings and chart depth, and OSM shoreline, waterway mouths and passes. Unverified: rate them on the page; a thumbs-down hides one, results tune the ranking by spot type. Placeholder depths (no chart coverage) are flagged depthKnown false.',
-    generated: new Date().toISOString(), rules: { spacingMi: SPACING_MI, minAcres: MIN_ACRES, perZone: PER_ZONE, maxStations: MAX_STATIONS, stationMinTurnDeg: STATION_MIN_TURN, stationMinMi: STATION_MIN_MI, note: 'Judgment-call thresholds, not sourced; tune with feedback.' },
+    generated: new Date().toISOString(), demCheck: demStats, rules: { spacingMi: SPACING_MI, minAcres: MIN_ACRES, perZone: PER_ZONE, maxStations: MAX_STATIONS, stationMinTurnDeg: STATION_MIN_TURN, stationMinMi: STATION_MIN_MI, note: 'Judgment-call thresholds, not sourced; tune with feedback.' },
     sources, problems, candidates: out
   };
   await mkdir(dirname(cachePath), { recursive: true });

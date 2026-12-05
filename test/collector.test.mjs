@@ -160,3 +160,17 @@ test('flounder structure helpers: seabed classes, shoreline distance, waterway m
   const m = waterwayMouths(ways, idx);
   assert.equal(m.length, 1); assert.equal(m[0].name, 'Test Bayou'); assert.equal(m[0].lat, 29.2003);
 });
+
+test('topobathy: ring sampling and NAVD88 -> feet below MLLW', async () => {
+  const { ringPoints, depthsFromRing, nearestDatum } = await import('../collector/dem.mjs');
+  const r = ringPoints(29.2, -95.0);
+  assert.equal(r.length, 17); assert.deepEqual(r[0], [29.2, -95.0]);
+  // Galveston Pier 21: MLLW 1.336, NAVD88 1.43 -> MLLW is 0.094 m below NAVD88.
+  const off = 1.336 - 1.43;
+  const zs = [-1.5, ...new Array(8).fill(-1.2), ...new Array(7).fill(-2.5), 0.4];
+  const d = depthsFromRing(zs, off);
+  assert.equal(d.atFt, 4.6); assert.equal(d.shallowFt, 3.6); assert.equal(d.deepFt, 7.9);
+  assert.equal(depthsFromRing([0.3, -1], off), null); // point above MLLW: keep chart depth
+  assert.equal(depthsFromRing([null], off), null);
+  assert.equal(nearestDatum([{ id: 'a', lat: 29, lng: -95 }, { id: 'b', lat: 28, lng: -96 }], 28.9, -95.1).id, 'a');
+});
