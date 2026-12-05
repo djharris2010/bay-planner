@@ -146,6 +146,21 @@
       (t.northBlow ? '<span class="front-tag">North wind may drain the flats</span>' : '');
   }
 
+  /* ---------- alerts: stale data, Esri fallback, Esri key expiry ---------- */
+  var ESRI_FAILED = false, STALE_H = 2.5, KEY_WARN_DAYS = 30;
+  function renderAlerts() {
+    var out = [], m = CONFIG.map || {};
+    var age = DATA.generatedAt ? (Date.now() - Date.parse(DATA.generatedAt)) / 3600000 : null;
+    if (age != null && age > STALE_H) out.push('<b>Old data:</b> conditions were pulled ' + esc(hhmm(DATA.generatedAt)) + ', ' + (age < 48 ? Math.round(age) + ' hours' : Math.round(age / 24) + ' days') + ' ago' + (navigator.onLine === false ? ' (you are offline; this is the saved copy)' : ' (the hourly update has not landed)') + '. Wind, tide and front calls may be off.');
+    if (ESRI_FAILED) out.push('<b>Esri imagery did not load,</b> so the map switched layers. The Esri key may have expired or hit its limit; check it in the ArcGIS dashboard.');
+    if (m.esriApiKey && m.esriKeyExpires) {
+      var days = Math.floor((Date.parse(m.esriKeyExpires + 'T00:00:00') - Date.now()) / 86400000);
+      if (days <= KEY_WARN_DAYS) out.push('<b>Esri key ' + (days < 0 ? 'expired' : 'expires in ' + days + ' day' + (days === 1 ? '' : 's')) + '</b> (' + esc(m.esriKeyExpires) + '). Make a new key in the ArcGIS dashboard and update map.esriApiKey and map.esriKeyExpires in config.json.');
+    }
+    var el = $('alerts'), html = out.map(function (t) { return '<div class="alert">' + t + '</div>'; }).join('');
+    if (el && el.innerHTML !== html) { el.innerHTML = html; if (MAP) setTimeout(function () { MAP.invalidateSize(); }, 0); }
+  }
+
   /* ---------- render ---------- */
   function renderTop() {
     var z = zoneById[state.zone], b = built[state.zone], c = cond(state.zone), a = areaData(state.zone) || { sources: {} };
@@ -407,7 +422,7 @@
   }
 
   function render() {
-    renderSpecies(); renderTop(); renderDays(); renderSummary();
+    renderAlerts(); renderSpecies(); renderTop(); renderDays(); renderSummary();
     var list = ranked();
     renderSpots(list); renderMap(list);
     renderPills(); renderStations(); renderLog();
@@ -443,6 +458,7 @@
           var next = order.filter(function (x) { return x !== k && !tried[x]; })[0];
           if (!next) return;
           MAP.removeLayer(layer); base[BASES[next].name].addTo(MAP);
+          if (k === 'esri') { ESRI_FAILED = true; renderAlerts(); }
           var n = document.createElement('div'); n.className = 'mapnote'; n.textContent = BASES[k].name + ' did not load, so the map switched to ' + BASES[next].name + '.';
           $('map').appendChild(n); setTimeout(function () { n.remove(); }, 8000);
         }

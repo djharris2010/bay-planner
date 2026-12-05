@@ -198,3 +198,13 @@ test('pass currents: CO-OPS max/slack events on the hour axis', async () => {
   assert.deepEqual(ev[1], { h: 6.82, type: 'ebb', kt: -2.4 });
   assert.equal(ev[2].h, 37.5); assert.equal(ev[2].kt, 1.9);
 });
+
+test('data watch: stale data and Esri key expiry', async () => {
+  const { problems } = await import('../collector/watch.mjs');
+  const now = Date.parse('2026-12-05T12:00:00Z');
+  assert.equal(problems('2026-12-05T10:00:00Z', now, null).length, 0);
+  assert.match(problems('2026-12-05T08:00:00Z', now, null)[0], /4.0 hours/);
+  assert.match(problems(null, now, null)[0], /missing/);
+  assert.match(problems('2026-12-05T11:00:00Z', now, '2026-12-20')[0], /expires in 14 days/);
+  assert.equal(problems('2026-12-05T11:00:00Z', now, '2027-06-01').length, 0);
+});
