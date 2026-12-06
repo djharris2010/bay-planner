@@ -394,3 +394,8 @@ export function structureTip(el, idx) {
   const t = db >= da ? b : a;
   return { lat: t.lat, lng: t.lon, lengthMi: Math.round(len * 100) / 100 };
 }
+
+// Square grid cell of about `mi` miles on a side (longitude scaled at 29 N, the middle of the region).
+export function gridCell(lat, lng, mi) {
+  return `${Math.floor(lat / (mi / 69))},${Math.floor(lng / (mi / (69 * Math.cos((29 * Math.PI) / 180))))}`;
+}

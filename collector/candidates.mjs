@@ -12,7 +12,7 @@ import { readFile, writeFile, mkdir, stat, copyFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip } from './lib.mjs';
+import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell } from './lib.mjs';
 import { overpass } from './overpass.mjs';
 import { DEM_SOURCE, ringPoints, depthsFromRing, datumStations, nearestDatum, sampleNavd } from './dem.mjs';
 
@@ -153,7 +153,11 @@ function placeName(lat, lng, ramps, zone) {
 //   - drain mouths: OSM rivers, streams, canals and tidal channels whose end touches the bay shoreline
 //   - passes: OSM natural=strait features (San Luis Pass and the like)
 // Bottom comes from the nearest ENC seabed sounding within 1 mi; none nearby -> 'mixed' and the basis says so.
-const STRUCT_PER_ZONE = 5, MIN_DROP_FT = 3, SEABED_MI = 1;
+const MIN_DROP_FT = 3, SEABED_MI = 1;
+// Caps for drains, channel edges and hard structure are per 5-mile grid cell, not per zone (DJ, Dec 6): a zone-wide cap
+// let the open bay take every slot and left back lakes like Clear Lake empty. 2 of each kind per cell is a judgment call.
+const CELL_MI = 5, STRUCT_PER_CELL = 2;
+const cellOf = (lat, lng) => gridCell(lat, lng, CELL_MI);
 async function encLayer(svc, re) {
   const j = await getJson(`${ENC}/${svc}/MapServer?f=json`);
   const L = (j.layers || []).find((l) => re.test(l.name));
@@ -215,12 +219,12 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
     const kept = [], perZone = {};
     for (const v of verts) {
       const area = zoneOf(cfg, v.lat, v.lng);
-      if ((perZone[area] || 0) >= STRUCT_PER_ZONE || !thinBySpacing(kept, v, SPACING_MI) || milesBetween([v.lat, v.lng], cfg.areas.find((a) => a.id === area).center) > 20) continue;
+      if ((perZone[cellOf(v.lat, v.lng)] || 0) >= STRUCT_PER_CELL || !thinBySpacing(kept, v, SPACING_MI) || milesBetween([v.lat, v.lng], cfg.areas.find((a) => a.id === area).center) > 20) continue;
       const f16 = shore ? P.fetchByDir(v.lat, v.lng, shore, 15) : null; if (inGulf(f16)) continue;
       const d = enc.length ? await depthAt(enc, v.lat, v.lng) : null;
       const deepFt = round1(Math.max(v.dM, d ? d.nearDeepM : 0) * M_TO_FT), shallowFt = d ? round1(d.nearShallowM * M_TO_FT) : null;
       if (shallowFt == null || deepFt - shallowFt < MIN_DROP_FT) continue;
-      perZone[area] = (perZone[area] || 0) + 1; kept.push(v);
+      perZone[cellOf(v.lat, v.lng)] = (perZone[cellOf(v.lat, v.lng)] || 0) + 1; kept.push(v);
       const b = bottomFor(v.lat, v.lng);
       out.push({ kind: 'channel', lat: v.lat, lng: v.lng, area, f16, label: v.name ? `Channel edge, ${v.name}` : 'Channel edge', type: 'cut', bottom: b ? b.bottom : 'mixed',
         depthShallowFt: shallowFt, depthDeepFt: deepFt, depthKnown: true, depthQuality: 'chart', vintage: 'current', chartFt: [round1(d.atM[0] * M_TO_FT), round1(d.atM[1] * M_TO_FT)],
@@ -239,13 +243,13 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
       const kept = [], perZone = {};
       for (const m of mouths) {
         const area = zoneOf(cfg, m.lat, m.lng);
-        if ((perZone[area] || 0) >= STRUCT_PER_ZONE || !thinBySpacing(kept, m, SPACING_MI)) continue;
+        if ((perZone[cellOf(m.lat, m.lng)] || 0) >= STRUCT_PER_CELL || !thinBySpacing(kept, m, SPACING_MI)) continue;
         // Step 0.05 mi off the mouth toward the most open water so the point sits in the bay, not on the bank.
         const f0 = P.fetchByDir(m.lat, m.lng, shore, 15), mx = f0.indexOf(Math.max(...f0)), r = (mx * 22.5 * Math.PI) / 180;
         if (f0[mx] < 0.2) continue; // inland pond or ditch end
         const lat = m.lat + (0.05 / 69) * Math.cos(r), lng = m.lng + (0.05 / (69 * Math.cos((m.lat * Math.PI) / 180))) * Math.sin(r);
         const f16 = P.fetchByDir(lat, lng, shore, 15); if (inGulf(f16)) continue;
-        perZone[area] = (perZone[area] || 0) + 1; kept.push(m);
+        perZone[cellOf(m.lat, m.lng)] = (perZone[cellOf(m.lat, m.lng)] || 0) + 1; kept.push(m);
         const d = enc.length ? await depthAt(enc, lat, lng) : null, b = bottomFor(lat, lng);
         out.push({ kind: 'drain', lat, lng, area, f16, label: `Drain mouth, ${m.name || 'unnamed ' + m.kind.replace('_', ' ')}`, type: 'drain_mouth', bottom: b ? b.bottom : 'mixed',
           depthShallowFt: d ? d.shallowFt : 1, depthDeepFt: d ? d.deepFt : 3, depthKnown: !!d && d.quality === 'chart', depthQuality: d ? d.quality : 'none', vintage: 'weekly', chartFt: d ? [round1(d.atM[0] * M_TO_FT), round1(d.atM[1] * M_TO_FT)] : null,
@@ -280,9 +284,9 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
       const kept = [], perZone = {}; let nS = 0;
       for (const { el, tip } of tips) {
         const area = zoneOf(cfg, tip.lat, tip.lng); if (!area) continue;
-        if ((perZone[area] || 0) >= STRUCT_PER_ZONE || !thinBySpacing(kept, tip, SPACING_MI * 0.5)) continue;
+        if ((perZone[cellOf(tip.lat, tip.lng)] || 0) >= STRUCT_PER_CELL || !thinBySpacing(kept, tip, SPACING_MI * 0.5)) continue;
         const f16 = P.fetchByDir(tip.lat, tip.lng, shore, 15); if (Math.max(...f16) < 0.2) continue; // inland or in a slip
-        perZone[area] = (perZone[area] || 0) + 1; kept.push(tip); nS++;
+        perZone[cellOf(tip.lat, tip.lng)] = (perZone[cellOf(tip.lat, tip.lng)] || 0) + 1; kept.push(tip); nS++;
         const mm = el.tags.man_made, kind = mm === 'groyne' ? 'jetty' : mm, name = el.tags.name || null;
         const d = enc.length ? await depthAt(enc, tip.lat, tip.lng) : null, dd = d && d.atM[1] > 0 ? d : null;
         out.push({ kind: 'structure', lat: tip.lat, lng: tip.lng, area, f16, label: name ? `${name} (${kind})` : `Unnamed ${kind}`, type: 'structure', bottom: 'mixed',
@@ -439,12 +443,15 @@ async function main() {
     });
   }
 
+  const zc = {}; out.forEach((c) => { zc[c.area] = (zc[c.area] || 0) + 1; });
+  console.log('candidates per zone: ' + Object.entries(zc).map(([k, v]) => k + ' ' + v).join(', '));
+  console.log('upper_gb structure: ' + out.filter((c) => c.area === 'upper_gb' && /-(channel|drain|structure|pass)-/.test(c.id)).map((c) => c.name + ' @' + c.lat.toFixed(3) + ',' + c.lng.toFixed(3)).join(' | '));
   const demStats = await applyDem(out, cfg, problems, sources);
   if (demStats) console.log(`topobathy: ${demStats.dem} of ${demStats.points} points under water in the DEM; inside the charted band (+-1 ft) at ${demStats.agree} of ${demStats.compared} compared`);
 
   const doc = {
     _readme: 'Generated by collector/candidates.mjs. Suggested spots from mapped habitat (TPWD oyster and seagrass layers), NOAA ENC dredged channels, seabed soundings and chart depth, and OSM shoreline, waterway mouths and passes. Unverified: rate them on the page; a thumbs-down hides one, results tune the ranking by spot type. Placeholder depths (no chart coverage) are flagged depthKnown false.',
-    generated: new Date().toISOString(), demCheck: demStats, rules: { spacingMi: SPACING_MI, minAcres: MIN_ACRES, perZone: PER_ZONE, maxStations: MAX_STATIONS, stationMinTurnDeg: STATION_MIN_TURN, stationMinMi: STATION_MIN_MI, note: 'Judgment-call thresholds, not sourced; tune with feedback.' },
+    generated: new Date().toISOString(), demCheck: demStats, rules: { spacingMi: SPACING_MI, minAcres: MIN_ACRES, perZone: PER_ZONE, structPerCell: STRUCT_PER_CELL, cellMi: CELL_MI, maxStations: MAX_STATIONS, stationMinTurnDeg: STATION_MIN_TURN, stationMinMi: STATION_MIN_MI, note: 'Judgment-call thresholds, not sourced; tune with feedback.' },
     sources, problems, candidates: out
   };
   await mkdir(dirname(cachePath), { recursive: true });
