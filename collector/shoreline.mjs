@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Shoreline for wind-fetch math: OpenStreetMap natural=coastline inside the region bounds (Overpass API),
+// Shoreline for wind-fetch math: OpenStreetMap natural=coastline inside the region bounds (Overpass API), plus tidal
+// back lakes mapped as water areas that connect to it (Dec 6: Clear Lake was missing),
 // simplified and written to site/data/shoreline.json. OSM's coastline follows the bay shores, islands and marsh edges.
 // Cached: refetched only when the cached copy is missing or older than 7 days. Fails soft (keeps the old copy).
 //
@@ -7,7 +8,7 @@
 import { readFile, writeFile, mkdir, stat, copyFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { overpassToLines } from './lib.mjs';
+import { overpassToLines, tidalWaterLines } from './lib.mjs';
 import { overpass } from './overpass.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -25,9 +26,17 @@ async function main() {
       const q = `[out:json][timeout:180];way["natural"="coastline"](${s},${w},${n},${e});out geom;`;
       const lines = overpassToLines(await overpass(q, 'shoreline'));
       if (!lines.length) throw new Error('no coastline ways returned');
+      // Tidal back lakes mapped as water areas (Clear Lake, Moses Lake, ...), connected to the coastline. Fails soft.
+      let tidal = { lines: [], names: [] };
+      try {
+        const wq = `[out:json][timeout:180];(way["natural"="water"](${s},${w},${n},${e});relation["natural"="water"](${s},${w},${n},${e}););out geom;`;
+        tidal = tidalWaterLines((await overpass(wq, 'tidal water')).elements, lines);
+        console.log(`shoreline: ${tidal.lines.length} tidal back-lake edges added (${tidal.names.slice(0, 40).join(', ')})`);
+      } catch (err) { console.warn(`shoreline: tidal water fetch failed (${err.message}); coastline only`); }
+      lines.push(...tidal.lines);
       const pts = lines.reduce((t, l) => t + l.length, 0);
       await mkdir(dirname(cachePath), { recursive: true });
-      await writeFile(cachePath, JSON.stringify({ source: 'OpenStreetMap natural=coastline via Overpass API', license: 'ODbL, (c) OpenStreetMap contributors', fetched: new Date().toISOString(), bounds: config.region.bounds, lines }));
+      await writeFile(cachePath, JSON.stringify({ source: 'OpenStreetMap natural=coastline plus tidal back lakes (natural=water touching the coastline) via Overpass API', tidalLakes: tidal.names, license: 'ODbL, (c) OpenStreetMap contributors', fetched: new Date().toISOString(), bounds: config.region.bounds, lines }));
       console.log(`shoreline: fetched ${lines.length} lines, ${pts} points`);
     } catch (err) {
       console.warn(`shoreline: fetch failed (${err.message}); ${(await ageMs(cachePath)) < Infinity ? 'keeping cached copy' : 'no shoreline this run'}`);

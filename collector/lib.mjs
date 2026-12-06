@@ -399,3 +399,31 @@ export function structureTip(el, idx) {
 export function gridCell(lat, lng, mi) {
   return `${Math.floor(lat / (mi / 69))},${Math.floor(lng / (mi / (69 * Math.cos((29 * Math.PI) / 180))))}`;
 }
+
+// Tidal back lakes: OSM maps Clear Lake, Moses Lake and similar as natural=water areas, not coastline, so a coastline-only
+// shoreline treats them as inland. Keep water areas of at least minAcres whose edge comes within nearMi of the coastline,
+// then (second hop) of an already kept lake, so a bayou chain off a back lake comes along. Inland ponds stay out.
+// elements: Overpass `out geom` ways and relations; coast: [[lat, lng], ...] lines. Returns { lines, names }.
+export function tidalWaterLines(elements, coast, { minAcres = 10, nearMi = 0.15, hops = 2 } = {}) {
+  const rings = [];
+  for (const e of elements || []) {
+    const name = (e.tags && e.tags.name) || null;
+    if (e.type === 'way' && e.geometry && e.geometry.length > 3) rings.push({ name, pts: e.geometry.map((g) => [g.lat, g.lon]) });
+    if (e.type === 'relation') for (const m of e.members || []) if (m.role !== 'inner' && m.geometry && m.geometry.length > 1) rings.push({ name, pts: m.geometry.map((g) => [g.lat, g.lon]), part: true });
+  }
+  const big = rings.filter((r) => r.part || ringArea(r.pts) >= minAcres * 4046.86);
+  let ref = shoreIndex(coast); const kept = new Set();
+  for (let h = 0; h < hops; h++) {
+    const add = [];
+    big.forEach((r, i) => {
+      if (kept.has(i)) return;
+      const step = Math.max(1, Math.floor(r.pts.length / 60));
+      for (let k = 0; k < r.pts.length; k += step) if (distToShoreMi(ref, r.pts[k][0], r.pts[k][1]) <= nearMi) { add.push(i); break; }
+    });
+    if (!add.length) break;
+    add.forEach((i) => kept.add(i));
+    ref = shoreIndex(coast.concat([...kept].map((i) => big[i].pts)));
+  }
+  const keptRings = [...kept].map((i) => big[i]);
+  return { lines: keptRings.map((r) => simplify(r.pts.map(([a, b]) => [round4(a), round4(b)]), 0.0003)).filter((l) => l.length > 1), names: [...new Set(keptRings.map((r) => r.name).filter(Boolean))] };
+}
