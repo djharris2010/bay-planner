@@ -347,11 +347,5 @@
         "current": "mg0201"
       }
     ]
-  },
-  "supabase": {
-    "_readme": "Account sync (js/sync.js, supabase/schema.sql). Leave url null to run without logins. anonKey is the public anon key (safe in the page; row level security limits each user to their own rows). Set google true only after enabling the Google provider in Supabase.",
-    "url": null,
-    "anonKey": null,
-    "google": false
   }
 }

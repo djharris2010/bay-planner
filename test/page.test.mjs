@@ -13,7 +13,7 @@ test("every $('id') the page script uses exists in index.html", () => {
 });
 
 test('script and stylesheet URLs carry a version stamp for cache-busting', () => {
-  for (const a of ['css/app.css', 'js/engine.js', 'js/sync.js', 'js/app.js']) assert.match(html, new RegExp(`"${a.replace('.', '\\.')}\\?v=dev"`));
+  for (const a of ['css/app.css', 'js/engine.js', 'js/app.js']) assert.match(html, new RegExp(`"${a.replace('.', '\\.')}\\?v=dev"`));
 });
 
 test('Leaflet loads before the page script', () => {
