@@ -34,8 +34,6 @@ jobs:
           path: .cache/candidates.json
           key: candidates-v6-${{ steps.week.outputs.w }}
           restore-keys: candidates-v6-
-      - name: PROBE grade live suggestions (temporary)
-        run: node collector/probe-grade.mjs || true
       - name: Spot generator (suggested spots from habitat maps, refreshed weekly)
         run: node collector/candidates.mjs --force
       - name: Live collector run
