@@ -407,7 +407,9 @@ export function gridCell(lat, lng, mi) {
 export function tidalWaterLines(elements, coast, { minAcres = 10, nearMi = 0.15, hops = 2 } = {}) {
   const rings = [];
   for (const e of elements || []) {
-    const name = (e.tags && e.tags.name) || null;
+    const name = (e.tags && e.tags.name) || null, wt = (e.tags && e.tags.water) || '';
+    // Man-made fresh water next to the bay (industrial reservoirs, evaporation ponds, basins) is not fishable tidal water.
+    if (/^(reservoir|basin|pond|wastewater|lagoon_treatment|reflecting_pool)$/.test(wt) || /reservoir|evaporation|treatment|detention/i.test(name || '') || (e.tags && e.tags.landuse === 'reservoir')) continue;
     if (e.type === 'way' && e.geometry && e.geometry.length > 3) rings.push({ name, pts: e.geometry.map((g) => [g.lat, g.lon]) });
     if (e.type === 'relation') for (const m of e.members || []) if (m.role !== 'inner' && m.geometry && m.geometry.length > 1) rings.push({ name, pts: m.geometry.map((g) => [g.lat, g.lon]), part: true });
   }
