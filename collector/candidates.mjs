@@ -443,9 +443,9 @@ async function main() {
     });
   }
 
-  const zc = {}; out.forEach((c) => { zc[c.area] = (zc[c.area] || 0) + 1; });
+  const zc = {}; out.forEach((c) => { const z = zoneOf(cfg, c.lat, c.lng); zc[z] = (zc[z] || 0) + 1; });
   console.log('candidates per zone: ' + Object.entries(zc).map(([k, v]) => k + ' ' + v).join(', '));
-  console.log('upper_gb structure: ' + out.filter((c) => c.area === 'upper_gb' && /-(channel|drain|structure|pass)-/.test(c.id)).map((c) => c.name + ' @' + c.lat.toFixed(3) + ',' + c.lng.toFixed(3)).join(' | '));
+  console.log('upper_gb structure: ' + out.filter((c) => zoneOf(cfg, c.lat, c.lng) === 'upper_gb' && /-(channel|drain|structure|pass)-/.test(c.id)).map((c) => c.name + ' @' + c.lat.toFixed(3) + ',' + c.lng.toFixed(3)).join(' | '));
   const demStats = await applyDem(out, cfg, problems, sources);
   if (demStats) console.log(`topobathy: ${demStats.dem} of ${demStats.points} points under water in the DEM; inside the charted band (+-1 ft) at ${demStats.agree} of ${demStats.compared} compared`);
 
@@ -454,10 +454,20 @@ async function main() {
     generated: new Date().toISOString(), demCheck: demStats, rules: { spacingMi: SPACING_MI, minAcres: MIN_ACRES, perZone: PER_ZONE, structPerCell: STRUCT_PER_CELL, cellMi: CELL_MI, maxStations: MAX_STATIONS, stationMinTurnDeg: STATION_MIN_TURN, stationMinMi: STATION_MIN_MI, note: 'Judgment-call thresholds, not sourced; tune with feedback.' },
     sources, problems, candidates: out
   };
-  await mkdir(dirname(cachePath), { recursive: true });
-  await writeFile(cachePath, JSON.stringify(doc));
+  // A source that failed outright (not a dropped point) makes this a partial run: publish it, but don't cache it for the
+  // week, so the next hourly run tries again instead of shipping a week without drains or channels.
+  const failed = problems.filter((p) => !/^Dropped /.test(p));
+  doc.partial = failed.length > 0;
+  if (doc.partial) {
+    await mkdir(dirname(outPath), { recursive: true });
+    await writeFile(outPath, JSON.stringify(doc));
+    console.log(`candidates: PARTIAL run (${failed.join(' | ')}); published but not cached, the next run retries`);
+  } else {
+    await mkdir(dirname(cachePath), { recursive: true });
+    await writeFile(cachePath, JSON.stringify(doc));
+  }
   console.log(`candidates: ${out.length} (${out.filter((c) => c.type === 'shell_edge').length} reef, ${out.filter((c) => c.type === 'flat_edge').length} grass, ${out.filter((c) => /-channel-/.test(c.id)).length} channel, ${out.filter((c) => /-drain-/.test(c.id)).length} drain, ${out.filter((c) => /-pass-/.test(c.id)).length} pass, ${out.filter((c) => /-structure-/.test(c.id)).length} structure), ${out.filter((c) => c.depthKnown).length} with chart depth, ${out.reduce((n, c) => n + (c.stations ? c.stations.length : 1), 0)} stations; problems: ${problems.join(' | ') || 'none'}`);
-  await copyOut();
+  if (!doc.partial) await copyOut();
 }
 async function copyOut() {
   if ((await ageMs(cachePath)) === Infinity) return;
