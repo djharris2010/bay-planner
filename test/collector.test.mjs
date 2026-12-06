@@ -267,7 +267,7 @@ test('tidal back lakes: water areas touching the coastline join the shoreline, i
     { type: 'way', tags: { name: 'Clear Lake' }, geometry: box(29.551, -95.09, 29.58, -95.021) },   // touches the coast end
     { type: 'way', tags: { name: 'Taylor Lake' }, geometry: box(29.581, -95.091, 29.60, -95.08) }, // touches Clear Lake's corner (2nd hop)
     { type: 'way', tags: { name: 'Katy pond' }, geometry: box(29.70, -95.80, 29.72, -95.78) },       // inland
-    { type: 'way', tags: { name: 'Tiny' }, geometry: box(29.5501, -95.0101, 29.5502, -95.0100) }    // under 10 acres,
+    { type: 'way', tags: { name: 'Tiny' }, geometry: box(29.5501, -95.0101, 29.5502, -95.0100) },   // under 10 acres
     { type: 'way', tags: { name: 'Industrial Reservoir', water: 'reservoir' }, geometry: box(29.40, -95.021, 29.549, -95.00) } // touches coast, man-made
   ];
   const r = tidalWaterLines(els, coast);
