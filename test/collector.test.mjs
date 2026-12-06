@@ -258,3 +258,19 @@ test('finder caps: 5-mile grid cells', async () => {
   assert.notEqual(gridCell(29.555, -95.06, 5), gridCell(29.55, -94.93, 5));
   assert.equal(gridCell(29.551, -95.051, 5), gridCell(29.552, -95.052, 5));
 });
+
+test('finder feedback: latest verdict per user, counts only', async () => {
+  const { summarize } = await import('../collector/feedback.mjs');
+  const cands = [{ id: 'c1', type: 'cut' }, { id: 'c2', type: 'shell_edge' }];
+  const fb = [
+    { user_id: 'u1', spot_id: 'c1', data: { verdict: 'down', at: '2026-12-05T01:00:00Z' } },
+    { user_id: 'u1', spot_id: 'c2', data: { verdict: 'down', at: '2026-12-05T01:00:00Z' } },
+    { user_id: 'u1', spot_id: 'c2', data: { verdict: 'up', at: '2026-12-05T02:00:00Z' } },
+    { user_id: 'u1', spot_id: 'mine-1', data: { verdict: 'down', at: '2026-12-05T02:00:00Z' } }
+  ];
+  const rs = [{ data: { spotType: 'cut', species: 'redfish', result: 2 } }, { data: { spotType: 'cut', species: 'redfish', result: 0 } }, { deleted: true, data: { spotType: 'cut', result: 2 } }];
+  const s = summarize(fb, rs, cands);
+  assert.deepEqual(s.downIds, ['c1']);
+  assert.deepEqual(s.thumbsByType, { cut: { up: 0, down: 1 }, shell_edge: { up: 1, down: 0 } });
+  assert.deepEqual(s.resultsByType, [{ type: 'cut', species: 'redfish', n: 2, mean: 1 }]);
+});
