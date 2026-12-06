@@ -251,3 +251,10 @@ test('satellite: overlapping footprint rings still count as covered', async () =
   const r = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
   assert.equal(inRings({ rings: [r(-96, 28, -94, 30), r(-95.5, 28.5, -94.5, 29.5)] }, [29, -95]), true);
 });
+
+test('finder caps: 5-mile grid cells', async () => {
+  const { gridCell } = await import('../collector/lib.mjs');
+  // Clear Lake and the open bay off Kemah/Seabrook fall in different cells; two points 1 mi apart usually share one.
+  assert.notEqual(gridCell(29.555, -95.06, 5), gridCell(29.55, -94.93, 5));
+  assert.equal(gridCell(29.551, -95.051, 5), gridCell(29.552, -95.052, 5));
+});
