@@ -284,6 +284,8 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
       const kept = [], perZone = {}; let nS = 0;
       for (const { el, tip } of tips) {
         const area = zoneOf(cfg, tip.lat, tip.lng); if (!area) continue;
+        // Tidal water only: within 0.5 mi of the bay/Gulf shoreline and 20 mi of a zone center (drops piers on inland ponds).
+        if (distToShoreMi(idx, tip.lat, tip.lng) > 0.5 || milesBetween([tip.lat, tip.lng], cfg.areas.find((a) => a.id === area).center) > 20) continue;
         if ((perZone[cellOf(tip.lat, tip.lng)] || 0) >= STRUCT_PER_CELL || !thinBySpacing(kept, tip, SPACING_MI * 0.5)) continue;
         const f16 = P.fetchByDir(tip.lat, tip.lng, shore, 15); if (Math.max(...f16) < 0.2) continue; // inland or in a slip
         perZone[cellOf(tip.lat, tip.lng)] = (perZone[cellOf(tip.lat, tip.lng)] || 0) + 1; kept.push(tip); nS++;
