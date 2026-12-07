@@ -23,9 +23,10 @@ try {
   out.alerts = await p.evaluate(() => document.getElementById('alerts').textContent.trim());
   out.currentLine = await p.evaluate(() => /Current, /.test(document.getElementById('summary').textContent));
   await p.waitForTimeout(1500);
+  await p.click('[data-cv="detail"]').catch(() => {}); // bite bars are drawn in the Detail view
   for (const sp of ['trout', 'redfish', 'flounder']) {
     await p.click(`[data-sp="${sp}"]`); await p.waitForTimeout(500);
-    out[sp] = { cards: await p.locator('#spots .spot').count(), pins: await p.locator('.spotpin').count(), curveBars: await p.locator('#curve .cb i').count(), curve: (await p.locator('.curve-head').textContent().catch(() => '')) || '', curveScores: await p.evaluate(() => [...document.querySelectorAll('#curve .cb')].map((e) => (e.title.match(/score (\d+)/) || [])[1] || null).join(' ')) };
+    out[sp] = { cards: await p.locator('#spots .spot').count(), pins: await p.locator('.spotpin').count(), curveBars: await p.locator('#curve .cb').count(), curve: (await p.locator('#curve .tl-best').textContent().catch(() => '')) || '', dayScores: await p.locator('#days .dscore').count(), curveScores: await p.evaluate(() => [...document.querySelectorAll('#curve .cb')].map((e) => ((e.querySelector('title') || {}).textContent || '').match(/score (\d+)/)?.[1] || null).join(' ')) };
   }
   // Zoom out to the whole region so every zone's suggestions are in view.
   await p.evaluate(() => { const m = window.__bpMap; if (m) m.setZoom(8); });
@@ -56,6 +57,7 @@ if (errors.length) fails.push('errors');
 if (!(out.tiles >= 4)) fails.push('no map tiles');
 if (!out.trout || !(out.trout.cards + out.redfish.cards > 0)) fails.push('no ranked spots');
 if (out.trout && out.trout.cards > 0 && !(out.trout.curveBars >= 10)) fails.push('no bite curve');
+if (out.trout && out.trout.cards > 0 && !(out.trout.dayScores >= 3)) fails.push('no day scores');
 if (!(out.flounderRegion > 0) && !(out.flounder && out.flounder.cards > 0)) fails.push('no flounder spots');
 if (wantSw && !out.sw) fails.push('no service worker');
 if (/Old data/.test(out.alerts || '')) fails.push('stale data banner');
