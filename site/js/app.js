@@ -407,6 +407,7 @@
         '<span class="rank ' + r.species + '">' + (i + 1) + '</span>' +
         '<span><h3>' + esc(s.name) + '</h3><span class="meta">' + (cfg.species === 'both' ? '<b>' + P.SPECIES[r.species].label + '</b> &middot; ' : '') + esc(zoneById[s.area].name) + ' &middot; ' + P.TYPE_LABEL[s.type] + ' &middot; ' + s.depthShallowFt + '-' + s.depthDeepFt + ' ft</span>' +
         (function () { var dt = new Date(dayMs(state.day)), sn = P.seasonNote(r.species, dt.getUTCMonth() + 1, dt.getUTCDate()); return sn ? '<br><span class="meta season-tag">' + esc(sn) + '</span>' : ''; })() +
+        (s.source === 'candidate' && s.depthNote ? '<br><span class="meta depth-tag' + (s.depthMeasured ? ' measured' : '') + '">Depth ' + esc(s.depthNote) + (s.depthSurvey && s.depthSurvey.uncM != null ? ' (&plusmn;' + (s.depthSurvey.uncM * 3.28084).toFixed(1) + ' ft)' : '') + '</span>' : '') +
         (s.source === 'candidate' ? '<br><span class="meta cand-tag">Suggested, unverified' + (open && s.basis ? ': ' + esc(s.basis) : '') + '</span>' +
           (open && s.sources ? '<br><span class="meta">Sources: ' + s.sources.map(function (x) { return esc(x.layer) + (x.date ? ' (' + esc(x.date) + ')' : ''); }).join('; ') + '</span>' : '') : '') +
         (s.stations && s.stations.length > 1 ? '<br><span class="meta">Best side for this window: <b>' + esc(s.side || '') + ' edge</b> (' + s.stations.length + ' sides mapped; the pin moves when wind, water temp or front timing favors another side)</span>' : '') +
