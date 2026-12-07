@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell } from './lib.mjs';
 import { overpass } from './overpass.mjs';
-import { buildWaterIndex, fixPin, channelLip, passEdge, inLake, BANK_FT, MAX_MOVE_FT } from './water.mjs';
+import { buildWaterIndex, fixPin, checkPoint, channelLip, passEdge, inLake, BANK_FT, MAX_MOVE_FT } from './water.mjs';
 import { DEM_SOURCE, BLUETOPO_SOURCE, ringPoints, depthsFromRing, datumStations, nearestDatum, sampleNavd, bluetopoSample, surveyLabel } from './dem.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -370,6 +370,25 @@ async function applyDem(out, cfg, problems, sources) {
     t.depthKnown = true; t.demFt = r;
     t.basis = (t.basis || c.basis) + `; ${how}: ${r.atFt} ft at the point, ${r.shallowFt}-${r.deepFt} ft within 0.1 mi (MLLW from ${dt.name} datums)`;
   };
+  // Topobathy veto (DJ, Dec 7): a channel, drain, structure or pass pin that BlueTopo or CUDEM has data for and shows
+  // dry at MLLW (a levee, a bank) moves to the nearest wet point on its sampled ring (132-528 ft out) that also passes
+  // the OSM water check, or is dropped. No data at the point means unknown: the pin stays.
+  const VETO = /^cand-(channel|drain|structure|pass)-/;
+  const toFt = (zs, rel) => zs.map((z) => (z == null || !isFinite(z) ? null : round1((rel - z) * M_TO_FT)));
+  const vstat = { dry: 0, moved: 0, dropped: 0 };
+  const tryMove = (x, dft, dt, how) => {
+    for (let j = 1; j < x.ring.length; j++) {
+      if (dft[j] == null || dft[j] <= 0) continue;
+      const [la, ln] = x.ring[j];
+      if (WATER) { const w = checkPoint(WATER, la, ln); if (!w.water || w.bankFt < BANK_FT) continue; }
+      const wet = dft.filter((v) => v != null && v > 0), movedFt = Math.round(milesBetween([x.t.lat, x.t.lng], [la, ln]) * 5280);
+      x.t.lat = Math.round(la * 1e5) / 1e5; x.t.lng = Math.round(ln * 1e5) / 1e5;
+      x.t.basis = (x.t.basis || x.c.basis) + `; pin moved ${movedFt} ft: ${how} has the original spot dry at MLLW`;
+      apply(x, { atFt: dft[j], shallowFt: Math.min(...wet), deepFt: Math.max(...wet) }, dt, how);
+      vstat.moved++; return true;
+    }
+    return false;
+  };
   let next = 0;
   async function worker() {
     while (next < targets.length) {
@@ -377,6 +396,8 @@ async function applyDem(out, cfg, problems, sources) {
       const dt = nearestDatum(stations, t.lat, t.lng); if (!dt || dt.mi > 25) continue;
       const g = bt && bt.groups && bt.groups[String(i)];
       const rb = g && g.src && !g.src.generalized ? depthsFromRing(g.z, dt.mllwRelNavd) : null;
+      let dry = null; // { dft, how } when a source has data at the pin and it is above MLLW
+      if (!rb && g && g.src && !g.src.generalized) { const d = toFt(g.z, dt.mllwRelNavd); if (d[0] != null && d[0] <= 0) dry = { dft: d, how: 'NOAA BlueTopo' }; }
       if (rb) {
         stats.bluetopo++; stats[g.src.measured ? 'measured' : 'interpolated']++;
         t.depthQuality = 'bluetopo'; t.depthMeasured = !!g.src.measured; t.depthSurvey = { id: g.src.survey, by: g.src.by, year: g.src.year, uncM: g.src.uncM };
@@ -385,9 +406,16 @@ async function applyDem(out, cfg, problems, sources) {
         if (!c.sources.some((s) => s.layer === 'NOAA BlueTopo')) c.sources.push({ layer: 'NOAA BlueTopo', date: g.src.year ? String(g.src.year) : 'current' });
         continue;
       }
-      let r = null, tile = null;
-      try { const s = await sampleNavd(getJson, x.ring); tile = s.tile; r = depthsFromRing(s.z, dt.mllwRelNavd); } catch { continue; }
-      if (!r) continue;
+      let r = null, tile = null, zc = null;
+      try { const s = await sampleNavd(getJson, x.ring); tile = s.tile; zc = s.z; r = depthsFromRing(s.z, dt.mllwRelNavd); } catch { /* no CUDEM answer */ }
+      if (!r && zc) { const d = toFt(zc, dt.mllwRelNavd); if (d[0] != null && d[0] <= 0) dry = dry || { dft: d, how: `NOAA topobathy${tile ? ' (' + tile + ')' : ''}` }; }
+      if (!r) {
+        if (dry && VETO.test(c.id)) {
+          vstat.dry++;
+          if (!tryMove(x, dry.dft, dt, dry.how)) { t.dryDrop = true; vstat.dropped++; }
+        }
+        continue;
+      }
       stats.dem++;
       t.depthQuality = 'dem'; t.depthMeasured = null; t.depthNote = 'from a model grid, survey unknown';
       apply(x, r, dt, `NOAA topobathy${tile ? ' (' + tile + ')' : ''}`);
@@ -395,6 +423,18 @@ async function applyDem(out, cfg, problems, sources) {
     }
   }
   await Promise.all([worker(), worker(), worker(), worker()]);
+  // Remove pins the topobathy veto couldn't place; a spot with no pins left is dropped.
+  for (let k = out.length - 1; k >= 0; k--) {
+    const c = out[k];
+    if (c.stations && c.stations.length) {
+      c.stations = c.stations.filter((t) => !t.dryDrop);
+      if (c.stations.length) { c.lat = c.stations[0].lat; c.lng = c.stations[0].lng; continue; }
+    } else if (!c.dryDrop) continue;
+    problems.push(`Dropped ${c.name}: topobathy has it dry at MLLW and no wet water within 528 ft`);
+    out.splice(k, 1);
+  }
+  stats.veto = vstat;
+  console.log(`topobathy veto: ${vstat.dry} dry pins, ${vstat.moved} moved to water, ${vstat.dropped} dropped`);
   // The spot itself mirrors its first station (patches) after the depth pass.
   for (const c of out) if (c.stations && c.stations[0]) {
     const m = c.stations[0];
