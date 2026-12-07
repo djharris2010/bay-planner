@@ -43,16 +43,18 @@ jobs:
         run: echo "w=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         with:
-          path: .cache/shoreline.json
-          key: shoreline-v3-${{ steps.week.outputs.w }}
-          restore-keys: shoreline-v3-
+          path: |
+            .cache/shoreline.json
+            .cache/shoreline-fine.json
+          key: shoreline-v4-${{ steps.week.outputs.w }}
+          restore-keys: shoreline-v4-
       - name: Shoreline (OpenStreetMap coastline, refreshed weekly)
         run: node collector/shoreline.mjs
       - uses: actions/cache@v4
         with:
           path: .cache/candidates.json
-          key: candidates-v11-${{ steps.week.outputs.w }}
-          restore-keys: candidates-v11-
+          key: candidates-v12-${{ steps.week.outputs.w }}
+          restore-keys: candidates-v12-
       - name: Python raster reader for NOAA BlueTopo depth (used only when the weekly spot cache is rebuilt)
         run: pip install --quiet --disable-pip-version-check rasterio
       - name: Spot generator (suggested spots from habitat maps, refreshed weekly)

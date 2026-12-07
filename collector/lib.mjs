@@ -428,5 +428,5 @@ export function tidalWaterLines(elements, coast, { minAcres = 10, nearMi = 0.15,
     ref = shoreIndex(coast.concat([...kept].map((i) => big[i].pts)));
   }
   const keptRings = [...kept].map((i) => big[i]);
-  return { lines: keptRings.map((r) => simplify(r.pts.map(([a, b]) => [round4(a), round4(b)]), 0.0003)).filter((l) => l.length > 1), names: [...new Set(keptRings.map((r) => r.name).filter(Boolean))] };
+  return { rings: keptRings.map((r) => r.pts), lines: keptRings.map((r) => simplify(r.pts.map(([a, b]) => [round4(a), round4(b)]), 0.0003)).filter((l) => l.length > 1), names: [...new Set(keptRings.map((r) => r.name).filter(Boolean))] };
 }
