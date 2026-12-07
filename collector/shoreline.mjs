@@ -7,11 +7,11 @@
 // Usage: node collector/shoreline.mjs [--region <id>] [--cache .cache/shoreline.json] [--out site/data/shoreline.json]
 // With --region, only that region's box is fetched and the defaults move to .cache/<id>/ and out/regions/<id>/
 // (merge-regions.mjs joins the regions into site/data/shoreline.json).
-import { readFile, writeFile, mkdir, stat, copyFile } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, stat, copyFile, utimes } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { overpassToLines, tidalWaterLines, regionConfig } from './lib.mjs';
-import { overpass } from './overpass.mjs';
+import { overpass, fallbacks } from './overpass.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (k, d) => { const a = process.argv.slice(2); return a.includes(k) ? a[a.indexOf(k) + 1] : d; };
@@ -22,6 +22,8 @@ const outPath = resolve(ROOT, arg('--out', REGION ? `out/regions/${REGION}/shore
 // simplification). Kept in the build cache only, never shipped to the page.
 const finePath = resolve(ROOT, arg('--fine', REGION ? `.cache/${REGION}/shoreline-fine.json` : '.cache/shoreline-fine.json'));
 const r6 = (v) => Math.round(v * 1e6) / 1e6;
+// Last good copy of each OSM answer, kept across runs (see overpass.mjs). Per region when --region is given.
+if (REGION && !process.env.OSM_CACHE_DIR) process.env.OSM_CACHE_DIR = resolve(ROOT, `.cache/${REGION}/osm`);
 const MAX_AGE_MS = 7 * 86400000;
 async function ageMs(p) { try { return Date.now() - (await stat(p)).mtimeMs; } catch { return Infinity; } }
 
@@ -37,12 +39,16 @@ async function main() {
       const fineCoast = (coastJson.elements || []).filter((el) => el.type === 'way' && el.geometry && el.geometry.length > 1).map((el) => el.geometry.map((g) => [r6(g.lat), r6(g.lon)]));
       if (!lines.length) throw new Error('no coastline ways returned');
       // Tidal back lakes mapped as water areas (Clear Lake, Moses Lake, ...), connected to the coastline. Fails soft.
-      let tidal = { lines: [], names: [], rings: [] };
+      let tidal = { lines: [], names: [], rings: [] }, tidalFailed = false;
       try {
         const wq = `[out:json][timeout:180];(way["natural"="water"](${s},${w},${n},${e});relation["natural"="water"](${s},${w},${n},${e}););out geom;`;
         tidal = tidalWaterLines((await overpass(wq, 'tidal water')).elements, lines);
         console.log(`shoreline: ${tidal.lines.length} tidal back-lake edges added (${tidal.names.slice(0, 40).join(', ')})`);
-      } catch (err) { console.warn(`shoreline: tidal water fetch failed (${err.message}); coastline only`); }
+      } catch (err) { tidalFailed = true; console.warn(`shoreline: tidal water fetch failed (${err.message}); coastline only`); }
+      // Incomplete or stale this run (back lakes missing, or a last good copy was used): keep last week's shoreline if
+      // there is one, so the spots never lose their back lakes; the next run tries again.
+      const degraded = tidalFailed || fallbacks.length > 0;
+      if (degraded && (await ageMs(cachePath)) < Infinity) throw new Error(tidalFailed ? 'back lakes missing' : `used last good OSM copy (${fallbacks.map((f) => f.tag).join(', ')})`);
       lines.push(...tidal.lines);
       await mkdir(dirname(finePath), { recursive: true });
       await writeFile(finePath, JSON.stringify({ note: 'Full-detail OSM coastline (way order kept: water on the right) and tidal back-lake outer rings, for the spot water check.', coast: fineCoast, lakes: (tidal.rings || []).map((r) => r.map(([a, b]) => [r6(a), r6(b)])) }));
@@ -50,6 +56,8 @@ async function main() {
       await mkdir(dirname(cachePath), { recursive: true });
       await writeFile(cachePath, JSON.stringify({ source: 'OpenStreetMap natural=coastline plus tidal back lakes (natural=water touching the coastline) via Overpass API', tidalLakes: tidal.names, license: 'ODbL, (c) OpenStreetMap contributors', fetched: new Date().toISOString(), bounds: config.region.bounds, lines }));
       console.log(`shoreline: fetched ${lines.length} lines, ${pts} points`);
+      // Nothing older to keep: ship this one, but mark it stale so the next run refetches instead of keeping it a week.
+      if (degraded) { await utimes(cachePath, 0, 0); console.warn('shoreline: incomplete or stale copy shipped; the next run refetches'); }
     } catch (err) {
       console.warn(`shoreline: fetch failed (${err.message}); ${(await ageMs(cachePath)) < Infinity ? 'keeping cached copy' : 'no shoreline this run'}`);
     }

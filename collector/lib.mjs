@@ -485,3 +485,16 @@ export function mergeShorelineDocs(docs) {
   out.bounds = [[s, w], [n, e]];
   return out;
 }
+
+// Drop guard (DJ, Dec 7): a rebuild that loses more than `maxDrop` of any spot type that had at least `minCount` in
+// the last good list is treated as broken data (an outage, a half-empty answer), and the last good list is kept.
+// Skipped when the finder itself changed (different finderVersion), since then a drop can be intended.
+export const spotKind = (c) => (c.id && (c.id.match(/^cand-([a-z]+)-/) || [])[1]) || c.type || 'other';
+export function dropGuard(prev, next, { finderVersion = null, maxDrop = 0.3, minCount = 8 } = {}) {
+  if (!prev || !Array.isArray(prev.candidates)) return { tripped: false, reason: 'no last good list' };
+  if (finderVersion && prev.finderVersion && prev.finderVersion !== finderVersion) return { tripped: false, reason: `finder changed (${prev.finderVersion} -> ${finderVersion})` };
+  const count = (d) => d.candidates.reduce((m, c) => { const k = spotKind(c); m[k] = (m[k] || 0) + 1; return m; }, {});
+  const a = count(prev), b = count(next), drops = [];
+  for (const [k, n] of Object.entries(a)) if (n >= minCount && (b[k] || 0) < n * (1 - maxDrop)) drops.push(`${k} ${n} -> ${b[k] || 0}`);
+  return { tripped: drops.length > 0, drops, reason: drops.length ? `lost over ${Math.round(maxDrop * 100)}%: ${drops.join(', ')}` : 'ok' };
+}
