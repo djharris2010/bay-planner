@@ -80,6 +80,11 @@ jobs:
           exit 1
       - name: Latest satellite pass (Sentinel-2, display only)
         run: node collector/satellite.mjs
+      - name: Finder feedback from the account database (skipped without the secrets)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: node collector/feedback.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
