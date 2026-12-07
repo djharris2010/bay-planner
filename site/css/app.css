@@ -300,3 +300,6 @@ details.afd li { margin-bottom: 4px; }
 .tl-tog button { flex: 1; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: 13px; padding: 4px 0; border-radius: 13px; cursor: pointer; }
 .tl-tog button[aria-pressed="true"] { background: var(--ink); color: var(--panel); font-weight: 600; }
 .day .dscore { display: block; font: 700 22px/1.05 var(--f-display); margin: 2px 0; }
+
+/* 5-day plan (DJ, Dec 7): days 4-5 tagged while the wind forecast firms up */
+.day .firm-tag { align-self: flex-start; font-size: 11px; padding: 0 6px; border-radius: 8px; border: 1px dashed var(--ink-2); color: var(--ink-2); }

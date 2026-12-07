@@ -11,7 +11,8 @@
   };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var boatWord = { go: 'Good to run', caution: 'Rough, be careful', stay: 'Too windy, stay home' };
-  var PLAN_DAYS = 3; // days 4-7 are dimmed outlook
+  var PLAN_DAYS = 5; // DJ, Dec 7: 5-day plan (Thursday check covers the weekend); days 6-7 dimmed outlook
+  var FIRM_FROM = 3; // days 4-5: full plan, tagged "firming up" (wind forecasts get shakier past ~3 days)
   var TOP_N = 10;    // suggestions drawn on the map (DJ, Dec 5: top 10 for the species, day and window)
   var LS = { fb: 'bayplanner.feedback.v1', log: 'bayplanner.log.v1', boat: 'bayplanner.boat.v2', mine: 'bayplanner.myspots.v1', base: 'bayplanner.base.v3', view: 'bayplanner.view.v1' };
   var WIN_LABEL = { dawn: '06-09', midday: '10-13', afternoon: '14-17', evening: '17-20' };
@@ -251,9 +252,10 @@
         (ds[i] != null ? '<b class="dscore num" title="Day score: how well this zone fishes that day (best hour of its top 5 spots, 0-10)">' + ds[i].toFixed(1) + '</b>' : '') +
         '<span class="w num">' + arrow(s.windFromDeg, 13) + Math.round(s.windAvgMph) + '-' + Math.round(s.windMaxMph) + ' ' + P.dirName(s.windFromDeg) + '</span>' +
         '<small class="num">' + Math.round(s.loF) + '/' + Math.round(s.hiF) + ' F' + (r.pct != null ? ' &middot; ' + r.pct + '%' : '') + '</small>' +
+        (i >= FIRM_FROM && i < PLAN_DAYS ? '<span class="firm-tag" title="Wind forecasts firm up over the next day or two; tides are exact.">Firming up</span>' : '') +
         (s.frontToday ? '<span class="front-tag">Front passes</span>' : '') + tideTag(s.tide, true) + '</button>';
     }).join('');
-    $('daynote').textContent = 'Big number = day score for this zone (0-10, best hour of its top 5 spots). Days 1-3 are the plan; 4-7 are dimmed outlook. Highlighted days have two highs and two lows.';
+    $('daynote').textContent = 'Big number = day score for this zone (0-10, best hour of its top 5 spots). Days 1-5 are the plan (4-5 still firming up); 6-7 are dimmed outlook. Highlighted days have two highs and two lows.';
   }
 
   function renderSummary() {
