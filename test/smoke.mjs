@@ -26,7 +26,7 @@ try {
   await p.click('[data-cv="detail"]').catch(() => {}); // bite bars are drawn in the Detail view
   for (const sp of ['trout', 'redfish', 'flounder']) {
     await p.click(`[data-sp="${sp}"]`); await p.waitForTimeout(500);
-    out[sp] = { cards: await p.locator('#spots .spot').count(), pins: await p.locator('.spotpin').count(), curveBars: await p.locator('#curve .cb').count(), curve: (await p.locator('#curve .tl-best').textContent().catch(() => '')) || '', dayScores: await p.locator('#days .dscore').count(), curveScores: await p.evaluate(() => [...document.querySelectorAll('#curve .cb')].map((e) => (e.title.match(/score (\d+)/) || [])[1] || null).join(' ')) };
+    out[sp] = { cards: await p.locator('#spots .spot').count(), pins: await p.locator('.spotpin').count(), curveBars: await p.locator('#curve .cb').count(), curve: (await p.locator('#curve .tl-best').textContent().catch(() => '')) || '', dayScores: await p.locator('#days .dscore').count(), curveScores: await p.evaluate(() => [...document.querySelectorAll('#curve .cb')].map((e) => ((e.querySelector('title') || {}).textContent || '').match(/score (\d+)/)?.[1] || null).join(' ')) };
   }
   // Zoom out to the whole region so every zone's suggestions are in view.
   await p.evaluate(() => { const m = window.__bpMap; if (m) m.setZoom(8); });
