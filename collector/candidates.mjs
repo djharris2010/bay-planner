@@ -348,11 +348,7 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
           sources: [{ layer: 'OpenStreetMap water outline (narrows)', date: 'weekly' }].concat(d ? [{ layer: `NOAA ENC ${d.chart} Depth_Area`, date: 'current' }] : []).concat(b ? [{ layer: 'NOAA ENC seabed soundings', date: 'current' }] : []) });
       }
       sources.osm_narrows = { label: 'Narrows from the OSM water outline (lake inlets, cuts between islands)', url: 'https://www.openstreetmap.org', features: nN, year: 'weekly' };
-      console.log(`narrows: ${stats.samples} bank samples, ${stats.tried} checked, ${narrows.length} found, ${nN} kept (${Date.now() - t0} ms)`);
-      // TEMP diagnostic (DJ's Taylor Lake inlet pin): what the water index says there and the nearest narrows found.
-      const pj = [29.5668, -95.0541], cp = checkPoint(WATER, pj[0], pj[1]);
-      const near = narrows.map((c) => ({ ...c, mi: milesBetween(pj, [c.lat, c.lng]) })).sort((a, b) => a.mi - b.mi).slice(0, 5);
-      console.log(`narrows probe 29.5668,-95.0541: water ${cp.water}, bank ${Math.round(cp.bankFt)} ft, inLake ${inLake(WATER, pj[0], pj[1])}; nearest: ` + near.map((c) => `${c.lat.toFixed(4)},${c.lng.toFixed(4)} ${c.widthFt} ft x${c.contrast.toFixed(1)} @${c.mi.toFixed(2)} mi`).join(' | '));
+      console.log(`narrows: ${stats.samples} bank samples, ${stats.tried} checked, ${narrows.length} found, ${nN} kept (${Date.now() - t0} ms): ` + out.filter((c) => c.kind === 'narrows').map((c) => `${c.lat.toFixed(4)},${c.lng.toFixed(4)} ${c.label.match(/\d+/)[0]} ft`).join(' | '));
     } catch (e) { problems.push(`Narrows: ${e.message}`); }
     // Hard structure: jetties, groynes, breakwaters and piers (sheepshead, drum, bull reds, flounder in the fall run).
     // Judgment calls, not sourced: the tip farthest from shore, named and longer ones first, 5 per zone. No Gulf filter,
