@@ -59,6 +59,7 @@ export function toSites(pieces) {
   const sites = [];
   for (const p of pieces) {
     if (p.name && /sample site|not on list/i.test(p.name)) continue;
+    if (p.kind && !/artificial/i.test(p.kind)) continue; // natural banks are not artificial reefs (DJ asked for artificial)
     const s = sites.find((x) => x.name === p.name && x.kind === p.kind && mi(x.first, p) <= SITE_MI);
     if (s) s.pts.push(p); else sites.push({ name: p.name, kind: p.kind, layer: p.layer, first: p, pts: [p] });
   }

@@ -555,8 +555,8 @@
       j.reefs.forEach(function (r) {
         var bits = [r.kind ? r.kind + ' reef' : '', r.pieces > 1 ? r.pieces + ' mapped pieces' : '', r.year ? 'placed ' + r.year : '', r.depth ? 'about ' + r.depth + ' deep' : ''].filter(Boolean).map(esc).join(' &middot; ');
         L.marker([r.lat, r.lng], { icon: L.divIcon({ className: 'reefpin', html: '<span></span>', iconSize: [14, 14] }), zIndexOffset: -100 })
-          .bindTooltip(esc(r.name || 'Artificial reef'), { direction: 'top', offset: [0, -6] })
-          .bindPopup('<b>' + esc(r.name || 'Artificial reef') + '</b>' + (bits ? '<br>' + bits : '') + '<br><i>TPWD artificial reef program. Map only; not part of the spot scores.</i>')
+          .bindTooltip(esc(r.name || 'Artificial reef (unnamed)'), { direction: 'top', offset: [0, -6] })
+          .bindPopup('<b>' + esc(r.name || 'Artificial reef (unnamed)') + '</b>' + (bits ? '<br>' + bits : '') + '<br><i>TPWD artificial reef program. Map only; not part of the spot scores.</i>')
           .addTo(lay);
       });
       lay.addTo(MAP); ctrl.addOverlay(lay, 'Artificial reefs'); window.__bpReefs = { layer: lay, n: j.reefs.length };
