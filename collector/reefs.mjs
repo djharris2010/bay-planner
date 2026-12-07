@@ -95,6 +95,7 @@ async function main() {
   if (!out.reefs.length) problems.push('No reef sites returned inside the region');
   out.problem = problems.join(' | ') || null;
   await writeFile(resolve(ROOT, 'site/data/reefs.json'), JSON.stringify(out, null, 1));
+  if (process.env.CI) console.log('REEFS_JSON ' + JSON.stringify(out.reefs)); // for review screenshots from the run log
   console.log(`reefs: ${out.reefs.length} outlines` + (out.problem ? ` (${out.problem})` : '') + '; ' + [...new Set(out.reefs.map((x) => x.name))].join(' | '));
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

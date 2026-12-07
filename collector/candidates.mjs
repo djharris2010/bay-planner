@@ -556,6 +556,7 @@ async function main() {
     perZone[c.area] = (perZone[c.area] || 0) + 1; kept.push(c);
   }
 
+  console.log('reef/grass kept per layer: ' + LAYERS.map((L) => `${L.key} ${kept.filter((c) => c.layer === L).length}`).join(', ') + '; restoration kept at ' + kept.filter((c) => c.layer.key === 'oyster_restoration_2021').map((c) => `${c.lat.toFixed(4)},${c.lng.toFixed(4)} ${Math.round(c.acres)} ac`).join(' | '));
   let ramps = [];
   try { ramps = await rampsNear(cfg); } catch (e) { problems.push(`Ramps for names: ${e.message}`); }
   const zoneName = Object.fromEntries(cfg.areas.map((a) => [a.id, a.name]));
