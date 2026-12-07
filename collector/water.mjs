@@ -106,3 +106,52 @@ export function fixPin(idx, lat, lng, minFt = BANK_FT, maxFt = MAX_MOVE_FT) {
   }
   return null;
 }
+
+// ---- Channel lip (option 2, Dec 7) ----
+// ring: polygon [[lat, lng], ...] of a dredged channel; i: vertex index. Returns the point offsetFt outside the cut,
+// square to the edge (the lip of the drop), and the cut's width there (inward ray to the far side), or null.
+export function channelLip(ring, i, offsetFt = 30) {
+  const n = ring.length; if (n < 4) return null;
+  const lat0 = ring[i][0], P = proj(lat0), kx = 111320 * Math.cos((lat0 * Math.PI) / 180), ky = 110540;
+  const a = P(ring[(i - 1 + n) % n]), b = P(ring[(i + 1) % n]), p = P(ring[i]);
+  let tx = b[0] - a[0], ty = b[1] - a[1]; const L = Math.hypot(tx, ty); if (!L) return null; tx /= L; ty /= L;
+  const toLL = (x, y) => [y / ky, x / kx];
+  let nx = -ty, ny = tx; // one of the two normals; flip it so it points out of the polygon
+  const probe = toLL(p[0] + nx * 3, p[1] + ny * 3);
+  if (pointInRing(probe[0], probe[1], ring)) { nx = -nx; ny = -ny; }
+  // Width: nearest crossing of the inward ray with any edge not touching this vertex.
+  let width = Infinity;
+  for (let k = 0; k < n; k++) {
+    const k2 = (k + 1) % n; if (k === i || k2 === i) continue;
+    const c = P(ring[k]), d = P(ring[k2]), ex = d[0] - c[0], ey = d[1] - c[1];
+    const den = -nx * ey + ny * ex; if (Math.abs(den) < 1e-9) continue;
+    const t = ((c[0] - p[0]) * -ey + (c[1] - p[1]) * ex) / -den, u = (-nx * (c[1] - p[1]) + ny * (c[0] - p[0])) / -den;
+    if (t > 0.5 && u >= 0 && u <= 1 && t < width) width = t;
+  }
+  const off = offsetFt / FT_PER_M, q = toLL(p[0] + nx * off, p[1] + ny * off);
+  return { lat: Math.round(q[0] * 1e5) / 1e5, lng: Math.round(q[1] * 1e5) / 1e5, widthFt: width * FT_PER_M };
+}
+
+// ---- Bank-side pass pin (option 4, Dec 7) ----
+// From a pass center, the point offsetFt off the nearer bank toward the center (where the bank slope drops into the
+// pass). Narrow passes get the midpoint. Returns { lat, lng, bankFt } or null when no bank is within ~1 mi.
+export function passEdge(idx, lat, lng, offsetFt = 150) {
+  const P = proj(lat), p = P([lat, lng]), cy = Math.floor(lat / CELL), cx = Math.floor(lng / CELL), seen = new Set();
+  let best = null;
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) for (const i of idx.grid.get(cy + dy + ',' + (cx + dx)) || []) {
+    if (seen.has(i)) continue; seen.add(i);
+    const s = idx.segs[i], a = P(s.a), b = P(s.b), vx = b[0] - a[0], vy = b[1] - a[1], L = vx * vx + vy * vy;
+    const t = L ? Math.max(0, Math.min(1, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / L)) : 0;
+    const q = [a[0] + t * vx, a[1] + t * vy], d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+    if (!best || d < best.d) best = { d, q };
+  }
+  if (!best || !best.d) return null;
+  const want = Math.min(offsetFt / FT_PER_M, best.d / 2), f = want / best.d;
+  const x = best.q[0] + (p[0] - best.q[0]) * f, y = best.q[1] + (p[1] - best.q[1]) * f;
+  const kx = 111320 * Math.cos((lat * Math.PI) / 180), ky = 110540;
+  return { lat: Math.round((y / ky) * 1e5) / 1e5, lng: Math.round((x / kx) * 1e5) / 1e5, bankFt: want * FT_PER_M };
+}
+
+export function inLake(idx, lat, lng) {
+  return idx.lakes.some((r, i) => { const b = idx.boxes[i]; return lat >= b[0] && lat <= b[2] && lng >= b[1] && lng <= b[3] && pointInRing(lat, lng, r); });
+}

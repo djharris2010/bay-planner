@@ -264,6 +264,34 @@
       }
     ]
   },
+  "finderFilters": {
+    "_readme": "Spot finder filters (DJ, Dec 7). Channel edges: pins go on the lip ~30 ft outside the dredged cut; cuts narrower than minCutWidthFt are skipped (DJ: 100 ft); industrial channels are dropped by name pattern, and the Houston Ship Channel above Morgans Point (north of aboveLat and west of westOfLng) is dropped. Drains: unnamed ones are kept only when they open onto at least minOpenWaterMi of water or onto a tidal back lake. Passes: pin is passEdgeFt off the nearer bank toward the pass center. Offsets and the Morgans Point box are judgment calls.",
+    "channel": {
+      "lipOffsetFt": 30,
+      "minCutWidthFt": 100,
+      "excludeNamePatterns": [
+        "Turning Basin",
+        "Barbour",
+        "Bayport",
+        "Exxon",
+        "Todd Shipyard",
+        "Alcoa",
+        "West Wye",
+        "Brazosport",
+        "Oil Dock"
+      ],
+      "shipChannelAboveMorgansPoint": {
+        "aboveLat": 29.685,
+        "westOfLng": -94.98
+      }
+    },
+    "drain": {
+      "minOpenWaterMi": 0.3
+    },
+    "pass": {
+      "passEdgeFt": 150
+    }
+  },
   "scoring": {
     "_note": "Fish behavior only (DJ, Dec 5): access/run distance is not scored. Trout first, then redfish.",
     "speciesOrder": [

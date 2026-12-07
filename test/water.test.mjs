@@ -34,3 +34,25 @@ test('inside a tidal back lake counts as water; multipolygon pieces join into a 
   const r = checkPoint(idx, 29.055, -95.015);
   assert.equal(r.water, true); assert.ok(r.bankFt > 35);
 });
+
+import { channelLip, passEdge, inLake } from '../collector/water.mjs';
+const ftN = (ft) => ft / 364000;
+
+test('channel lip sits just outside the cut and the cut width is measured across', () => {
+  // A cut running east-west, 200 ft wide (north-south), 3000 ft long.
+  const lat0 = 29.3, w = ftE(3000), h = ftN(200);
+  const ring = [[lat0, -95.0], [lat0, -95.0 + w / 2], [lat0, -95.0 + w], [lat0 + h, -95.0 + w], [lat0 + h, -95.0 + w / 2], [lat0 + h, -95.0]];
+  const lip = channelLip(ring, 1, 30); // middle of the south edge
+  assert.ok(Math.abs(lip.widthFt - 200) < 5, `width ${lip.widthFt}`);
+  assert.ok(lip.lat < lat0 && Math.abs((lat0 - lip.lat) * 364000 - 30) < 2, 'pin 30 ft south of the south edge');
+  const narrow = [[lat0, -95.0], [lat0, -95.0 + w / 2], [lat0, -95.0 + w], [lat0 + ftN(60), -95.0 + w], [lat0 + ftN(60), -95.0 + w / 2], [lat0 + ftN(60), -95.0]];
+  assert.ok(channelLip(narrow, 1, 30).widthFt < 100, 'a 60 ft cut reads as narrow');
+});
+
+test('pass pin goes 150 ft off the nearer bank toward the center; narrow pass gets the midpoint', () => {
+  const c = passEdge(idx, 29.05, -95.0 + ftE(1000), 150);
+  assert.ok(Math.abs(c.bankFt - 150) < 1 && Math.abs(checkPoint(idx, c.lat, c.lng).bankFt - 150) < 10, JSON.stringify(c));
+  const m = passEdge(idx, 29.05, -95.0 + ftE(200), 150);
+  assert.ok(Math.abs(m.bankFt - 100) < 1, 'midpoint of a 200 ft gap');
+  assert.equal(inLake(idx, 29.055, -95.015), true);
+});
