@@ -32,6 +32,8 @@ try {
   await p.waitForTimeout(800);
   await p.click('[data-sp="flounder"]'); await p.waitForTimeout(500);
   out.flounderRegion = await p.locator('#spots .spot').count();
+  // Artificial reefs layer (display only): how many reef markers are on the map.
+  out.reefs = await p.evaluate(() => window.__bpReefs ? window.__bpReefs.n : null);
   // Latest satellite overlay (display only): offered when data/satellite.json has a pass; turn it on and count tiles.
   out.satellite = await p.evaluate(() => window.__bpSat ? { label: window.__bpSat.label, ids: window.__bpSat.pass.ids.length } : null);
   if (out.satellite) {

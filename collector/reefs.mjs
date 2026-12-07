@@ -1,0 +1,80 @@
+// Artificial reefs and fish habitat structures for the "Artificial reefs" map layer. DISPLAY ONLY (DJ, Dec 7):
+// nothing here feeds the spot finder or the score. Using them as scored structure is a separate call for DJ.
+// Source: TPWD Texas_Fish_Habitat_Structures (public ArcGIS feature service). Writes site/data/reefs.json:
+// one point per site inside the region, with the name, kind and year the layer carries.
+import { readFile, writeFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const TPWD = 'https://services1.arcgis.com/1mtXwieMId59thmg/ArcGIS/rest/services';
+export const REEF_SERVICE = `${TPWD}/Texas_Fish_Habitat_Structures/FeatureServer`;
+
+// The layer's field names are not documented, so pick them by pattern (first match wins).
+const pick = (attrs, res) => {
+  for (const re of res) {
+    const k = Object.keys(attrs).find((x) => re.test(x) && attrs[x] != null && String(attrs[x]).trim() !== '');
+    if (k) return { k, v: attrs[k] };
+  }
+  return null;
+};
+const NAME = [/^(site_?)?name$/i, /reef_?name/i, /site_?name/i, /name/i, /^site$/i, /label/i];
+const KIND = [/material/i, /^type$/i, /struct.*type/i, /type/i, /category/i, /class/i];
+const YEAR = [/year/i, /deploy/i, /date/i];
+const DEPTH = [/depth/i];
+
+// One representative point for any Esri geometry (point, multipoint, line or polygon): the mean of its vertices.
+export function repPoint(g) {
+  if (!g) return null;
+  if (isFinite(g.x) && isFinite(g.y)) return [g.y, g.x];
+  const pts = (g.points || []).concat(...(g.paths || []), ...(g.rings || []));
+  if (!pts.length) return null;
+  const lng = pts.reduce((a, p) => a + p[0], 0) / pts.length, lat = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+  return [lat, lng];
+}
+
+// features: Esri JSON features; bounds [[s, w], [n, e]]. Returns [{ lat, lng, name, kind, year, depth, layer }].
+export function toReefs(features, bounds, layerName) {
+  const [[s, w], [n, e]] = bounds, out = [];
+  for (const f of features || []) {
+    const p = repPoint(f.geometry); if (!p) continue;
+    const [lat, lng] = p; if (lat < s || lat > n || lng < w || lng > e) continue;
+    const a = f.attributes || {}, nm = pick(a, NAME), kd = pick(a, KIND), yr = pick(a, YEAR), dp = pick(a, DEPTH);
+    let year = yr ? yr.v : null;
+    if (typeof year === 'number' && year > 3e9) year = new Date(year).getUTCFullYear(); // epoch ms date field
+    out.push({ lat: Math.round(lat * 1e5) / 1e5, lng: Math.round(lng * 1e5) / 1e5, name: nm ? String(nm.v).trim() : null, kind: kd ? String(kd.v).trim() : null, year: year == null ? null : String(year).trim(), depth: dp ? String(dp.v).trim() : null, layer: layerName || null });
+  }
+  return out;
+}
+
+const getJson = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`HTTP ${r.status}`); const j = await r.json(); if (j.error) throw new Error(j.error.message || 'service error'); return j; };
+
+async function main() {
+  const cfg = JSON.parse(await readFile(resolve(ROOT, 'site/config.json'), 'utf8'));
+  const [[s, w], [n, e]] = cfg.region.bounds;
+  const out = { generated: new Date().toISOString(), source: REEF_SERVICE, note: 'Display only. Not used by the spot finder or the score.', reefs: [], problem: null };
+  // Discovery log: other TPWD services with "reef" in the name, so new reef layers can be spotted in the run log.
+  try { const d = await getJson(`${TPWD}?f=json`); console.log('  TPWD services matching reef: ' + ((d.services || []).map((x) => x.name).filter((x) => /reef|habitat_struct/i.test(x)).join(', ') || 'none')); } catch (err) { console.log('  TPWD service list: ' + err.message); }
+  try {
+    const meta = await getJson(`${REEF_SERVICE}?f=json`), layers = meta.layers || [];
+    for (const L of layers) {
+      const lm = await getJson(`${REEF_SERVICE}/${L.id}?f=json`);
+      console.log(`  layer ${L.id} "${L.name}" (${lm.geometryType}): fields ${(lm.fields || []).map((f) => f.name).join(', ')}`);
+      let offset = 0, got = [];
+      for (;;) {
+        const q = new URLSearchParams({ where: '1=1', geometry: `${w},${s},${e},${n}`, geometryType: 'esriGeometryEnvelope', inSR: '4326', outSR: '4326', spatialRel: 'esriSpatialRelIntersects', outFields: '*', returnGeometry: 'true', geometryPrecision: '5', resultOffset: String(offset), resultRecordCount: '1000', f: 'json' });
+        const j = await getJson(`${REEF_SERVICE}/${L.id}/query?${q}`);
+        got = got.concat(j.features || []); offset += (j.features || []).length;
+        if (!j.exceededTransferLimit || !(j.features || []).length) break;
+      }
+      const r = toReefs(got, cfg.region.bounds, L.name);
+      if (got[0]) console.log(`  sample attributes: ${JSON.stringify(got[0].attributes).slice(0, 400)}`);
+      console.log(`  layer ${L.id}: ${got.length} features in the region box, ${r.length} kept`);
+      out.reefs.push(...r);
+    }
+    if (!out.reefs.length) out.problem = 'No artificial reef sites returned inside the region';
+  } catch (err) { out.problem = `Artificial reefs: ${err.message}`; }
+  await writeFile(resolve(ROOT, 'site/data/reefs.json'), JSON.stringify(out, null, 1));
+  console.log(`reefs: ${out.reefs.length} sites` + (out.problem ? ` (${out.problem})` : '') + '; ' + out.reefs.slice(0, 15).map((x) => `${x.name || '?'} [${x.kind || '?'}] @${x.lat},${x.lng}`).join(' | '));
+}
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

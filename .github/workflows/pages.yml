@@ -87,6 +87,8 @@ jobs:
             echo "snapshot: push raced, retrying"; sleep $((i * 5))
           done
           exit 1
+      - name: Artificial reefs (TPWD fish habitat structures, display only)
+        run: node collector/reefs.mjs
       - name: Latest satellite pass (Sentinel-2, display only)
         run: node collector/satellite.mjs
       - uses: actions/configure-pages@v5
