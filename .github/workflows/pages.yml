@@ -53,8 +53,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .cache/candidates.json
-          key: candidates-v15-${{ steps.week.outputs.w }}
-          restore-keys: candidates-v15-
+          key: candidates-v16-${{ steps.week.outputs.w }}
+          restore-keys: candidates-v16-
       - name: Python raster reader for NOAA BlueTopo depth (used only when the weekly spot cache is rebuilt)
         run: pip install --quiet --disable-pip-version-check rasterio
       - name: Spot generator (suggested spots from habitat maps, refreshed weekly)
