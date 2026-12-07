@@ -1,0 +1,67 @@
+name: Forecast check (daily)
+
+# DJ, Dec 7 2026: for 30 days, compare each day's forecasts (saved hourly by the Collect and deploy run as
+# "forecast-archive" artifacts) with what NOAA gauges and airports measured. Writes snapshots/forecast-check/
+# scorecard.csv + SUMMARY.md on main. The scripts stop on their own after Jan 7, 2027.
+on:
+  schedule:
+    - cron: '30 11 * * *'   # 05:30 CST, after the previous day is fully measured
+  workflow_dispatch:
+    inputs:
+      date:
+        description: 'Day to check (YYYY-MM-DD, local). Blank = yesterday.'
+        required: false
+
+permissions:
+  contents: write   # commits snapshots/forecast-check to main
+  actions: read     # reads the saved forecast artifacts
+
+concurrency:
+  group: forecast-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      R: ${{ github.repository }}
+      DAY: ${{ github.event.inputs.date }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download saved forecasts (last 9 days)
+        run: |
+          mkdir -p .cache/fa
+          since=$(date -u -d '9 days ago' +%FT%TZ)
+          for p in 1 2 3 4; do
+            gh api "repos/$R/actions/artifacts?name=forecast-archive&per_page=100&page=$p" --jq ".artifacts[] | select(.expired==false and .created_at >= \"$since\") | .id"
+          done | sort -u > /tmp/ids
+          echo "artifacts: $(wc -l < /tmp/ids)"
+          while read id; do
+            gh api "repos/$R/actions/artifacts/$id/zip" > /tmp/a.zip && unzip -q -o /tmp/a.zip -d ".cache/fa/$id" || echo "skip $id"
+          done < /tmp/ids
+          echo "forecast files: $(find .cache/fa -name '*.json' | wc -l)"
+      - name: Compare with NOAA gauges and airports, commit the scorecard to main
+        run: |
+          set -e
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email '41898283+github-actions[bot]@users.noreply.github.com'
+          for i in 1 2 3; do
+            git fetch --depth 1 origin main
+            rm -rf /tmp/wt; git worktree prune
+            git worktree add --detach /tmp/wt FETCH_HEAD
+            node collector/forecast-check.mjs --archives .cache/fa ${DAY:+--date $DAY} --out /tmp/wt/snapshots/forecast-check
+            git -C /tmp/wt add snapshots/forecast-check 2>/dev/null || true
+            if git -C /tmp/wt diff --cached --quiet; then echo "forecast check: nothing to commit"; exit 0; fi
+            git -C /tmp/wt commit -q -m "Forecast check (${DAY:-$(TZ=America/Chicago date -d yesterday +%F)})"
+            if git -C /tmp/wt push origin HEAD:main; then exit 0; fi
+            echo "forecast check: push raced, retrying"; sleep $((i * 5))
+          done
+          exit 1
+      - name: Summary
+        if: always()
+        run: cat /tmp/wt/snapshots/forecast-check/SUMMARY.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true

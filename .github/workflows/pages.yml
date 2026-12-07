@@ -34,11 +34,11 @@ jobs:
         run: echo "ids=$(node collector/merge-regions.mjs --list)" >> "$GITHUB_OUTPUT"
   spots:
     # Weekly shoreline + spot rebuild, one job per region (coast expansion Phase 0, DJ Dec 7), so each region has its own
-    # 15 min limit and a failed region never blanks the others. Cached per region and ISO week: on most hourly runs this
+    # 20 min limit and a failed region never blanks the others. Cached per region and ISO week: on most hourly runs this
     # only restores the cache and hands the files to the build job. One region at a time to go easy on Overpass.
     needs: regions
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20   # the upper region alone takes 7-12 min on a full rebuild
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -65,8 +65,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .cache/${{ matrix.region }}/candidates.json
-          key: candidates-v17-${{ matrix.region }}-${{ steps.week.outputs.w }}
-          restore-keys: candidates-v17-${{ matrix.region }}-
+          key: candidates-v18-${{ matrix.region }}-${{ steps.week.outputs.w }}
+          restore-keys: candidates-v18-${{ matrix.region }}-
       - name: Python raster reader for NOAA BlueTopo depth (only when the weekly spot cache is rebuilt)
         if: steps.cand.outputs.cache-hit != 'true'
         run: pip install --quiet --disable-pip-version-check rasterio
@@ -125,6 +125,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node collector/alert.mjs
+      - name: Save this forecast for the 30-day accuracy check (stops after Jan 7, 2027; never blocks the deploy)
+        id: farchive
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        run: node collector/forecast-archive.mjs .cache/forecast-archive
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' && steps.farchive.outcome == 'success'
+        continue-on-error: true
+        with:
+          name: forecast-archive
+          path: .cache/forecast-archive/
+          retention-days: 35
+          if-no-files-found: ignore
       - name: Snapshot suggested spots to snapshots/ (commits only when the spot list changes)
         # Lets the spot list be reviewed from the repo. Never blocks the deploy: any failure here is ignored.
         if: github.ref == 'refs/heads/main'
@@ -145,6 +158,8 @@ jobs:
             echo "snapshot: push raced, retrying"; sleep $((i * 5))
           done
           exit 1
+      - name: Artificial reefs (TPWD in-bay oyster reef sites, map layer)
+        run: node collector/reefs.mjs
       - name: Latest satellite pass (Sentinel-2, display only)
         run: node collector/satellite.mjs
       - uses: actions/configure-pages@v5

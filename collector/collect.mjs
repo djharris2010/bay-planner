@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import {
   flowStats, currentEvents, dailyMeans, flounderRunStart,
   localDate, localMidnightMs, nearestStations, nwsToHourly, coopsHilo, projectWater, round1, round2, parseRamps,
-  waterLevelOffset, pressureToHourly, frontLines
+  waterLevelOffset, pressureToHourly, frontLines, applyTideOffset, localStampToH
 } from './lib.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -236,6 +236,13 @@ async function main() {
       } catch { /* next gauge */ }
     }
     if (!a.waterLevel) a.problems.push('Water level: no gauge with both observations and predictions nearby');
+    // Day-card tide heights = table + the measured offset, fading to zero (config tideOffset.fadeHours, default 48).
+    const fadeH = config.tideOffset && Number.isFinite(config.tideOffset.fadeHours) ? config.tideOffset.fadeHours : 48;
+    if (a.waterLevel && a.tides && a.tides.length && fadeH > 0) {
+      const atH = localStampToH(a.waterLevel.t, startDate);
+      a.tides = applyTideOffset(a.tides, a.waterLevel.offsetFt, atH, fadeH);
+      a.tideOffset = { ft: a.waterLevel.offsetFt, atH: round2(atH), fadeHours: fadeH, station: a.waterLevel.station };
+    }
     for (const id of [a.waterLevel && a.waterLevel.station, ...a.nearbyStations.filter((s) => s.waterLevel).slice(0, 3).map((s) => s.id)].filter(Boolean)) {
       try { const b = await barometerAt(id); const meta = a.nearbyStations.find((s) => s.id === id) || {}; a.barometer = { station: id, stationName: meta.name || null, ...b }; break; } catch { /* next */ }
     }

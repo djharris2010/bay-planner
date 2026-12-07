@@ -210,6 +210,18 @@ export function waterLevelOffset(obs, pred, n = 10) {
   return { t: end.t, observedFt: round2(end.o), predictedFt: round2(end.p), offsetFt: round2(off), points: last.length };
 }
 
+/* Tide table + measured offset (DJ, Dec 7 2026). The live gap between measured water and the table (wind setup or
+ * blow-out) is added to each high/low, full strength up to the time it was measured, then fading linearly to zero over
+ * fadeHours (a front or wind shift usually resets it). Keeps the table value as ftTable. tides: [{h, type, ft, t}]. */
+export function applyTideOffset(tides, offsetFt, atH, fadeHours = 48) {
+  if (!Array.isArray(tides) || !Number.isFinite(offsetFt) || !Number.isFinite(atH) || !(fadeHours > 0)) return tides;
+  return tides.map((e) => {
+    const w = Math.max(0, Math.min(1, 1 - Math.max(0, e.h - atH) / fadeHours));
+    const add = round2(offsetFt * w);
+    return { ...e, ftTable: e.ft, offsetFt: add, ft: round2(e.ft + add) };
+  });
+}
+
 /* ---------- Open-Meteo hourly pressure (hPa) onto the engine's hour grid ---------- */
 // om: one location's response with hourly.time (unix s) and hourly.pressure_msl.
 export function pressureToHourly(om, startMs, nHours) {
