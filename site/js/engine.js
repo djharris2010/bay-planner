@@ -546,67 +546,70 @@
     ]
   };
   function research(spot, c, species) {
-    const notes = []; let m = 1;
-    const add = (mult, t) => { if (mult === 1) return; m *= mult; notes.push({ k: 'research', t, neg: mult < 1 }); };
-    if (!c.month) return { mult: 1, notes };
+    // Each rule names the factor it is about (DJ, Dec 7: fold the bonuses into the factors instead of multiplying the
+    // total). adj[factor] collects the rule strengths; scoreSpot applies them with adjustFactor. mult is the old
+    // product, kept only as a summary of the rules' net push.
+    const notes = [], adj = {}; let m = 1;
+    const add = (factor, mult, t) => { if (mult === 1) return; m *= mult; (adj[factor] = adj[factor] || []).push(mult); notes.push({ k: 'research', t, neg: mult < 1, factor }); };
+    if (!c.month) return { mult: 1, adj, notes };
     const mo = c.month, dom = c.dom || 1, type = spot.type, pass = spot.passMi;
     const deep = spot.depthDeepFt || 0, nearPass = (mi) => pass != null && pass <= mi;
     // P2 season
     const row = (SEASON[species] || []).find((r) => r.months.indexOf(mo) >= 0);
-    if (row && row.mult[type]) add(row.mult[type], row.why);
+    if (row && row.mult[type]) add('species', row.mult[type], row.why);
     if (species === 'trout') {
       // Q1 dusk spawn window, Apr-Sep: deep channel edges and deep grass-bed edges.
-      if (mo >= 4 && mo <= 9 && c.duskOverlap && ((type === 'cut' && deep >= 6) || (type === 'flat_edge' && spot.bottom === 'grass' && deep >= 4))) add(1.15, 'Dusk spawn window: trout gather on deep channel and grass-bed edges from an hour before sunset.');
+      if (mo >= 4 && mo <= 9 && c.duskOverlap && ((type === 'cut' && deep >= 6) || (type === 'flat_edge' && spot.bottom === 'grass' && deep >= 4))) add('species', 1.15, 'Dusk spawn window: trout gather on deep channel and grass-bed edges from an hour before sunset.');
       // Q2 front timing
       const sse = c.windFromDeg >= 90 && c.windFromDeg <= 200;
-      if (c.hoursToFront != null && c.hoursToFront <= 24 && sse && c.windMph >= 8 && c.pressureTrend === 'falling') add(1.1, 'Ahead of the front: south wind building and pressure falling, a strong trout bite window.');
+      if (c.hoursToFront != null && c.hoursToFront <= 24 && sse && c.windMph >= 8 && c.pressureTrend === 'falling') add('front', 1.1, 'Ahead of the front: south wind building and pressure falling, a strong trout bite window.');
       else if (c.hoursSinceFront != null && c.hoursSinceFront <= 48 && !(c.hoursSinceFront > 24 && c.pressureTrend === 'steady' && c.tideStage === 'rising')) {
-        if (type === 'flat_edge') add(0.85, 'Day 1-2 after the front: open flats go slow.');
-        else if ((type === 'cut' || type === 'lee_pocket' || type === 'shell_edge') && deep >= 5) add(1.05, 'Day 1-2 after the front: deep dark edges next to shallow warm-up water.');
+        if (type === 'flat_edge') add('front', 0.85, 'Day 1-2 after the front: open flats go slow.');
+        else if ((type === 'cut' || type === 'lee_pocket' || type === 'shell_edge') && deep >= 5) add('front', 1.05, 'Day 1-2 after the front: deep dark edges next to shallow warm-up water.');
       }
     }
     if (species === 'redfish') {
       // P8 below 59 F: weight shifts from flats to drains, bayou bends and lee pockets.
       if (c.waterF != null && c.waterF < 59) {
-        if (type === 'flat_edge') add(0.9, 'Water under 59 F: redfish leave the open flats for deeper refuge.');
-        if (type === 'drain_mouth' || type === 'lee_pocket' || type === 'cut') add(1.1, 'Water under 59 F: redfish move to drains, bayou bends and lee pockets.');
+        if (type === 'flat_edge') add('species', 0.9, 'Water under 59 F: redfish leave the open flats for deeper refuge.');
+        if (type === 'drain_mouth' || type === 'lee_pocket' || type === 'cut') add('species', 1.1, 'Water under 59 F: redfish move to drains, bayou bends and lee pockets.');
       }
       // Q4 winter warm-up and blowout
-      if (c.sunnyWarmDays >= 3 && (type === 'flat_edge' || type === 'lee_pocket') && (spot.bottom === 'mud' || spot.bottom === 'grass')) add(1.1, `${c.sunnyWarmDays} sunny days in the 70s since the front: redfish slide onto dark mud and grass flats.`);
+      if (c.sunnyWarmDays >= 3 && (type === 'flat_edge' || type === 'lee_pocket') && (spot.bottom === 'mud' || spot.bottom === 'grass')) add('thermal', 1.1, `${c.sunnyWarmDays} sunny days in the 70s since the front: redfish slide onto dark mud and grass flats.`);
       if (c.phase === 'post' && c.windMph >= 18 && (c.windFromDeg >= 290 || c.windFromDeg <= 70)) {
-        if (type === 'cut' || type === 'lee_pocket') add(1.1, 'Hard-front blowout: guts and deep bayou shelves.');
-        if (type === 'flat_edge') add(0.9, 'Hard-front blowout: flats drain out.');
+        if (type === 'cut' || type === 'lee_pocket') add('depth', 1.1, 'Hard-front blowout: guts and deep bayou shelves.');
+        if (type === 'flat_edge') add('depth', 0.9, 'Hard-front blowout: flats drain out.');
       }
       // Q6 bull reds Sep-Oct at dusk; slot reds on flats late Oct
-      if ((mo === 9 || mo === 10) && c.duskOverlap && (type === 'structure' || ((type === 'cut' || type === 'point') && nearPass(5)))) add(1.15, 'Bull red dusk window at the jetties and pass channels (Sep-Oct).');
-      if (mo === 10 && dom >= 15 && type === 'flat_edge') add(1.05, 'Late October: slot reds on flats along shrimp and mullet routes out of marsh drains.');
+      if ((mo === 9 || mo === 10) && c.duskOverlap && (type === 'structure' || ((type === 'cut' || type === 'point') && nearPass(5)))) add('species', 1.15, 'Bull red dusk window at the jetties and pass channels (Sep-Oct).');
+      if (mo === 10 && dom >= 15 && type === 'flat_edge') add('forage', 1.05, 'Late October: slot reds on flats along shrimp and mullet routes out of marsh drains.');
     }
     if (species === 'flounder' && (type === 'cut' || type === 'structure')) {
       // P1 + Q7: fall run from the first front with a 7 F water drop after Oct 1, through Jan 31; closer to a pass ranks higher.
-      if (c.flounderRun === 'on' && pass != null) add(1 + 0.25 * clamp(1 - pass / 15), `Fall run is on: flounder funnel through channels toward the passes (${pass.toFixed(1)} mi to the nearest pass).`);
+      if (c.flounderRun === 'on' && pass != null) add('species', 1 + 0.25 * clamp(1 - pass / 15), `Fall run is on: flounder funnel through channels toward the passes (${pass.toFixed(1)} mi to the nearest pass).`);
     }
     if (species === 'drum') {
       // Q5: extra mid-bay reef weight Mar-Jun (P6's Feb-Mar channel and jetty boost is in the season table).
-      if (mo >= 3 && mo <= 6 && midBay(spot)) add(1.1, 'Mar-Jun: black drum work mid-bay oyster reefs.');
+      if (mo >= 3 && mo <= 6 && midBay(spot)) add('species', 1.1, 'Mar-Jun: black drum work mid-bay oyster reefs.');
     }
     if (species === 'sheepshead' && mo >= 2 && mo <= 4) {
       // P7 jetty and pass boost; Q10 three days after an early-spring warm front.
-      if (type === 'cut' && nearPass(3)) add(1.1, 'Feb-Apr: sheepshead gather at the passes to spawn.');
-      if ((type === 'structure' || nearPass(3)) && c.phase === 'warming') add(1.1, 'Days after an early-spring warm-up: sheepshead stack on the jetties.');
+      if (type === 'cut' && nearPass(3)) add('species', 1.1, 'Feb-Apr: sheepshead gather at the passes to spawn.');
+      if ((type === 'structure' || nearPass(3)) && c.phase === 'warming') add('front', 1.1, 'Days after an early-spring warm-up: sheepshead stack on the jetties.');
     }
     // Q3 Galveston bay choice by tide type (zone preference only; P5 highlight unchanged).
     if (c.tideChanges != null && c.zone) {
-      if (c.tideChanges >= 4 && ['west_bay', 'bolivar_east', 'lower_gb'].indexOf(c.zone) >= 0) add(1.05, 'Four-tide day: a guide rule favors West Bay, East Bay and the lower bay.');
-      if (c.tideChanges === 2 && c.zone === 'upper_gb') add(1.05, 'Two-tide day: a guide rule favors the upper bay.');
-      if (c.tideChanges <= 1 && c.zone === 'trinity') add(1.05, 'One long tide: a guide rule favors Trinity Bay.');
+      if (c.tideChanges >= 4 && ['west_bay', 'bolivar_east', 'lower_gb'].indexOf(c.zone) >= 0) add('tide', 1.05, 'Four-tide day: a guide rule favors West Bay, East Bay and the lower bay.');
+      if (c.tideChanges === 2 && c.zone === 'upper_gb') add('tide', 1.05, 'Two-tide day: a guide rule favors the upper bay.');
+      if (c.tideChanges <= 1 && c.zone === 'trinity') add('tide', 1.05, 'One long tide: a guide rule favors Trinity Bay.');
     }
     // Q9 bait calendar (light nudge; not for sheepshead, which graze structure).
     if (species !== 'sheepshead') {
-      if (inRange(mo, dom, [5, 20], [7, 31]) && (type === 'drain_mouth' || type === 'cut') && c.tideStage === 'falling') add(1.05, 'Brown shrimp run: falling tide pulls them out of the marsh drains.');
-      if (inRange(mo, dom, [10, 15], [11, 25]) && (c.zone === 'bolivar_east' || c.zone === 'trinity') && type === 'cut' && (c.phase === 'post' || c.phase === 'warming')) add(1.05, 'White shrimp leave the marsh after fronts: open bay off the marsh cuts.');
-      if (inRange(mo, dom, [10, 20], [12, 31]) && (type === 'point' || type === 'structure' || (type === 'cut' && nearPass(5)))) add(1.05, 'Mullet run: shorelines and passes.');
+      if (inRange(mo, dom, [5, 20], [7, 31]) && (type === 'drain_mouth' || type === 'cut') && c.tideStage === 'falling') add('forage', 1.05, 'Brown shrimp run: falling tide pulls them out of the marsh drains.');
+      if (inRange(mo, dom, [10, 15], [11, 25]) && (c.zone === 'bolivar_east' || c.zone === 'trinity') && type === 'cut' && (c.phase === 'post' || c.phase === 'warming')) add('forage', 1.05, 'White shrimp leave the marsh after fronts: open bay off the marsh cuts.');
+      if (inRange(mo, dom, [10, 20], [12, 31]) && (type === 'point' || type === 'structure' || (type === 'cut' && nearPass(5)))) add('forage', 1.05, 'Mullet run: shorelines and passes.');
     }
-    return { mult: clamp(m, 0.7, 1.35), notes };
+    return { mult: m, adj, notes };
   }
 
   // Q9 bait calendar, shown as a line (approximate dates from the research doc; the score nudge is in research()).
@@ -626,9 +629,24 @@
     return { ok: dark && calm && level !== false, dark, calm, level, windMph: w, illum };
   }
 
+  /* A rule boost closes part of the factor's gap to 1: the share is 2x the old bonus (a 1.15 rule closes 30% of
+   * the gap, capped at all of it). A penalty scales the factor down (0.9 -> x0.9). The factor stays in 0-1, so the
+   * weighted total can never pass 100 and nothing is cut off. */
+  function adjustFactor(v, mult) {
+    if (v == null) return v;
+    if (mult >= 1) return clamp(v + (1 - v) * Math.min(1, 2 * (mult - 1)));
+    return clamp(v * mult);
+  }
   function scoreSpot(spot, cond, config, bias) {
     const cfg = config || DEFAULT_CONFIG;
     const { f, x } = factors(spot, cond, cfg);
+    const rs0 = research(spot, cond, cfg.species || 'redfish');
+    const adj = Object.assign({}, rs0.adj);
+    // Your thumbs and logged results by spot type (typeBias, 0.85-1.15) move species fit like a rule does.
+    if (bias && bias[spot.type] && bias[spot.type].mult !== 1) adj.species = (adj.species || []).concat([bias[spot.type].mult]);
+    const before = Object.assign({}, f);
+    Object.keys(adj).forEach((k) => { if (f[k] != null) f[k] = adj[k].reduce((v, mm) => adjustFactor(v, mm), f[k]); });
+    x.adjusted = Object.keys(adj).filter((k) => before[k] != null).map((k) => ({ factor: k, from: before[k], to: f[k] }));
     const W = cfg.weights;
     const used = Object.keys(W).filter((k) => f[k] != null);
     const sumW = used.reduce((s, k) => s + W[k], 0) || 1;
@@ -639,9 +657,9 @@
       parts[k] = { value: f[k], weight: W[k], points: (W[k] * f[k] / sumW) * 100 };
       raw += parts[k].points;
     });
-    const rs = research(spot, cond, cfg.species || 'redfish');
-    const mult = (bias && bias[spot.type] ? bias[spot.type].mult : 1) * rs.mult;
-    const score = clamp((raw * mult) / 100) * 100;
+    const rs = rs0;
+    const mult = 1; // no multiplier on the total any more; rules and your results move their factor instead
+    const score = clamp(raw / 100) * 100;
     const age = Math.max(0, cfg.year - spot.vintage);
     const conf = clamp(1 - 0.08 * cond.horizonDays - 0.07 * age);
     return {
@@ -769,7 +787,7 @@
   }
 
   return {
-    fetchByDir, frontChecks, sunTimes, moonPhase, baitNote, gigNight, research, speciesFit, fitsSpecies, FIT_MIN, seasonNote,
+    fetchByDir, frontChecks, sunTimes, moonPhase, baitNote, gigNight, research, adjustFactor, speciesFit, fitsSpecies, FIT_MIN, seasonNote,
     DEFAULT_CONFIG, FACTOR_LABELS, TYPE_LABEL, WINDOWS, SPECIES, SPECIES_LIST,
     detectFronts, tideAt, tideDay, buildDays, boatStatus, typeBias,
     scoreSpot, rankSpots, dirName, vecMeanDeg, angDiff
