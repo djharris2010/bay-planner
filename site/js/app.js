@@ -890,13 +890,14 @@
   }
 
   /* Heat zones (DJ, Dec 7): every scored spot in view, binned into screen hexes; each hex takes its best spot's score
-   * for the picked species, day and window, so it is condition-driven, never "habitat = fish". Low hexes stay clear.
+   * for the picked species, day and window, so it is condition-driven, never "habitat = fish". Below the cutoff stays clear.
    * Tap a hex for why it is hot today (the spot's own reasons). */
-  // Color runs from the 40th percentile of scores in view (fair) to the best in view (hot); below that stays clear,
-  // and nothing under HEAT_FLOOR is ever shaded. Judgment calls, to tune with DJ.
-  var HEAT_PX = 14, HEAT_FLOOR = 50, HEAT_LO = 50, HEAT_HI = 90;
+  // Fixed cutoff (DJ, Dec 7): a hex shows only when its best spot is projected hot (score >= heatMin in config, start 70),
+  // so a slow day stays mostly clear. Color steps from the cutoff (teal) to 90+ (coral).
+  var HEAT_PX = 14, HEAT_HI = 90;
+  function heatMin() { return (CONFIG.map && CONFIG.map.heatMin) || 70; }
   function heatColor(v) {
-    var t = Math.max(0, Math.min(1, (v - HEAT_LO) / Math.max(5, HEAT_HI - HEAT_LO)));
+    var lo = heatMin(), t = Math.max(0, Math.min(1, (v - lo) / Math.max(5, HEAT_HI - lo)));
     var stops = [[42, 157, 143], [233, 196, 106], [231, 111, 81]], i = t < 0.5 ? 0 : 1, f = t < 0.5 ? t * 2 : (t - 0.5) * 2;
     var c = stops[i].map(function (a, k) { return Math.round(a + (stops[i + 1][k] - a) * f); });
     return 'rgb(' + c.join(',') + ')';
@@ -916,15 +917,13 @@
       var c = cells[k] || (cells[k] = { best: r, n: 0 });
       c.n++; if (r.score > c.best.score) c.best = r;
     });
-    var vals = Object.keys(cells).map(function (k) { return cells[k].best.score; }).sort(function (a, b) { return a - b; });
-    if (!vals.length) return;
-    HEAT_LO = Math.max(HEAT_FLOOR, vals[Math.floor(vals.length * 0.4)]); HEAT_HI = vals[vals.length - 1];
+    var lo = heatMin();
     Object.keys(cells).forEach(function (k) {
-      var c = cells[k], best = c.best, v = Math.round(best.score); if (v < HEAT_LO) return;
+      var c = cells[k], best = c.best, v = Math.round(best.score); if (v < lo) return;
       var kk = k.split(',').map(Number), cx = W * (kk[0] + kk[1] / 2), cy = 1.5 * R * kk[1];
       var pts = []; for (var i = 0; i < 6; i++) { var a = Math.PI / 180 * (60 * i - 30); pts.push(MAP.unproject([cx + R * Math.cos(a), cy + R * Math.sin(a)], z)); }
       var why = best.why.filter(function (w) { return !w.neg; }).slice(0, 3).map(function (w) { return '<li>' + esc(w.t) + '</li>'; }).join('');
-      L.polygon(pts, { stroke: true, color: heatColor(v), weight: 1, opacity: 0.9, fillColor: heatColor(v), fillOpacity: 0.2 + 0.4 * Math.max(0, Math.min(1, (v - HEAT_LO) / Math.max(5, HEAT_HI - HEAT_LO))), className: 'heathex' })
+      L.polygon(pts, { stroke: true, color: heatColor(v), weight: 1, opacity: 0.9, fillColor: heatColor(v), fillOpacity: 0.25 + 0.35 * Math.max(0, Math.min(1, (v - lo) / Math.max(5, HEAT_HI - lo))), className: 'heathex' })
         .bindTooltip(v + ' &middot; ' + esc(best.spot.name.split(',')[0]), { direction: 'top', sticky: true })
         .bindPopup('<b>' + v + '</b> ' + esc(P.SPECIES[best.species || cfg.species].label.toLowerCase()) + ' &middot; ' + esc(best.spot.name.split(',')[0]) +
           (c.n > 1 ? ' <span class="meta">(best of ' + c.n + ' spots here)</span>' : '') + '<br><b>Why it is hot ' + esc(dayDate(state.day).label) + ' ' + WIN_LABEL[state.win] + ':</b><ul class="heatwhy">' + why + '</ul>', { autoPan: false }) // a pan re-renders the map, which would close the popup
@@ -936,7 +935,7 @@
     if (!MAP) return;
     renderHeat(list);
     var lg = document.getElementById('heatlegend');
-    if (lg) lg.hidden = !MAP.hasLayer(LAY.heat);
+    if (lg) { lg.hidden = !MAP.hasLayer(LAY.heat); var hl = document.getElementById('heatlo'); if (hl) hl.textContent = heatMin(); }
     LAY.spots.clearLayers(); LAY.cands.clearLayers();
     var rank = {}; list.forEach(function (r, i) { rank[r.spot.id] = { i: i + 1, r: r }; });
     SPOTS.forEach(function (s) {

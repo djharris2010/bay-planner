@@ -210,7 +210,9 @@
     "_note": "Bases: chart = NOAA nautical chart (default until an Esri key is set), aerial = USGS NAIP (land only; water shows dark), esri = Esri World Imagery (only when esriApiKey is set; becomes default). The key is public in the page: restrict it to https://djharris2010.github.io/ in the ArcGIS dashboard.",
     "esriKeyExpires": null,
     "_esriKeyExpiresNote": "YYYY-MM-DD from the ArcGIS dashboard (API key > Expiration). The page and the keep-alive workflow warn 30 days ahead. null = not set yet.",
-    "_esriNote": "Display only (Esri terms bar bulk tile export and automated analysis). Never use these tiles in the spot finder. Key: public ArcGIS Location Platform key, Basemaps privilege only."
+    "_esriNote": "Display only (Esri terms bar bulk tile export and automated analysis). Never use these tiles in the spot finder. Key: public ArcGIS Location Platform key, Basemaps privilege only.",
+    "heatMin": 70,
+    "_heatMin": "Heat zones (DJ, Dec 7): a hex shows only when its best spot scores at least this for the picked species, day and window. DJ: start at 70, keep the map uncluttered."
   },
   "stationSearchMiles": 30,
   "_stations": "tideStation / waterTempStation null = auto-pick the nearest NOAA CO-OPS station each run. Set a station id string to pin DJ's pick.",
