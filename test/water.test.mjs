@@ -56,3 +56,10 @@ test('pass pin goes 150 ft off the nearer bank toward the center; narrow pass ge
   assert.ok(Math.abs(m.bankFt - 100) < 1, 'midpoint of a 200 ft gap');
   assert.equal(inLake(idx, 29.055, -95.015), true);
 });
+
+test('a negative lip offset puts the pin inside the cut (narrow cuts, Dec 7)', () => {
+  const lat0 = 29.3, w = ftE(3000), h = ftN(200);
+  const ring = [[lat0, -95.0], [lat0, -95.0 + w / 2], [lat0, -95.0 + w], [lat0 + h, -95.0 + w], [lat0 + h, -95.0 + w / 2], [lat0 + h, -95.0]];
+  const p = channelLip(ring, 1, -30);
+  assert.ok(p.lat > lat0 && Math.abs((p.lat - lat0) * 364000 - 30) < 2, 'pin 30 ft north of the south edge, inside the cut');
+});
