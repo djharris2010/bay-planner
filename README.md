@@ -54,6 +54,8 @@ Each day card shows the number of tide changes, hours of moving water from 06:00
 - **On the page:** suggestions show as their own map layer ("Suggested spots"). Each card lists its basis and sources.
 - **Feedback:** a thumbs-down hides a suggestion. Thumbs-up and thumbs-down verdicts, plus trip-log results, tune the ranking by spot type and species (0.85-1.15 multiplier).
 - **Not yet used:** imagery is not analyzed. Esri is display only, and NAIP and Sentinel-2 analysis is a later step.
+- **Named passes (Dec 7):** `site/config.json` → `namedPasses` is a hand list (Bolivar Roads, San Luis Pass, Cold Pass, Brown Cedar Cut, Matagorda Ship Channel, Pass Cavallo) at USGS GNIS points. They are always suggested, even when OpenStreetMap is down; one within 1 mi of an OSM pass is skipped as a duplicate. Rollover Pass is left out (closed by the GLO in 2020). Edit the list to add or drop a pass.
+- **Snapshots (Dec 7):** after each complete finder run, the deploy commits `snapshots/candidates.json`, `snapshots/candidates.csv` and `snapshots/SUMMARY.md` (counts by zone and type) to `main`, only when the spot list changed. That lets the full list be reviewed from the repo. A failed snapshot never blocks the deploy.
 
 ## What DJ needs to set
 

@@ -223,6 +223,47 @@
       ]
     ]
   },
+  "namedPasses": {
+    "_readme": "Hand-listed passes and cuts the spot finder always suggests (DJ, Dec 7), on top of OpenStreetMap natural=strait. Coordinates are the USGS GNIS feature points (via topozone.com / mytopo.com), so they mark the named channel, not a particular edge. A listed pass within 1 mi of an OSM pass is skipped as a duplicate. Rollover Pass is left out: the GLO closed it in 2020. Mitchell's Cut (Sargent) is left out until a verified point is found (GNIS 'Mitchells Cut' is a different channel near Port O'Connor).",
+    "list": [
+      {
+        "name": "Bolivar Roads",
+        "lat": 29.35051,
+        "lng": -94.75269,
+        "src": "GNIS 1352629"
+      },
+      {
+        "name": "San Luis Pass",
+        "lat": 29.08247,
+        "lng": -95.1216,
+        "src": "GNIS (topozone)"
+      },
+      {
+        "name": "Cold Pass",
+        "lat": 29.06941,
+        "lng": -95.14243,
+        "src": "GNIS 1354746"
+      },
+      {
+        "name": "Brown Cedar Cut",
+        "lat": 28.72915,
+        "lng": -95.69301,
+        "src": "GNIS (topozone)"
+      },
+      {
+        "name": "Matagorda Ship Channel",
+        "lat": 28.435,
+        "lng": -96.33553,
+        "src": "GNIS (topozone)"
+      },
+      {
+        "name": "Pass Cavallo",
+        "lat": 28.37889,
+        "lng": -96.3972,
+        "src": "GNIS 1343640"
+      }
+    ]
+  },
   "scoring": {
     "_note": "Fish behavior only (DJ, Dec 5): access/run distance is not scored. Trout first, then redfish.",
     "speciesOrder": [
