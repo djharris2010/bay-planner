@@ -243,14 +243,6 @@ details.afd li { margin-bottom: 4px; }
 .alerts .alert { background: #fff4e0; color: #5a3300; border-bottom: 1px solid #e6b35c; padding: 6px 12px; font-size: 13px; }
 
 /* Hourly bite curve */
-.curve { margin: 6px 0 2px; }
-.curve-head { font-size: 13px; margin-bottom: 4px; }
-.curve-bars { display: grid; grid-template-columns: repeat(15, minmax(0, 1fr)); gap: 2px; height: 64px; align-items: end; }
-.curve-bars .cb { position: relative; height: 48px; display: flex; align-items: flex-end; border-radius: 3px; }
-.curve-bars .cb i { display: block; width: 100%; background: var(--accent, #2b7bb9); opacity: 0.55; border-radius: 3px 3px 0 0; }
-.curve-bars .cb.inwin { outline: 1px solid var(--accent, #2b7bb9); outline-offset: 1px; }
-.curve-bars .cb.best i { opacity: 1; }
-.curve-bars .cb em { position: absolute; top: 50px; left: 50%; transform: translateX(-50%); font-size: 10px; font-style: normal; opacity: 0.7; }
 
 /* Ramps only when zoomed in (DJ, Dec 7) */
 #map.noramps .launchpin { display: none; }
@@ -261,3 +253,52 @@ details.afd li { margin-bottom: 4px; }
 .bestbite .best-at { font-size: 13px; opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 /* Artificial reefs (DJ, Dec 7): small hollow diamond, distinct from spot pins and ramps */
 .reefpin span { display: block; width: 10px; height: 10px; margin: 2px; transform: rotate(45deg); background: rgba(255,255,255,.25); border: 2px solid #ff7a59; box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
+
+/* Spot card timeline (DJ, Dec 7): spot score ring, best window or "steady", one chart for tide + bite + sun, Basic/Detail */
+.curve { margin: 10px 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.tl-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.tl-id { display: flex; flex-direction: column; min-width: 0; }
+.tl-name { font: 700 18px/1.15 var(--f-display); }
+.tl-sub, .tl-rank { font-size: 12px; color: var(--ink-2); }
+.tl-rank { margin-top: 2px; }
+.tl-ring { flex: none; width: 56px; height: 56px; border-radius: 50%; border: 3px solid var(--accent); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.tl-ring b { font: 700 21px/1 var(--f-display); }
+.tl-ring small { font-size: 9px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-2); }
+.tl-best { margin: 10px 0 6px; padding: 8px 10px; border-left: 3px solid var(--go); border-radius: 8px; background: var(--bg); }
+.tl-best.steady { border-left-color: var(--accent); }
+.tl-best .bt { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
+.tl-best p { margin: 3px 0 0; font-size: 12.5px; color: var(--ink-2); line-height: 1.4; }
+.tl-best .chip { font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 10px; white-space: nowrap; }
+.tl-best .chip.go { background: var(--go-soft); color: var(--go); }
+.tl-best .chip.dip { background: var(--caution-soft); color: var(--caution); }
+.tl-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.tl-svg text { font-family: var(--f-data); font-size: 9.5px; }
+.tl-svg .night { fill: var(--ink); opacity: .07; }
+.tl-svg .bestband { fill: var(--go); opacity: .12; }
+.tl-svg .cb { fill: var(--accent); opacity: .45; cursor: pointer; }
+.tl-svg .cb.best { fill: var(--go); opacity: .9; }
+.tl-svg .cb.dip { fill: var(--caution); opacity: .55; }
+.tl-svg .tidefill { fill: var(--accent); opacity: .16; }
+.tl-svg .tideline { fill: none; stroke: var(--ink); stroke-width: 2; }
+.tl-svg .tev { fill: var(--accent); stroke: var(--panel); stroke-width: 2; }
+.tl-svg .evl { fill: var(--ink); paint-order: stroke; stroke: var(--panel); stroke-width: 3px; }
+.tl-svg .sunl { stroke: var(--caution); stroke-dasharray: 2 3; }
+.tl-svg .sunt { fill: var(--caution); }
+.tl-svg .ax { fill: var(--ink-2); }
+.tl-svg .base { stroke: var(--line); }
+.tl-svg .warr { fill: var(--ink-2); } .tl-svg .warr.hot { fill: var(--caution); }
+.tl-svg .wn { fill: var(--ink-2); } .tl-svg .wn.hot { fill: var(--caution); }
+.tl-svg .pl { fill: var(--sp-violet); } .tl-svg .pline { fill: none; stroke: var(--sp-violet); stroke-width: 1.6; }
+.tl-svg .tl2 { fill: var(--sp-orange); } .tl-svg .aline { fill: none; stroke: var(--sp-orange); stroke-width: 1.6; }
+.tl-tap { min-height: 1.2em; margin: 2px 0 0; font-size: 11.5px; color: var(--ink-2); }
+.tl-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: var(--ink-2); margin: 2px 0 6px; }
+.tl-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; background: var(--accent); opacity: .6; }
+.tl-legend i.best { background: var(--go); opacity: .9; } .tl-legend i.dip { background: var(--caution); }
+.tl-legend i.ll { height: 2px; background: var(--ink); opacity: 1; vertical-align: 3px; }
+.tl-strip { border-top: 1px solid var(--line); padding-top: 6px; }
+.tl-k { display: block; font-size: 11px; color: var(--ink-2); margin-bottom: 2px; }
+.tl-foot { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--ink-2); margin-top: 8px; }
+.tl-tog { display: flex; width: 170px; margin: 10px auto 0; padding: 3px; border-radius: 16px; background: var(--bg); border: 1px solid var(--line); }
+.tl-tog button { flex: 1; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: 13px; padding: 4px 0; border-radius: 13px; cursor: pointer; }
+.tl-tog button[aria-pressed="true"] { background: var(--ink); color: var(--panel); font-weight: 600; }
+.day .dscore { display: block; font: 700 22px/1.05 var(--f-display); margin: 2px 0; }

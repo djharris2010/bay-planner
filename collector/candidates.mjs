@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell } from './lib.mjs';
 import { overpass } from './overpass.mjs';
-import { buildWaterIndex, fixPin, checkPoint, channelLip, passEdge, inLake, BANK_FT, MAX_MOVE_FT } from './water.mjs';
+import { buildWaterIndex, fixPin, checkPoint, channelLip, passEdge, inLake, findNarrows, BANK_FT, MAX_MOVE_FT } from './water.mjs';
 import { DEM_SOURCE, BLUETOPO_SOURCE, ringPoints, depthsFromRing, datumStations, nearestDatum, sampleNavd, bluetopoSample, surveyLabel } from './dem.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -322,6 +322,39 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
       }
       sources.named_passes = { label: 'Named passes and cuts (hand list, USGS GNIS points)', url: 'https://www.usgs.gov/tools/geographic-names-information-system-gnis', features: nNamed, year: 'GNIS' };
     } catch (e) { problems.push(`Named passes: ${e.message}`); }
+    // Narrows (DJ, Dec 7, option C: the Taylor Lake inlet at NASA Pkwy was missed): pinch points found from the water
+    // outline itself, so lake inlets and cuts between islands show up without an OSM tag. Scored as a cut with full
+    // current, like a pass. Capped at 2 per 5-mile cell (most open on both ends first); skipped near a pass, in the
+    // Houston Ship Channel box, in the open Gulf, or over 20 mi from a zone center.
+    if (WATER) try {
+      const t0 = Date.now(), NF = (cfg.finderFilters && cfg.finderFilters.narrows) || {};
+      const { narrows, stats } = findNarrows(WATER, NF);
+      const hsc = ((cfg.finderFilters && cfg.finderFilters.channel) || {}).shipChannelAboveMorgansPoint;
+      // DJ, Dec 7 (middle ground): only sharp pinches (5x contrast), 1 per 5-mile cell, and current scales with the
+      // pinch: 5x scores like a channel edge (drain 0.5), 15x and up like a pass (drain 1). Judgment calls, not sourced.
+      const MIN_CONTRAST = NF.minContrast || 5, PER_CELL = NF.perCell || 1, FULL_AT = NF.fullCurrentContrast || 15;
+      const perCell = {}; let nN = 0;
+      for (const c of narrows.sort((a, b) => b.contrast - a.contrast)) {
+        if (c.contrast < MIN_CONTRAST) continue;
+        if (hsc && c.lat > hsc.aboveLat && c.lng < hsc.westOfLng) continue;
+        if (passes.some((q) => milesBetween([q.lat, q.lng], [c.lat, c.lng]) < 0.5)) continue;
+        const area = zoneOf(cfg, c.lat, c.lng);
+        if (milesBetween([c.lat, c.lng], cfg.areas.find((a) => a.id === area).center) > 20) continue;
+        if ((perCell[cellOf(c.lat, c.lng)] || 0) >= PER_CELL) continue;
+        const edge = passEdge(WATER, c.lat, c.lng, PASS_EDGE_FT), lat = edge ? edge.lat : c.lat, lng = edge ? edge.lng : c.lng;
+        const f16 = P.fetchByDir(lat, lng, shore, 15); if (inGulf(f16)) continue;
+        perCell[cellOf(c.lat, c.lng)] = (perCell[cellOf(c.lat, c.lng)] || 0) + 1; nN++;
+        let d = enc.length ? await depthAt(enc, lat, lng) : null; if (d && d.atM[1] <= 0) d = null;
+        const b = bottomFor(lat, lng);
+        const current = round1(0.5 + 0.5 * Math.min(1, Math.max(0, (c.contrast - MIN_CONTRAST) / (FULL_AT - MIN_CONTRAST))));
+        out.push({ kind: 'narrows', current, lat, lng, area, f16, label: `Narrows (${c.widthFt} ft wide)`, type: 'cut', bottom: b ? b.bottom : 'mixed',
+          depthShallowFt: d ? d.shallowFt : 3, depthDeepFt: d ? d.deepFt : 8, depthKnown: !!d && d.quality === 'chart', depthQuality: d ? d.quality : 'none', vintage: 'weekly', chartFt: d ? [round1(d.atM[0] * M_TO_FT), round1(d.atM[1] * M_TO_FT)] : null,
+          basis: `Water pinches to ${c.widthFt} ft between two wider waters (${c.openFt}+ ft across at both ends, ${c.lenFt} ft end to end), found from the OSM water outline: tide current funnels through here (pinch ${round1(c.contrast)}x, current rated ${current} of 1)` + (edge ? `; pin ${Math.round(edge.bankFt)} ft off the nearer bank` : '') + '; ' + (d ? `NOAA chart band ${ftR(d.atM)} ft` + (d.nearDeepM > d.atM[0] ? `, deepest nearby ${round1(d.nearDeepM * M_TO_FT)} ft` : '') : 'no usable chart depth (placeholder 3-8 ft)'),
+          sources: [{ layer: 'OpenStreetMap water outline (narrows)', date: 'weekly' }].concat(d ? [{ layer: `NOAA ENC ${d.chart} Depth_Area`, date: 'current' }] : []).concat(b ? [{ layer: 'NOAA ENC seabed soundings', date: 'current' }] : []) });
+      }
+      sources.osm_narrows = { label: 'Narrows from the OSM water outline (lake inlets, cuts between islands)', url: 'https://www.openstreetmap.org', features: nN, year: 'weekly' };
+      console.log(`narrows: ${stats.samples} bank samples, ${stats.tried} checked, ${narrows.length} found, ${nN} kept (${Date.now() - t0} ms): ` + out.filter((c) => c.kind === 'narrows').map((c) => `${c.lat.toFixed(4)},${c.lng.toFixed(4)} ${c.label.match(/\d+/)[0]} ft`).join(' | '));
+    } catch (e) { problems.push(`Narrows: ${e.message}`); }
     // Hard structure: jetties, groynes, breakwaters and piers (sheepshead, drum, bull reds, flounder in the fall run).
     // Judgment calls, not sourced: the tip farthest from shore, named and longer ones first, 5 per zone. No Gulf filter,
     // since the pass jetties are the point.
@@ -377,7 +410,7 @@ async function applyDem(out, cfg, problems, sources) {
   // Topobathy veto (DJ, Dec 7): a channel, drain, structure or pass pin that BlueTopo or CUDEM has data for and shows
   // dry at MLLW (a levee, a bank) moves to the nearest wet point on its sampled ring (132-528 ft out) that also passes
   // the OSM water check, or is dropped. No data at the point means unknown: the pin stays.
-  const VETO = /^cand-(channel|drain|structure|pass)-/;
+  const VETO = /^cand-(channel|drain|structure|pass|narrows)-/;
   // Thresholds (Dec 7): older lidar in CUDEM stores bayou water as a flat surface at the survey-day water level, a foot
   // or so above MLLW, so "above MLLW" alone flags real bayous as dry. A pin counts as dry only at DRY_FT or more above
   // MLLW (above any normal high tide: levees, banks), and it may move to a ring point no higher than WATERISH_FT above
@@ -593,14 +626,14 @@ async function main() {
       id: `cand-${c.kind}-${lat.toFixed(4)}-${lng.toFixed(4)}`.replace(/\./g, '_'),
       name: `${c.label}, ${placeName(lat, lng, ramps, zoneName[c.area])}`, lat, lng, type: c.type, bottom: c.bottom,
       depthShallowFt: c.depthShallowFt, depthDeepFt: c.depthDeepFt, depthKnown: c.depthKnown, depthQuality: c.depthQuality, chartFt: c.chartFt,
-      orientationDeg: mx * 22.5, fetchMi: c.f16 ? c.f16[mx] : 3, drain: c.kind === 'drain' ? 1 : c.kind === 'pass' ? 1 : 0.5,
+      orientationDeg: mx * 22.5, fetchMi: c.f16 ? c.f16[mx] : 3, drain: c.kind === 'narrows' ? c.current : c.kind === 'drain' || c.kind === 'pass' ? 1 : 0.5,
       vintage: c.vintage, origin: 'candidate', status: 'unverified', confidence: 'low', basis: c.basis, sources: c.sources
     });
   }
 
   const zc = {}; out.forEach((c) => { const z = zoneOf(cfg, c.lat, c.lng); zc[z] = (zc[z] || 0) + 1; });
   console.log('candidates per zone: ' + Object.entries(zc).map(([k, v]) => k + ' ' + v).join(', '));
-  console.log('upper_gb structure: ' + out.filter((c) => zoneOf(cfg, c.lat, c.lng) === 'upper_gb' && /-(channel|drain|structure|pass)-/.test(c.id)).map((c) => c.name + ' @' + c.lat.toFixed(3) + ',' + c.lng.toFixed(3)).join(' | '));
+  console.log('upper_gb structure: ' + out.filter((c) => zoneOf(cfg, c.lat, c.lng) === 'upper_gb' && /-(channel|drain|structure|pass|narrows)-/.test(c.id)).map((c) => c.name + ' @' + c.lat.toFixed(3) + ',' + c.lng.toFixed(3)).join(' | '));
   out = await waterCheck(out, problems, sources);
   const demStats = await applyDem(out, cfg, problems, sources);
   if (demStats) console.log(`depth: ${demStats.points} points; BlueTopo ${demStats.bluetopo} (${demStats.measured} measured, ${demStats.interpolated} interpolated), CUDEM ${demStats.dem}; inside the charted band (+-1 ft) at ${demStats.agree} of ${demStats.compared} compared`);
@@ -622,7 +655,7 @@ async function main() {
     await mkdir(dirname(cachePath), { recursive: true });
     await writeFile(cachePath, JSON.stringify(doc));
   }
-  console.log(`candidates: ${out.length} (${out.filter((c) => c.type === 'shell_edge').length} reef, ${out.filter((c) => c.type === 'flat_edge').length} grass, ${out.filter((c) => /-channel-/.test(c.id)).length} channel, ${out.filter((c) => /-drain-/.test(c.id)).length} drain, ${out.filter((c) => /-pass-/.test(c.id)).length} pass, ${out.filter((c) => /-structure-/.test(c.id)).length} structure), ${out.filter((c) => c.depthKnown).length} with chart depth, ${out.reduce((n, c) => n + (c.stations ? c.stations.length : 1), 0)} stations; problems: ${problems.join(' | ') || 'none'}`);
+  console.log(`candidates: ${out.length} (${out.filter((c) => c.type === 'shell_edge').length} reef, ${out.filter((c) => c.type === 'flat_edge').length} grass, ${out.filter((c) => /-channel-/.test(c.id)).length} channel, ${out.filter((c) => /-drain-/.test(c.id)).length} drain, ${out.filter((c) => /-pass-/.test(c.id)).length} pass, ${out.filter((c) => /-structure-/.test(c.id)).length} structure, ${out.filter((c) => /-narrows-/.test(c.id)).length} narrows), ${out.filter((c) => c.depthKnown).length} with chart depth, ${out.reduce((n, c) => n + (c.stations ? c.stations.length : 1), 0)} stations; problems: ${problems.join(' | ') || 'none'}`);
   if (!doc.partial) await copyOut();
 }
 async function copyOut() {
