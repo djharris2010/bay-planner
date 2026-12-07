@@ -234,9 +234,12 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
     try {
       // One region-wide query is too heavy for the public servers (XML error page, Dec 7 CI), so pull in ~0.5 deg tiles.
       const [[bs, bw], [bn, be]] = cfg.region.bounds, els = [], seen = new Set(), T = 0.5;
+      const t0 = Date.now();
       for (let a = bs; a < bn; a += T) for (let b = bw; b < be; b += T) {
+        // Time budget so a busy Overpass can't hold the whole run (a CI job hit its 15-min limit): fall back instead.
+        if (Date.now() - t0 > 240000) throw new Error('no-go pull over its 4-min budget');
         const bb = `${a},${b},${Math.min(a + T, bn)},${Math.min(b + T, be)}`;
-        const j = await overpass(`[out:json][timeout:90];(way["landuse"~"^(industrial|port)$"](${bb});relation["landuse"~"^(industrial|port)$"](${bb});way["industrial"="port"](${bb});way["waterway"="dock"](${bb});way["man_made"="quay"](${bb}););out tags geom;`, 'nogo');
+        const j = await overpass(`[out:json][timeout:60];(way["landuse"~"^(industrial|port)$"](${bb});relation["landuse"~"^(industrial|port)$"](${bb});way["industrial"="port"](${bb});way["waterway"="dock"](${bb});way["man_made"="quay"](${bb}););out tags geom;`, 'nogo', 2);
         for (const el of j.elements || []) { const k = el.type + el.id; if (!seen.has(k)) { seen.add(k); els.push(el); } }
       }
       ng = noGoIndex(els); sources.osm_nogo = { label: 'OpenStreetMap industrial and port land, docks and quays (channel no-go areas)', url: 'https://www.openstreetmap.org', features: ng.n, year: 'weekly' };
