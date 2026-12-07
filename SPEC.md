@@ -20,7 +20,7 @@ Live at https://djharris2010.github.io/bay-planner/, refreshed hourly at :17 by 
 | Tide-day highlight | 4-tide days highlighted, hours of moving water, range, north-wind drain note | 1 |
 | Spot finder | Weekly build of suggested spots: reef and grass edges, channel lips, drain mouths, passes, jetties and piers, tidal back lakes. 393 spots in the Dec 7 snapshot | 11-15, 19, 23, 25, 26, 28, 32, 33 |
 | Depth | NOAA BlueTopo first (measured vs interpolated, survey and year on each spot), NCEI CUDEM fallback, NOAA chart bands last | 11, 15, 29 |
-| Spots on the page | Top 10 suggestions per species and window; species fit gate; best side of each patch picked per window; flounder always suggested with a release-only tag Nov 1-Dec 14 | 12-14 |
+| Spots on the page | Top 10 suggestions per species and window, spread so no more than 2 suggestions sit inside any circle 1/6 of the map width (Dec 7); species fit gate; best side of each patch picked per window; flounder always suggested with a release-only tag Nov 1-Dec 14 | 12-14 |
 | My spots and feedback | Drop-a-pin spots with main species and "also holds"; thumbs up or down; fished-it results and a quick trip log. All stored in the browser on that device | 5, 12 |
 | Offline | Installable app; page and last data cached; map tiles never cached | 6, 8, 10 |
 | Checks | Unit tests, live data run and headless browser smoke check in CI and after every deploy | 14 |
@@ -185,7 +185,7 @@ Each spot gets a weighted score (0-100) per species, with the reasons and a conf
 - **Confidence:** drops 8% per forecast day out and 7% per year of structure-data age. High at 0.75 and above, Medium at 0.55, else Low.
 - **Feedback bias:** thumbs and fished-it results per spot type and species adjust the species-fit factor (0.85-1.15 strength).
 - **Explanations:** up to three positives and two negatives per spot, in plain language.
-**Live interface:** windows dawn 06-09, midday 10-13, afternoon 14-17 and dusk 17-20; top 10 suggestions; hourly bite curve (15 bars, 06:00-20:00) for the open or top spot, best hour named; 3-day plan with days 4-7 dimmed; species selector with All.
+**Live interface:** windows dawn 06-09, midday 10-13, afternoon 14-17 and dusk 17-20; top 10 suggestions, spread across the view (at most 2 suggestions within a circle 1/6 of the map width; your own spots never held back); hourly bite curve (15 bars, 06:00-20:00) for the open or top spot, best hour named, and the same best hour shown as a "Best bite" headline under the boat badge (tap opens the curve); public ramps hidden below zoom 12; 3-day plan with days 4-7 dimmed; species selector with All.
 **Alert:** an hourly job scores trout and redfish suggestions for days 0-2. A score of 80+ in a window on a go-wind day (average 06:00-17:00 at or under 15 mph) opens a GitHub issue labeled `spot-alert` with the top 5 spots, at most one a day. Built but switched off (`site/config.json` → `alert.enabled`) until DJ sets the threshold. CI's dry run prints how often each threshold would fire.
 **Still planned** *(from the Salt Strong screenshot review, Dec 4)*
 - Time slider, best-hours banner per spot.
