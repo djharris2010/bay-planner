@@ -1,8 +1,8 @@
 # Bay Spot Planner
 
-Pre-trip spot ranking for Galveston West Bay, San Luis Pass and East Matagorda Bay, by species, day and time window, with the reasons shown. The full spec is in [SPEC.md](SPEC.md) (exported from the Claude Doc, which stays the master).
+Pre-trip spot ranking for 11 zones from Crystal Beach to Tres Palacios Bay, by species, day and time window, with the reasons shown. The full spec is in [SPEC.md](SPEC.md) (exported from the Claude Doc, which stays the master).
 
-Live page (after the first deploy from `main`): https://djharris2010.github.io/bay-planner/
+Live page: https://djharris2010.github.io/bay-planner/
 
 ## How it works
 
@@ -27,7 +27,7 @@ Each day card shows the number of tide changes, hours of moving water from 06:00
 ### Map-first layout (v2, Dec 5)
 - **Coverage:** 11 zones from Crystal Beach to Tres Palacios (`site/config.json` → `areas`): East Bay/Bolivar, lower and upper Galveston Bay, Trinity Bay, West Bay, San Luis Pass, Christmas/Bastrop/Chocolate, East Matagorda, Matagorda Bay east and west, Tres Palacios Bay. Each gets its own NWS forecast, nearest tide station and water-temp gauge every hour. Zone centers are approximate.
 - **Conditions follow the map:** the top bar and day strip show the zone nearest the map center; the list ranks spots inside the current map view, each scored with its own zone's conditions.
-- **Base layers:** NOAA nautical chart (default), USGS aerial (land only, water shows dark), and Esri World Imagery once `map.esriApiKey` is set (then it becomes the default). Restrict the key to `https://djharris2010.github.io/`; it is visible in the page.
+- **Base layers:** Esri World Imagery (default, display only) and NOAA nautical chart. USGS aerial is a hidden fallback when both fail (PR 16). Restrict the key to `https://djharris2010.github.io/`; it is visible in the page.
 - **Scoring is fish behavior only** (DJ, Dec 5): the access/run-distance factor is gone; trout is the default species, then reds. The boat wind badge is information only.
 - **Ramps:** each spot shows the nearest public ramp (straight line) from TPWD's public Boat Ramps layer (last edited Jul 2025; TPWD calls it a reference, not authoritative). Confirm the ramp is open.
 - **Spots:** "+ Drop a spot" on the map; spots save in the browser. Export them from "My spots" and commit as `site/data/spots.json` (or send the file to Claude). The 16 invented prototype spots are gone.
@@ -52,7 +52,7 @@ Each day card shows the number of tide changes, hours of moving water from 06:00
 - **Depth:** NOAA ENC chart depth bands (`encdirect` Depth_Area). The shallow side is the band at the point. The deep side is the deepest band within about 0.25 mi. Coarse or missing chart depth is flagged in the spot's basis.
 - **Thresholds:** patches of 1 acre or more, at least 0.75 mi apart, at most 12 per zone, largest first. These are judgment calls, not sourced.
 - **On the page:** suggestions show as their own map layer ("Suggested spots"). Each card lists its basis and sources.
-- **Feedback:** a thumbs-down hides a suggestion. Thumbs-up and thumbs-down verdicts, plus trip-log results, tune the ranking by spot type and species (0.85-1.15 multiplier).
+- **Feedback:** a thumbs-down hides a suggestion. Thumbs-up and thumbs-down verdicts, plus trip-log results, adjust species fit by spot type and species (0.85-1.15 strength; PR 34).
 - **Not yet used:** imagery is not analyzed. Esri is display only, and NAIP and Sentinel-2 analysis is a later step.
 - **Named passes (Dec 7):** `site/config.json` → `namedPasses` is a hand list (Bolivar Roads, San Luis Pass, Cold Pass, Brown Cedar Cut, Matagorda Ship Channel, Pass Cavallo) at USGS GNIS points. They are always suggested, even when OpenStreetMap is down; one within 1 mi of an OSM pass is skipped as a duplicate. Rollover Pass is left out (closed by the GLO in 2020). Edit the list to add or drop a pass.
 - **Water check (Dec 7):** every suggested pin (each side of a reef or grass patch too) has to sit in bay water at least 35 ft off the bank (DJ's number). The check uses the full-detail OSM coastline (water on the right of each way, OSM's rule) plus tidal back-lake outlines, kept in the build cache only. A pin that fails slides to the nearest passing point within 600 ft (judgment call), and its basis says how far it moved; otherwise it's dropped and listed under problems.
@@ -76,14 +76,9 @@ Everything below runs on clearly marked placeholders today. The page shows a yel
 
 Also unverified: whether San Luis Pass falls under marine zone GMZ335 (Galveston Bay) for the page's NWS link.
 
-## Not in this first build (next steps from the spec)
+## Not built yet
 
-- Learned wind-driven tide offset for future days (today's measured offset is shown now; learning needs the verification store).
-- 3-day raw store and per-source error tally (needs storage; plan is a data branch or Actions cache).
-- Second wind source and blending (HRRR / global models): NWS only for now.
-- River inflow (USGS), solunar, regulations line, spot plans with lures.
-- Hourly scoring with time slider; Basic/Advanced views.
-- Real structure: lidar coverage check, candidate spot generation (build steps 4-5). Map layers still to add: TPWD oyster, seagrass, reef closures, depth contours.
+See SPEC.md, "Built so far" and "Planned, not live". In short: account sync and catch log (parked in PR 30 until the Supabase keys arrive), learned wind-driven tide offset, 3-day raw store and error tally, wind-source blending, spot plans with lures and the regulations line, Basic/Advanced views, solunar, and imagery analysis in the finder.
 
 ## Run locally
 

@@ -1,85 +1,123 @@
-> Exported Dec 5, 2026 from the Claude Doc "01 Fishing - Bay Planner build spec" (https://claude.ai/artifact/WYpr5R7CL3jCZUF9mpvo4h). The doc is the master; re-export when it changes.
+> Exported Dec 7, 2026 from the Claude Doc "01 Fishing - Bay Planner build spec" (https://claude.ai/artifact/WYpr5R7CL3jCZUF9mpvo4h). The doc is the master; re-export when it changes. README.md has the setup-level detail for each feature.
 
 # 01 Fishing - Bay Planner build spec
-2026-12-04 · DJ
-This is the blueprint for building the Bay Spot Planner in Claude Code from a private GitHub repo; export it as `SPEC.md`. It replaces the original "Bay Planner build spec" (Dec 4, 2026), which was lost.
+2026-12-07 · DJ
+This is the blueprint for the Bay Spot Planner, built in Claude Code from the `djharris2010/bay-planner` repo, where it lives as `SPEC.md`. It replaces the original "Bay Planner build spec" (Dec 4, 2026), which was lost. Updated Dec 7, 2026 to match the live build (PRs 1-34 merged): what is built, what changed from the Dec 4 plan, and what is still planned.
+
+## Built so far (Dec 7, 2026)
+Live at https://djharris2010.github.io/bay-planner/, refreshed hourly at :17 by GitHub Actions, $0. Every item below is merged to `main`.
+
+| Area | What's live | PRs |
+|---|---|---|
+| Hosting and data pull | GitHub Actions collector, hourly; GitHub Pages; keep-alive workflow; stale-data GitHub issue alert (data older than 3 h); in-app old-data and Esri-fallback banners | 1, 18 |
+| Coverage | 11 zones, Crystal Beach to Tres Palacios; conditions follow the map center | 5 |
+| Weather and water | NWS gridded forecast per zone; CO-OPS tides (auto-nearest station); live water temp; water level vs predicted; Open-Meteo pressure; front check vs NWS HGX discussion; sun and moon | 1, 6 |
+| River flow | USGS gauges on the Trinity, San Jacinto, Brazos, San Bernard and Colorado: flow, percentile, 7-day trend. Display only | 16 |
+| Pass currents | NOAA current predictions at Bolivar Roads, Galveston Causeway and Matagorda Entrance: max flood, max ebb, slack. Display only | 17 |
+| Map | Esri World Imagery (default, display only), NOAA chart, Sentinel-2 latest-clear satellite layer, BlueTopo shaded depth layer; TPWD public boat ramps | 3, 5, 7-10, 16, 21, 29 |
+| Boat wind badge | 15 mph good, stay home above 20 mph, sustained, averaged 06:00-17:00. Information only, not scored | 2 |
+| Score | Fish behavior only; prototype engine and scale, access factor removed; species research rules and your feedback adjust the factor each is about, never the total; trout default then reds | 5, 19, 34 |
+| Tide-day highlight | 4-tide days highlighted, hours of moving water, range, north-wind drain note | 1 |
+| Spot finder | Weekly build of suggested spots: reef and grass edges, channel lips, drain mouths, passes, jetties and piers, tidal back lakes. 393 spots in the Dec 7 snapshot | 11-15, 19, 23, 25, 26, 28, 32, 33 |
+| Depth | NOAA BlueTopo first (measured vs interpolated, survey and year on each spot), NCEI CUDEM fallback, NOAA chart bands last | 11, 15, 29 |
+| Spots on the page | Top 10 suggestions per species and window; species fit gate; best side of each patch picked per window; flounder always suggested with a release-only tag Nov 1-Dec 14 | 12-14 |
+| My spots and feedback | Drop-a-pin spots with main species and "also holds"; thumbs up or down; fished-it results and a quick trip log. All stored in the browser on that device | 5, 12 |
+| Offline | Installable app; page and last data cached; map tiles never cached | 6, 8, 10 |
+| Checks | Unit tests, live data run and headless browser smoke check in CI and after every deploy | 14 |
+| Snapshots | Each complete finder run commits `snapshots/` (JSON, CSV, summary by zone and type) when the spot list changes | 28 |
+| Bite curve and alert | Hourly bite curve (06:00-20:00) for the open or top spot. Spot alert (GitHub issue, max one a day) is built but switched off until DJ sets the threshold | 31 |
+
+**Planned, not live**
+- **Account sync and catch log (parked).** Supabase sign-in, per-user pins, thumbs and results, and a fuller catch log (count, kept, biggest, lure, notes, conditions, CSV). Built in PR 30 and held until DJ supplies the Supabase project URL and anon key. Until then everything saves per device.
+- Learned wind-driven tide offset for future days, the 3-day raw store and per-source error tally, and wind-source blending.
+- Spot plans with lures and the regulations line, Basic and Advanced views, solunar factor.
+- Imagery analysis (NAIP, Sentinel-2) in the finder; DJ's own Simrad sonar logs (.sl2/.sl3) as a depth source.
+- iPhone app path (home-screen app now; App Store wrapper not decided).
+- Salinity and clarity (parked until the dialing-in phase).
 
 ## How this was rebuilt
 Rebuilt Dec 4, 2026 from three sources: the chat transcript where the spec was written (turns 112-221), the restored planner page ([01 Fishing - Bay Spot Planner](https://claude.ai/artifact/UcgBZtneWpWAMacugtEfYd), whose engine holds the species rules and data contracts), and the lure cheat sheet. The original's exact wording, its data pipeline diagram and its sources table could not be recovered.
 - **Plain text:** stated in the transcript or read from the planner code.
 - **Reconstructed:** marked *(Reconstructed: not verified against the original)*. The topic was in the original, but its exact content or order is my best reading.
 - **Unverified:** anything the transcript itself said was unconfirmed (stations, coverage, terms) stays marked that way.
-The prototype code in `bay-planner.zip` (engine, page, forecast template, README) is the reference implementation; where this spec and the code disagree on behavior, the code is what was tested.
+The repo code is now the reference implementation; where this spec and the code disagree on behavior, the code is what was tested.
 
 ## Purpose and scope decisions
-The planner narrows a pre-trip decision to a few spots for a chosen species, day and hour, with the reasons shown. It is built for one angler (DJ), one boat (2023 Simmons Revolution 23, Mercury 450R) and three areas: Galveston West Bay, San Luis Pass and East Matagorda Bay.
+The planner narrows a pre-trip decision to a few spots for a chosen species, day and hour, with the reasons shown. It is built for one angler (DJ) and one boat (2023 Simmons Revolution 23, Mercury 450R). Coverage is 11 zones from Crystal Beach and the Galveston Bay complex west to Tres Palacios Bay (DJ, Dec 5); it started as West Bay, San Luis Pass and East Matagorda.
 
 | Decision | What was settled |
 |---|---|
 | Use | Pre-trip planning at home, not an in-boat navigator. |
 | Detail level | Spot level (structure features), not area-level calls. |
 | Planning window | Rolling 3-day plan as the main view; days 4-7 shown dimmed as an outlook so an incoming front is visible. Tides are the exception and are reliable beyond 3 days. |
-| Data shown | One blended value per variable. Individual sources stay hidden unless they disagree enough to matter (for example, wind sources more than about 5 mph apart near the boat wind line). |
-| Data kept | Raw forecasts and observations for the last 3 days only, plus a permanent error tally per source, variable, forecast distance and condition. |
-| Hosting | Free first: GitHub scheduled job as the collector plus free static page hosting. Move to a roughly $4-6/month small server only if the free route misses pulls. Pricing not checked. |
-| Species | Five, each scored separately: redfish (red), speckled trout (yellow), flounder (green), black drum (violet), sheepshead (orange). |
-| Score | Unchanged from the prototype. DJ reviewed it and chose not to rescale it (Dec 4). |
+| Data shown | One blended value per variable. Individual sources stay hidden unless they disagree enough to matter. Live build uses NWS only for wind, so there is no blend yet. |
+| Data kept | Planned: raw forecasts and observations for the last 3 days, plus a permanent error tally per source, variable, forecast distance and condition. Not built. |
+| Hosting | GitHub Actions collector plus GitHub Pages, $0 (public repo). Live since Dec 5. |
+| Species | Five, each scored separately: redfish (red), speckled trout (yellow), flounder (green), black drum (violet), sheepshead (orange). Trout is the default, then reds (DJ, Dec 5). |
+| Score | Fish behavior only (DJ, Dec 5): the access and run-distance factor is removed. Wade or drift, run distance and draft are DJ's call, not scored. Scale unchanged from the prototype. |
 | Scoring style | Rule-based, transparent weight table; no AI calls at runtime, so no running Claude cost. |
-| Spots | Generated from structure data, not picked from a curated list. Spots DJ already knows can be marked so the gem score skips them. |
+| Spots | Generated from structure data, not picked from a curated list. DJ's own spots rank only for the species he tags on them. |
+| Boat wind | Information only, never scored. Small craft advisories and closure or cold-stun alerts are out (DJ, Dec 5). |
 
-**Gem score.** Each candidate gets a habitat-quality score and a fishing-pressure estimate (distance by water from ramps, shallowness of the approach, presence on popular layers). High quality with low pressure ranks as a gem.
+**Gem score.** Planned: each candidate gets a habitat-quality score and a fishing-pressure estimate. Not built.
 **Out of scope.** No scraping of Facebook, Instagram or Salt Strong. Salt Strong comparison stays an informal, on-demand screenshot upload, not a build feature.
 
 ## Build order
-Start at step 1: it confirms the Claude Code cloud session can reach NWS and NOAA, which is the first thing that could block the build. Steps 1, 4 and 6 are as described in the transcript; the content of steps 2, 3, 5 and 7 is *(Reconstructed: not verified against the original)* from the transcript's statement that steps 1-3 cover real data in.
-- **Network check and station metadata.** Confirm the session can reach the NWS API and NOAA CO-OPS. If blocked, raise the environment's network access level (which setting is needed was not verified). Pull NOAA's station metadata, list every station near the three areas with the sensors each reports (water level, water temperature, wind, pressure), and have DJ pick one per area.
-- **Providers and fuse step.** One small module per source, each returning the same normalized hourly format (units, source name, issue time). Apply the fusion rules in the data sources section, reject outliers, fail soft when a source is down and say so on the page. Load NOAA tide predictions and gauge water temperature first; they are the biggest accuracy gains.
-- **Real launches, known spots and verification store.** Replace the four sample launches with DJ's real ones. Load DJ's known spots (also used as the gem-score exclusion list). Start saving every pulled forecast and the matching observations (3-day raw store plus permanent error tally).
-- **Imagery and depth coverage check.** Check NOAA Data Access Viewer dataset 9215 (2018-19 topobathy lidar) for West Bay, San Luis Pass and East Matagorda. Pull one test tile and report the share of "no bottom found" points. Run shape detection on that tile. **Pass test:** it finds a spot DJ already fishes.
-- **Candidate spot generation.** Build one depth map (topobathy first, old DEM where no bottom return), add TPWD oyster and seagrass layers, detect candidate shapes by rule, output polygons tagged "unverified" with source, image date, confidence and best species.
-- **Real map page (hosted).** Map with free chart or imagery tiles, spot polygons colored by species, rank numbers, wind arrow, gauge stations, layer toggles. Needs hosting; the published preview page cannot load map tiles.
-- **Hourly scoring and interface upgrades.** Hourly scores with a time slider, best-hours banner, Basic and Advanced views, hourly strip with pressure trend, spot plans with lure suggestions and a regulations line, quick trip log with backfill.
-**Weekend scope (from the grill-me review).** Keep the first deliverable small: five spots DJ knows well, real wind, tide and front data, and check the ranking against DJ's own judgment. If it can't match what he'd already say about known spots, don't trust it on unknown ones. Species and trip backfill first; gem hunting last.
+Steps as planned Dec 4, with status as of Dec 7.
+1. **Network check and station metadata.** Done. Claude's cloud session can't reach NWS or NOAA, so all live pulls run in GitHub Actions. The collector auto-picks the nearest tide and water-temp station per zone from NOAA metadata.
+2. **Providers and fuse step.** Partly done. One module per source, fail soft with a Missing note on the page. NWS is the only wind source, so no blending or outlier rejection yet.
+3. **Real launches, known spots and verification store.** Launches replaced by the nearest TPWD public ramp per spot (DJ, Dec 5). Known spots: drop-a-pin, saved per device. Verification store not built.
+4. **Imagery and depth coverage check.** Done another way: depth from NOAA BlueTopo and NCEI CUDEM instead of lidar dataset 9215.
+5. **Candidate spot generation.** Done: the spot finder (see Spot-finding pipeline).
+6. **Real map page (hosted).** Done.
+7. **Hourly scoring and interface upgrades.** Partly done: hourly bite curve. Time slider, Basic and Advanced views, spot plans and the trip-log backfill are not built.
+**Weekend scope (from the grill-me review).** Keep the first deliverable small: five spots DJ knows well, real wind, tide and front data, and check the ranking against DJ's own judgment. If it can't match what he'd already say about known spots, don't trust it on unknown ones. Still open: DJ's known spots aren't loaded yet. Spot grading of the suggestions is running in its own thread.
 
 ## Data sources and fusion
 Blend where sources are interchangeable, take the authoritative source where one exists, and correct everything against observations. Weights start as reasoned guesses and become measured from the error tally.
 
-| Variable | Combine how | Source(s) |
+| Variable | Live source (Dec 7) | Planned |
 |---|---|---|
-| Tide predictions | One source per station, no averaging (harmonic predictions) | NOAA CO-OPS |
-| Tide actually reached | Prediction plus a wind-driven offset learned from live gauge water levels | NOAA CO-OPS, TCOON gauges |
-| Wind speed and direction | Weighted blend by forecast horizon; direction averaged as a vector | NWS gridded forecast, HRRR (first 48 hr), one or two global models beyond |
-| Air temp, cloud, rain chance | Median of sources; rain amount handled with care, not averaged | Same as wind |
-| Pressure and trend | Hourly value with rising, falling or steady arrow | NWS / NOAA |
-| Water temperature | Gauge readings only, projected forward from air temp trend and labeled as an estimate | NOAA / TCOON gauges |
-| Front timing | Derived from blended wind shift and temperature drop, checked against the NWS forecast discussion | Derived |
-| River inflow | Freshwater push, especially Brazos and Trinity | USGS gauges |
-| Sun, moon, solunar | Computed from astronomy formulas, no feed | Computed |
+| Tide predictions | NOAA CO-OPS high/low, nearest station per zone | Same |
+| Tide actually reached | Today only: nearest gauge measured vs its own prediction, last 10 readings | Learned wind-driven offset for later days |
+| Wind speed and direction | NWS gridded forecast per zone | Blend with HRRR (first 48 hr) and one or two global models |
+| Air temp, cloud, rain chance | NWS gridded forecast | Median of sources |
+| Pressure and trend | Open-Meteo hourly `pressure_msl`; CO-OPS barometer shown when nearby | Same |
+| Water temperature | Live CO-OPS gauge today, labeled estimate for later days | Same |
+| Front timing | Computed wind shift and temp drop, backed by a 3 hPa pressure rise, plus front lines from the NWS HGX discussion | Same |
+| River inflow | USGS Water Data OGC API: flow, percentile, 7-day trend. Display only | Score weight, if the trip log supports it |
+| Pass currents | NOAA CO-OPS current predictions: Bolivar Roads, Galveston Causeway, Matagorda Entrance. None exist for San Luis Pass. Display only | Same |
+| Shoreline and fetch | OSM coastline plus tidal back lakes, weekly; 16 rays per spot | Same |
+| Sun, moon | Computed (NOAA solar equations, mean synodic month). Display only | Solunar as a small GUESS weight |
 
-The marine text forecast for Galveston Bay is NWS zone GMZ335; Matagorda Bay is GMZ330. For go/stay decisions, NWS marine wind overrides consumer apps when they disagree.
+The marine text forecast for Galveston Bay is NWS zone GMZ335; Matagorda Bay is GMZ330. For go/stay decisions, NWS marine wind overrides consumer apps when they disagree. Whether San Luis Pass falls under GMZ335 is unverified.
 
-### Candidate gauge stations (unconfirmed)
-Found by page title on Dec 4, 2026. Sensors, exact locations and active status were **not** confirmed because NOAA station pages load data by script. No West Bay or San Luis Pass station was confirmed. Build step 1 replaces this list with NOAA's station metadata.
+### Gauge stations
+The collector picks the nearest CO-OPS station that answers for each zone every hour, from NOAA's station metadata (stations within 30 mi). Stations can be pinned per zone in `site/config.json` (`tideStation`, `waterTempStation`). DJ has not pinned any.
 
-| Station | ID | Area it may serve | Status |
-|---|---|---|---|
-| Galveston Pier 21 | 8771450 | Galveston / West Bay east end | Page found, sensors unconfirmed |
-| Eagle Point | 8771013 | Galveston Bay | Page found, sensors unconfirmed |
-| Matagorda Bay PORTS | mg0101 | Matagorda Bay | Page found, sensors unconfirmed |
-| East Matagorda (NDBC) | EMAT2 | East Matagorda | Page found, sensors unconfirmed |
+| Feed | Station | Zones |
+|---|---|---|
+| River flow | Trinity Rv at Liberty 08067000 | Trinity, Upper GB, East Bay |
+| River flow | San Jacinto Rv nr Sheldon 08072050 (flow only) | Upper and Lower GB |
+| River flow | Brazos Rv nr Rosharon 08116650 | Christmas, San Luis Pass |
+| River flow | San Bernard Rv nr Boling 08117500 | Christmas, East Matagorda |
+| River flow | Colorado Rv nr Wadsworth 08162501 (no percentile) | East Matagorda, Matagorda east, Tres Palacios |
+| Current | Bolivar Roads ACT8856 | Lower GB, East Bay, West Bay |
+| Current | Galveston Causeway g05010 | West Bay, Lower GB |
+| Current | Matagorda Entrance Channel mg0201 | Matagorda east and west, Tres Palacios |
 
-**Gauge lookup.** For the selected spot or map center, show the nearest station's tide and water temperature with its name and distance (for example "Eagle Point, 9 mi"). Past a set distance, lower confidence on temperature-driven rules instead of treating the gauge as exact. Water temperature is shown only as measured points, never as smooth bay-wide contours.
-**Terms.** NWS and NOAA are free and public. Terms, rate limits and keys for multi-model services were not checked.
+**Gauge lookup.** For the selected spot or map center, show the nearest station's tide and water temperature with its name and distance. Water temperature is shown only as measured points, never as smooth bay-wide contours.
+**Terms.** NWS, NOAA and USGS are free and public. Open-Meteo is free for non-commercial use (CC BY 4.0, credited on the page). Esri imagery is display only under its terms.
 
 ### Data contract (from the prototype engine)
 - **Hourly forecast:** `{h, windMph, windFrom, airF, cloud, pressure}` with `h` = hours from start; `cloud` 0-1; `windFrom` in degrees.
 - **Tide events:** `{h, type: 'H'|'L', ft}`. No tide data means tide is left out of the score and the other weights are re-normalized, never guessed.
 - **Water temperature:** one value per day (`waterF[]`), measured or labeled estimate.
-- **Spot:** `{id, area, name, type, orientationDeg, depthShallowFt, depthDeepFt, bottom, drain, fetchMi, launch:{id,name,miles}, vintage}`. `type` is one of drain_mouth, cut, shell_edge, point, flat_edge, lee_pocket; `bottom` is mud, shell, grass, mixed or sand; `vintage` is the survey year. Real spots become polygons with coordinates.
+- **Spot:** `{id, area, name, type, orientationDeg, depthShallowFt, depthDeepFt, bottom, drain, fetchMi, launch:{id,name,miles}, vintage}`. `type` is one of drain_mouth, cut, shell_edge, point, flat_edge, lee_pocket; `bottom` is mud, shell, grass, mixed or sand; `vintage` is the survey year. Suggested spots also carry coordinates, up to 4 sides, depth source and basis (`data/candidates.json`).
 - **Trip log entry:** spot, spot type, species, lure or bait, result (0 none, 1 fish, 2 good), with conditions attached automatically.
 
 ## Species profiles and rules
-Each species is scored separately on the same spots. Rules are tagged **SOURCED** (stated by a source), **INFERRED** (follows from sources, but the number is ours) or **GUESS** (no source found). All numbers are starting values for DJ and the trip log to correct. Several sources describe the mid-coast, not Galveston Bay. Rules and numbers below are copied from the restored planner engine (revised Dec 4, 2026).
+Each species is scored separately on the same spots. Rules are tagged **SOURCED** (stated by a source), **INFERRED** (follows from sources, but the number is ours) or **GUESS** (no source found). All numbers are starting values for DJ and the trip log to correct. Several sources describe the mid-coast, not Galveston Bay. Base rules and numbers below are from the planner engine (revised Dec 4, 2026).
 
 | Species (color) | Habitat rule | Tag | Cold-water rule | Preferred deep-side depth, ft (by water temp) |
 |---|---|---|---|---|
@@ -101,133 +139,131 @@ Each species is scored separately on the same spots. Rules are tagged **SOURCED*
 | Lee pocket | 0.8 | 0.7 | 0.4 | 0.6 | 0.3 |
 
 The engine also holds per-species bottom fit, forage, clarity sensitivity, wind-exposure multiplier and front-phase fit (pre, post, warming, stable) tables. Those are in `engine.js` and are not repeated here.
-**Known limit.** With only six feature types, trout, black drum and sheepshead rank nearly the same spots. Real structure needs finer types: pilings, bulkheads, jetties, riprap, pipeline crossings, platforms and channel edges. Sheepshead rankings are not reliable until those exist.
+**Research rules (live Dec 5, PR 19).** DJ approved P1-P4, P6-P8 and Q1-Q10 from [01 Fishing - Bay Planner species research](https://claude.ai/artifact/GZKqJ5EoNhgwKPd1tiu2d9). Each rule moves the factor it is about (species fit, front, thermal, depth, forage or tide), never the total, so scores stay under 100 without ties (PR 34, Dec 7). Each has a note in the spot's reasons: flounder fall run (first front with a 7 °F water drop after Oct 1, through Jan 31, closer to a Gulf pass ranks higher); month-by-feature tables; tide rules; drum and sheepshead seasonal structure; redfish under 59 °F shift to drains, lee pockets and cuts; trout dusk spawn and front timing; bait calendar. The page adds a 17-20 window, a flounder gig-night line and a bait line.
+**Species fit gate.** A suggested spot ranks only for species whose habitat fits it (cut-off 0.65, judgment call). Flounder always gets suggestions; on Nov 1-Dec 14 its cards say "Closed season: release only".
+**Known limit.** Finer structure now comes from the finder (channel edges, drains, passes, jetties, piers), but it still maps onto the six engine feature types. Pilings, pipelines and platforms are not mapped.
 **Species sources (as cited Dec 4; links not recovered except where shown):** TPWD species pages for red drum, spotted seatrout, southern flounder, black drum and sheepshead; TPWD flounder rules 2026-27; Texas Saltwater Fishing Magazine winter trout, winter reds and wintertime sheepshead articles; [TSF Magazine Reports & Forecasts, December 2025](https://www.texassaltwaterfishingmagazine.com/fishing/reports-forecasts-december-2025).
 
 ## Imagery, depth and map layers
-The goal is for the build to scan free imagery and lidar for structure and turn it into candidate spots. Imagery shows shapes, not depth; depth comes from lidar where the laser saw the bottom.
+The finder turns public structure and depth data into suggested spots. Imagery is display only today; depth comes from NOAA survey grids.
 
-| Layer | What it finds | Free source | Date / status |
+| Layer | Use | Source | Status (Dec 7) |
 |---|---|---|---|
-| Topobathy lidar (green laser) | Real bottom depth where the laser reached it: holes, drop-offs, old channels | [NOAA NGS Topobathy Lidar, Galveston to Corpus Christi](https://www.fisheries.noaa.gov/inport/item/63297); [Data Access Viewer](https://coast.noaa.gov/dataviewer) dataset 9215; bulk on AWS | Flown Oct 22, 2018 to May 31, 2019. Main extent fits East Matagorda; West Bay and San Luis Pass coverage **unconfirmed**. Depth reach in murky water unknown. |
-| Standard lidar (infrared, 1 m) | Marsh edges, shoreline cuts, drains above water. No bay-floor depth. | [BEG West and East Bays lidar report](https://www.beg.utexas.edu/files/content/beg/research/TSCPWest-EastBaysLIDARfinalreport.pdf); [NOAA lidar record](https://www.fisheries.noaa.gov/inport/item/57961) | 2018 |
-| NAIP / StratMap aerial (1 m, color + infrared) | Visible shell, grass, mud/sand color changes, drains, shoreline structure | [TNRIS StratMap orthoimagery](https://geographic.texas.gov/stratmap/orthoimagery); [Texas GLO catalog](https://glo.texas.gov/land/gis-maps-and-data/aerial-imagery-lidar-data-2010-2019) | Latest statewide refresh 2022; tile terms not checked |
-| NOAA post-storm aerial | Sometimes finer than NAIP | [NOAA Freeport 2024 4-band mosaic](https://www.fisheries.noaa.gov/inport/item/74807) | 2024; footprint not checked |
-| Sentinel-2 (10 m) | Recent water color and clarity, large grass or bottom contrast in clear periods | Free | Revisit rate and access not confirmed; [a Baltic study](https://macau.uni-kiel.de/receive/macau_mods_00002720) suggests weak results in turbid water |
-| Old bay-floor DEM | Rough big-picture depth only | [NOAA Galveston coastal DEM](https://catalog.data.gov/dataset/galveston-texas-coastal-digital-elevation-model) | Soundings 1897-2006 |
-| TPWD oyster habitat | Shell reef polygons | [GalvestonBay_TPWDOysterHabitat_2008_2016](https://services1.arcgis.com/1mtXwieMId59thmg/ArcGIS/rest/services/GalvestonBay_TPWDOysterHabitat_2008_2016/FeatureServer/0) | 2008-2016; may predate Harvey changes |
-| TPWD oyster reef closures | Closed reef areas (regulation) | [TPWD_Oyster_Reef_Closures_2024_Galveston_Bay](https://services1.arcgis.com/1mtXwieMId59thmg/ArcGIS/rest/services/TPWD_Oyster_Reef_Closures_2024_Galveston_Bay/FeatureServer/0) | 2024; contents not yet read |
-| TPWD seagrass | Grass bed polygons | [TPWD Seagrass map service](https://tpwd.texas.gov/server/rest/services/GIS/Seagrass/MapServer); [West Galveston and Christmas Bay 2015](https://services1.arcgis.com/1mtXwieMId59thmg/ArcGIS/rest/services/SeagrassTPWD_2015_WGalvBay_ChristmasBay/FeatureServer/layers) | West Bay coverage 2015 |
+| NOAA BlueTopo | Finder depth, first choice; shaded depth map layer | NOAA BlueTopo (2-16 m cells, measured vs interpolated, survey and year) | Live, PR 29 |
+| NCEI CUDEM | Finder depth where BlueTopo is only generalized fill | NOAA NCEI CUDEM 1/9 arc-second (2020-2021 tiles), NAVD88 converted to MLLW | Live, PR 15 |
+| NOAA ENC chart | Depth bands (fallback), dredged channels, seabed bottom type | NOAA ENC Direct | Live, PR 11, 14 |
+| NOAA chart | Map base layer | NOAA chart display WMS | Live |
+| Esri World Imagery | Default map base layer, display only | Esri (DJ's referrer-locked key) | Live; Esri terms bar automated analysis |
+| Sentinel-2 | Latest clear scene per zone, display only | Esri Sentinel-2 Views (L2A, 10 m) | Live, PR 21 |
+| USGS aerial | Hidden fallback when Esri and chart both fail | USGS | Live, PR 16 |
+| TPWD oyster habitat | Reef edge spots | TPWD (Galveston Bay 2008-2016, East Matagorda 2007, Lavaca/Tres Palacios 2020) | Live |
+| TPWD seagrass | Grass edge spots | TPWD merged 2021 | Live |
+| OSM coastline, waterways, jetties, piers, tidal lakes | Shoreline, fetch, drains, passes, hard structure, water check | OpenStreetMap via Overpass | Live |
+| TPWD public boat ramps | Nearest ramp per spot | TPWD BoatRamps_Public | Live |
+| Topobathy lidar dataset 9215, NAIP analysis | Finer depth and imagery-based structure | NOAA, TxGIO | Not used |
+| TPWD reef closures 2024 | Closed reef areas | TPWD | Not used |
 
 Google and Bing imagery are excluded; their terms generally don't allow automated analysis.
 
 ### Spot-finding pipeline
-- Download tiles for the three areas (all public; no scraping).
-- Build one depth map: topobathy first, old DEM where there is no bottom return. Tag every cell with its source. "No bottom found" means unknown, not deep.
-- Detect shapes by rule: holes on flats at least 1.5 ft deeper than surroundings, drop-offs and channel edges, drain and creek mouths, isolated shell or grass patches in NAIP, man-made structure.
-- Compare dates: a feature seen in 2018-19 lidar and a later image is more believable; a missing one is flagged as changed.
-- Output **polygons**, not pins, tagged "unverified" with source, image date, confidence and best species, until DJ has fished them. Sonar tracks and the trip log are the confirmation.
-Convert datum and units (meters, NAVD88 vs mean tide) before anything is shown in feet.
+Runs weekly in the deploy (Actions cache); a run with a failed source is published but not cached, so the next hourly run retries.
+1. **Structure:** TPWD reef and grass patches (1 acre or more, 0.75 mi apart, 12 per zone), NOAA dredged-channel edges, OSM drain mouths, a hand list of named passes (`namedPasses`) plus OSM passes, OSM jetties, groynes, breakwaters and piers. Drains, channel edges and structure are capped at 2 each per 5-mile cell so back lakes get spots.
+2. **Water check (DJ, Dec 7):** every pin sits in bay water at least 35 ft off the bank, or slides up to 600 ft to pass, or is dropped. Channel pins sit on the lip about 30 ft outside the cut; cuts under 100 ft wide and industrial channels are skipped. Pass pins sit 150 ft off the nearer bank. Unnamed drains need 0.3 mi of open water or a tidal back lake. Topobathy veto (PR 33): a channel, drain, structure or pass pin that BlueTopo or CUDEM shows dry at MLLW moves to the nearest wet ring point (132-528 ft out) that also passes the water check, or is dropped; no topobathy data counts as unknown, not dry.
+3. **Depth:** 65 samples per point (16 directions at 0.025-0.1 mi) from BlueTopo, then CUDEM, then chart bands, converted to feet below MLLW. Each spot shows its depth source, survey and year.
+4. **Sides:** up to 4 sides per reef or grass patch (90° and 0.15 mi apart). The page scores each side per window and shows the best one, so the pin moves with wind and water temperature.
+5. **Output:** `data/candidates.json`, tagged suggested and unverified, with basis and sources. Snapshots go to `snapshots/`.
+Thresholds not set by DJ are judgment calls, listed in `candidates.json` `rules` and `site/config.json` `finderFilters`.
 
 ### Map layers
-Spots (polygons colored by species), oyster, seagrass, reef closures, depth contours, shaded relief, satellite or aerial imagery, NOAA chart, gauge stations, launches. Contours are drawn only where lidar saw the bottom, with the survey year shown, and DJ's sonar tracks can overwrite them; 1-ft contours elsewhere would imply precision the data doesn't have. Weather radar and animated wind are lower priority.
+Live: suggested spots, DJ's spots, ramps, Esri imagery, NOAA chart, Sentinel-2 latest, BlueTopo shaded depth. Not built: reef and seagrass polygons, reef closures, depth contours, gauge station markers, radar, animated wind.
 
 ## Scoring and interface
-Each spot gets a weighted score (0-100) per species, with the reasons and a confidence level. The scale and weights stay as in the prototype.
-**Factor weights (prototype defaults, editable in the UI):** wind shelter 20, depth fit 18, tide movement 18, species fit 14, warming 10, water clarity 10, front timing 10, bait habitat 8, access 6. A missing factor (for example tide) drops out and the rest are re-normalized.
+Each spot gets a weighted score (0-100) per species, with the reasons and a confidence level. The scale is unchanged from the prototype.
+**Factor weights (live):** wind shelter 20, depth fit 18, tide movement 18, species fit 14, warming 10, water clarity 10, front timing 10, bait habitat 8. Access (was 6) is removed (DJ, Dec 5). A missing factor (for example tide) drops out and the rest are re-normalized. Research rules and DJ's feedback adjust individual factors before the weighted sum; the total is never multiplied (PR 34).
 **Engine behavior to keep (from the prototype):**
 - **Front detection:** prior 6 hr wind southerly, next 3 hr northerly, next-3-hr wind at least 12 mph, and air temp falling at least 6 °F within 12 hr. Phases: pre (front within 18 hr), post (under 24 hr after), warming (24-72 hr), stable. Post-front adds 1 ft to the target depth.
 - **Confidence:** drops 8% per forecast day out and 7% per year of structure-data age. High at 0.75 and above, Medium at 0.55, else Low.
-- **Trip-log bias:** per spot type and species, capped at ±15%.
+- **Feedback bias:** thumbs and fished-it results per spot type and species adjust the species-fit factor (0.85-1.15 strength).
 - **Explanations:** up to three positives and two negatives per spot, in plain language.
-**Additions for the build** *(from the Salt Strong screenshot review, Dec 4)*
-- **Hourly scoring** with a time slider, replacing the three windows (dawn 06-09, midday 10-13, afternoon 14-17).
-- **Best-hours banner** per spot and species, with the reason.
-- **Basic and Advanced views.** Basic: ranked spots and best window. Advanced adds the hourly strip: wind with direction, rain, air temp, pressure with trend arrow, tide curve with the hourly score behind it, each labeled verified or estimated.
-- **Solunar** as a small-weight factor tagged GUESS, shown in the explanation like any other factor. The trip log tests it; its weight drops toward zero if catches don't line up.
-- **Wind-driven tide offset** in tide scoring (north wind after a front can drain the flats below the table).
-- **Day display:** 3-day plan, days 4-7 dimmed.
-- **Species views:** single species, or All species where each polygon takes the color of its best species, with a ring in the runner-up color if within 3 points.
-- **Phone-first layout,** large tap targets, readable in sunlight.
+**Live interface:** windows dawn 06-09, midday 10-13, afternoon 14-17 and dusk 17-20; top 10 suggestions; hourly bite curve (15 bars, 06:00-20:00) for the open or top spot, best hour named; 3-day plan with days 4-7 dimmed; species selector with All.
+**Alert:** an hourly job scores trout and redfish suggestions for days 0-2. A score of 80+ in a window on a go-wind day (average 06:00-17:00 at or under 15 mph) opens a GitHub issue labeled `spot-alert` with the top 5 spots, at most one a day. Built but switched off (`site/config.json` → `alert.enabled`) until DJ sets the threshold. CI's dry run prints how often each threshold would fire.
+**Still planned** *(from the Salt Strong screenshot review, Dec 4)*
+- Time slider, best-hours banner per spot.
+- Basic and Advanced views with the hourly strip (wind, rain, air temp, pressure, tide curve), each labeled verified or estimated.
+- Solunar as a small-weight GUESS factor.
+- Wind-driven tide offset for future days.
+- All-species ring in the runner-up color when within 3 points.
 
 ### Tide-day highlight (added Dec 5)
 DJ asked for days with high water movement to stand out in the day strip, since they're good days to fish. The Texas coast usually has one high and one low a day (diurnal), with semidiurnal days (two highs, two lows) a few times a month ([TxDOT Hydraulic Design Manual](https://www.txdot.gov/manuals/des/hyd/chapter-15--coastal-hydraulic-design/section-3--stillwater-levels/astronomical-tides.html)). Anglers use "two-tide" and "four-tide" for these, and guides note that more tide changes don't always mean more current ([McBride, TSF Magazine](https://www.texassaltwaterfishingmagazine.com/fishing/tips-tricks/miscellaneous/tides-tables-fishermen-fables); [Hillman, TSF Magazine](https://texassaltwaterfishingmagazine.com/fishing/current-strategies)).
-- **Data:** NOAA CO-OPS high/low predictions (`interval=hilo`) for the area's chosen station, already pulled for tide scoring. No extra source.
+- **Data:** NOAA CO-OPS high/low predictions (`interval=hilo`) for the zone's station, already pulled for tide scoring. No extra source.
 - **Per-day label, every day:** count of tide changes (2-tide or 4-tide), the day's largest high-to-low range in ft, and hours of moving water in the fishing window (outside about 45 min either side of a turn).
 - **Highlight rule:** *(**Decided by DJ,** Dec 5.)* Highlight days with two highs and two lows (four tide changes) in the predictions. The point is water moving, not the level change: the tag leads with the four changes and the hours of moving water in the fishing window, with range shown second.
 - **Display:** a tide tag on the day card (like the front tag), shown on dimmed days 4-7 too, since tide predictions hold up beyond 3 days.
 - **Score:** no new weight at first. The tide-movement factor (weight 18) already rises with range and moving water; the highlight explains it at the day level. The trip log tests whether highlighted days actually fish better.
-- **Wind override:** predicted movement can be erased by a strong north wind after a front. When the wind-driven offset is large, the tag says so.
+- **Wind override:** if six or more hours that day have a northerly wind (290°-70°) of 15 mph or more, the card adds "North wind may drain the flats". That is a rule of thumb, not a measured offset.
 
 ### Spot plans
-Each ranked spot gets a short plan: first lure, backup, tide timing and a reassess cue (for example at slack). It uses the real tide stage and water temperature, and lure suggestions are tagged SOURCED, INFERRED or GUESS. The lure cheat sheet ([01 Fishing - Redfish and trout lure cheat sheet](https://claude.ai/artifact/RbNy8aDP2CPNGT7BRVCWGh)) is the starting rule set. Each plan ends with a **regulations line** per species (season, bag, size), and a closed fishery is never ranked as a harvest target.
+Planned, not built. Each ranked spot gets a short plan: first lure, backup, tide timing and a reassess cue (for example at slack). It uses the real tide stage and water temperature, and lure suggestions are tagged SOURCED, INFERRED or GUESS. The lure cheat sheet ([01 Fishing - Redfish and trout lure cheat sheet](https://claude.ai/artifact/RbNy8aDP2CPNGT7BRVCWGh)) is the starting rule set. Each plan ends with a **regulations line** per species (season, bag, size), and a closed fishery is never ranked as a harvest target.
 
 ### Boat wind status
-Wind only, using the strongest hourly wind in the day's fishing window. The 12 and 18 mph values are placeholders, not safety guidance; DJ sets the real ones.
+Wind only, information only (not scored). Set by DJ Dec 5: sustained wind, not gusts, judged on the average hourly NWS wind from 06:00 to 17:00.
 
-| Input label | Default |
+| Average sustained wind, 06:00-17:00 | Badge |
 |---|---|
-| Good boating wind, up to (mph) | 12 (placeholder) |
-| Too windy, stay home above (mph) | 18 (placeholder) |
+| 15 mph or less | Good to run |
+| Over 15, up to 20 mph | Rough, be careful |
+| Over 20 mph | Too windy, stay home |
 
-| Peak wind | Badge |
-|---|---|
-| At or below the first number | Good to run |
-| Above the first, at or below the second | Rough, be careful |
-| Above the second | Too windy, stay home |
-
-A one-line note under the controls explains the two numbers and says that waves, wind direction and run length aren't included. Spot cards warn when wind is above the stay-home line, and on a rough day when the run is over 6 mi. Longer runs in stronger wind also lower the access score. Later: limits by area or wind direction, and fetch.
+Waves, wind direction and run length aren't included. Later, if wanted: limits by area or wind direction.
 
 ## Storage, hosting, learning and rules
-**Storage.** One file-based database; no database server.
-
-| Store | Size (rough) | Kept |
-|---|---|---|
-| Raw forecasts and observations | A few MB | Last 3 days |
-| Error tally per source, variable, horizon, condition | Under 1 MB a year | Permanent |
-| Trip log | Under 1 MB a year | Permanent |
-| Spot database (coordinates, depth, structure, survey year) | A few MB | Permanent |
-| Raw map layers | A few hundred MB | Optional; only processed spots need to live with the app |
-
-**Hosting.** GitHub scheduled job (collector) plus free static page hosting, $0. Scheduled jobs can run a few minutes late and the free tier has a monthly minutes allowance; an hourly job should fit but check it. Fallback: small cloud server at roughly $4-6/month. Running on DJ's laptop leaves gaps when it sleeps. None of these prices were checked.
-**Learning loop.** Forecast, ranked picks with reasons, fish, log, better ranking. *(Reconstructed: not verified against the original)* details:
+**Storage (live).** No database. The hourly run ships `data/latest.json`, `candidates.json`, `satellite.json` and shoreline data with each deploy. The shoreline and candidates are cached weekly in Actions. `snapshots/` in the repo keeps the latest spot list. DJ's spots, thumbs, results and trip log live in the browser on each device (export from "My spots").
+**Storage (planned).** Supabase account sync (DJ decided Dec 5): sign-in, per-user pins, thumbs and results under row-level security, catch log, crew sharing later. Parked in PR 30 until DJ supplies the Supabase keys. The 3-day raw store and error tally are not built.
+**Hosting.** GitHub Actions (hourly at :17) plus GitHub Pages, $0 on a public repo. A keep-alive workflow stops GitHub from switching off the schedule after 60 days, and opens a GitHub issue when data is over 3 h old.
+**Learning loop.** Forecast, ranked picks with reasons, fish, log, better ranking. Live: thumbs and fished-it results adjust species fit by spot type and species (0.85-1.15). *(Reconstructed: not verified against the original)* plan:
 - Quick trip log: about 10 seconds or three taps, spot and conditions auto-filled, misses logged as well as catches.
 - Backfill 20-30 past trips from memory; historical weather and tide are free to join to them.
 - Adjust weights a few at a time and only after a minimum number of trips; physics-based starting weights, not 40 learned weights from 30 trips.
 - Explore vs. exploit: roughly one trip in three on an unverified candidate.
-- Optional later: sonar and GPS track import (Garmin, Lowrance or Navionics) to verify candidates and overwrite depth.
+- Later: DJ's Simrad sonar logs (.sl2/.sl3) to verify candidates and overwrite depth. Navionics web API declined (DJ, Dec 7).
 - Optional: an inbox for screenshots, links and notes DJ finds, tagged by date and place and weighted by age.
 **Rules**
 - **Screenshots are for comparison only.** Salt Strong screenshots DJ uploads are read to compare picks. No scraping, no copying their spot locations or ratings.
-- **Official and public data only** for automated pulls (NOAA, NWS, USGS, TPWD). No Facebook, Instagram or Salt Strong scraping.
+- **Official and public data only** for automated pulls (NOAA, NWS, USGS, TPWD, OpenStreetMap, Open-Meteo). Esri imagery is display only. No Facebook, Instagram or Salt Strong scraping.
 - **Never invent data.** Missing inputs are shown as missing, estimates are labeled, and every feature shows its source and survey year.
 - **Advisory only.** Boat status never replaces the NWS marine forecast. Candidates are not promises; unmarked pipelines, shell and shallows are real hazards on a first visit. Check access, private land and oyster leases.
-**Regulations note.** Flounder harvest is closed Nov 1 to Dec 14 (TPWD 2026-27: bag 0; otherwise 5 fish, 15 in minimum). As read Dec 3, 2026: spotted seatrout 3/day, 15-20 in, one over 28 in with tag; red drum 3/day, 20-28 in slot, one over 28 in with tag ([TPWD seatrout](https://tpwd.texas.gov/regulations/outdoor-annual/fishing/saltwater-fishing/bag-length-limits/seatrout-bag-length-limits/), [TPWD drum](https://tpwd.texas.gov/regulations/outdoor-annual/fishing/saltwater-fishing/bag-length-limits/drum-bag-length-limits)). Black drum and sheepshead limits were not checked. The app pulls these from TPWD and shows the as-of date; confirm before keeping fish.
+- **Feedback first (DJ, Dec 5).** Each piece of DJ's feedback is validated with options before any code change.
+**Regulations note.** Flounder harvest is closed Nov 1 to Dec 14 (TPWD 2026-27: bag 0; otherwise 5 fish, 15 in minimum). As read Dec 3, 2026: spotted seatrout 3/day, 15-20 in, one over 28 in with tag; red drum 3/day, 20-28 in slot, one over 28 in with tag ([TPWD seatrout](https://tpwd.texas.gov/regulations/outdoor-annual/fishing/saltwater-fishing/bag-length-limits/seatrout-bag-length-limits/), [TPWD drum](https://tpwd.texas.gov/regulations/outdoor-annual/fishing/saltwater-fishing/bag-length-limits/drum-bag-length-limits)). Black drum and sheepshead limits were not checked. Confirm before keeping fish.
 
 ## Open items
 **DJ's inputs**
-- Real boat wind limits for "Good boating wind, up to" and "Too windy, stay home above" (replace 12 and 18 mph)
-- Launches used in each area
-- Known spots (for testing and gem-score exclusion)
-- Station pick per area from build step 1
-- Review each species' rules and depth targets against experience
-- Success metric before the first logged trip (fish per hour, limits per trip, keepers over 20 in, or other)
-- Create GitHub account and private `bay-planner` repo; upload `bay-planner.zip` contents and this spec as `SPEC.md`
+- [x] Boat wind limits: 15 / 20 mph sustained (Dec 5)
+- [x] Launches: not needed, nearest public ramp shown per spot (Dec 5)
+- [x] GitHub account and `bay-planner` repo (Dec 5)
+- [ ] Supabase project URL and anon key (unparks account sync and the catch log)
+- [ ] Known spots (ranking test)
+- [ ] Station pick per zone (auto-nearest until pinned)
+- [ ] Review each species' rules and depth targets against experience
+- [ ] Success metric before the first logged trip (fish per hour, limits per trip, keepers over 20 in, or other)
+- [ ] Spot alert threshold (the alert ships switched off)
+- [ ] Esri key expiry date (`map.esriKeyExpires`) for the 30-day warning
+- [ ] Finder thresholds that are still judgment calls (patch size, spacing, caps, side spacing)
 **Unanswered build questions**
-- Which network access setting lets the cloud session reach NWS and NOAA
-- Which stations report water level and water temperature near West Bay and San Luis Pass
-- Topobathy dataset 9215 coverage for West Bay and San Luis Pass, and share of "no bottom found" points
-- Depth datum and unit conversion to feet
-- Sentinel-2 access and revisit rate
-- What the 2024 TPWD reef-closure layer covers
-- Finer structure types (pilings, jetties, riprap, pipelines, platforms, channel edges) and where to source them
-- Public boat-ramp data source
-- Black drum, sheepshead and flounder (after Dec 14) limits from TPWD
+- [x] Network access: cloud session is blocked; live pulls run in GitHub Actions
+- [x] Stations near West Bay and San Luis Pass: auto-picked from NOAA metadata
+- [x] Depth datum and units: NAVD88 to MLLW via nearest CO-OPS datums, feet
+- [x] Sentinel-2 access: Esri Sentinel-2 Views
+- [x] Finer structure types: channel edges, drains, passes, jetties and piers from NOAA ENC and OSM
+- [x] Public boat-ramp data: TPWD BoatRamps_Public
+- [ ] Whether San Luis Pass falls under marine zone GMZ335
+- [ ] What the 2024 TPWD reef-closure layer covers
+- [ ] Black drum, sheepshead and flounder (after Dec 14) limits from TPWD
 **Terms of use to check**
-- Multi-model forecast services (terms, rate limits, keys)
-- Map layers and imagery tiles (NAIP/TNRIS, NOAA charts, USGS)
-- Hosting free-tier limits (GitHub Actions minutes, static hosting)
-- Reddit and YouTube APIs, if public reports are added later
+- [ ] Multi-model forecast services (terms, rate limits, keys), if wind blending is built
+- [x] Esri: display only; Open-Meteo: non-commercial, CC BY 4.0
+- [x] Hosting: public repo, Actions minutes free
+- [ ] Reddit and YouTube APIs, if public reports are added later
 **Not recovered from the original**
 - The data pipeline diagram (providers, fuse, verification store, engine, page)
 - The original sources table and any links it held beyond those cited above
