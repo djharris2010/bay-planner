@@ -232,9 +232,13 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
       if (v.name && excl.some((t) => v.name.toLowerCase().indexOf(t) >= 0)) { fstat.industrial++; continue; }
       if (hsc && v.lat > hsc.aboveLat && v.lng < hsc.westOfLng) { fstat.industrial++; continue; }
       // Pin on the lip just outside the cut; skip cuts narrower than minCutWidthFt (DJ: 100 ft).
-      const lip = channelLip(v.ring, v.i, CF.lipOffsetFt || 30);
+      let lip = channelLip(v.ring, v.i, CF.lipOffsetFt || 30);
       if (!lip) continue;
       if (lip.widthFt < (CF.minCutWidthFt || 100)) { fstat.narrow++; continue; }
+      // Narrow cuts (Dec 7, Moses Bayou): outside the cut is often the bank, so the pin goes the same distance inside
+      // the dredged edge instead, which is water by definition and still on the drop.
+      lip.inside = lip.widthFt < (CF.insideBelowWidthFt || 300);
+      if (lip.inside) { const w = lip.widthFt; lip = channelLip(v.ring, v.i, -(CF.lipOffsetFt || 30)); lip.widthFt = w; lip.inside = true; }
       v.pin = lip;
       const area = zoneOf(cfg, v.lat, v.lng);
       if ((perZone[cellOf(v.lat, v.lng)] || 0) >= STRUCT_PER_CELL || !thinBySpacing(kept, v, SPACING_MI) || milesBetween([v.lat, v.lng], cfg.areas.find((a) => a.id === area).center) > 20) continue;
@@ -246,7 +250,7 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
       const b = bottomFor(v.lat, v.lng);
       out.push({ kind: 'channel', lat: v.pin.lat, lng: v.pin.lng, area, f16, label: v.name ? `Channel edge, ${v.name}` : 'Channel edge', type: 'cut', bottom: b ? b.bottom : 'mixed',
         depthShallowFt: shallowFt, depthDeepFt: deepFt, depthKnown: true, depthQuality: 'chart', vintage: 'current', chartFt: [round1(d.atM[0] * M_TO_FT), round1(d.atM[1] * M_TO_FT)],
-        basis: `Dredged channel ${round1(v.dM * M_TO_FT)} ft beside charted flats from ${shallowFt} ft (${round1(deepFt - shallowFt)} ft drop); pin on the lip ${CF.lipOffsetFt || 30} ft outside the cut (cut ${isFinite(v.pin.widthFt) ? Math.round(v.pin.widthFt) + ' ft' : 'wide'} across); ` + (b ? `chart bottom ${b.natsur} ${round1(b.mi)} mi away` : 'no charted bottom within 1 mi'),
+        basis: `Dredged channel ${round1(v.dM * M_TO_FT)} ft beside charted flats from ${shallowFt} ft (${round1(deepFt - shallowFt)} ft drop); pin ${CF.lipOffsetFt || 30} ft ${v.pin.inside ? 'inside the edge of the narrow cut' : 'outside the cut, on the lip'} (cut ${isFinite(v.pin.widthFt) ? Math.round(v.pin.widthFt) + ' ft' : 'wide'} across); ` + (b ? `chart bottom ${b.natsur} ${round1(b.mi)} mi away` : 'no charted bottom within 1 mi'),
         sources: [{ layer: 'NOAA ENC Dredged_Area', date: 'current' }, { layer: `NOAA ENC ${d.chart} Depth_Area`, date: 'current' }].concat(b ? [{ layer: 'NOAA ENC seabed soundings', date: 'current' }] : []) });
     }
     console.log(`channel edges: ${fstat.industrial} industrial vertices skipped, ${fstat.narrow} in cuts under ${CF.minCutWidthFt || 100} ft wide skipped`);
