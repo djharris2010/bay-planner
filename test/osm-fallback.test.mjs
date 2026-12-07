@@ -45,3 +45,9 @@ test('overpass: a server-side timeout remark counts as a failure, not a good ans
   await assert.rejects(overpass('q2', 'structure', { cacheDir: dir }), /timed out/);
   assert.equal(readdirSync(dir).length, 0);
 });
+
+test('drop guard with a snapshot stand-in: same finder version guards, a bumped one passes', () => {
+  const snap = { ...spots({ drain: 90 }), finderVersion: 'v18' };
+  assert.equal(dropGuard(snap, spots({ drain: 0 }), { finderVersion: 'v18' }).tripped, true);
+  assert.equal(dropGuard(snap, spots({ drain: 0 }), { finderVersion: 'v19' }).tripped, false);
+});
