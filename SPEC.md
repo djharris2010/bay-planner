@@ -18,14 +18,14 @@ Live at https://djharris2010.github.io/bay-planner/, refreshed hourly at :17 by 
 | Boat wind badge | 15 mph good, stay home above 20 mph, sustained, averaged 06:00-17:00. Information only, not scored | 2 |
 | Score | Fish behavior only; prototype engine and scale, access factor removed; species research rules and your feedback adjust the factor each is about, never the total; trout default then reds | 5, 19, 34 |
 | Tide-day highlight | 4-tide days highlighted, hours of moving water, range, north-wind drain note | 1 |
-| Spot finder | Weekly build of suggested spots: reef and grass edges, channel lips, drain mouths, passes, jetties and piers, tidal back lakes. 393 spots in the Dec 7 snapshot | 11-15, 19, 23, 25, 26, 28, 32, 33 |
+| Spot finder | Weekly build of suggested spots: reef and grass edges, channel lips, drain mouths, passes, narrows (lake inlets, cuts between islands), jetties and piers, tidal back lakes. 393 spots in the Dec 7 snapshot | 11-15, 19, 23, 25, 26, 28, 32, 33 |
 | Depth | NOAA BlueTopo first (measured vs interpolated, survey and year on each spot), NCEI CUDEM fallback, NOAA chart bands last | 11, 15, 29 |
 | Spots on the page | Top 10 suggestions per species and window, spread so no more than 2 suggestions sit inside any circle 1/6 of the map width (Dec 7); species fit gate; best side of each patch picked per window; flounder always suggested with a release-only tag Nov 1-Dec 14 | 12-14 |
 | My spots and feedback | Drop-a-pin spots with main species and "also holds"; thumbs up or down; fished-it results and a quick trip log. All stored in the browser on that device | 5, 12 |
 | Offline | Installable app; page and last data cached; map tiles never cached | 6, 8, 10 |
 | Checks | Unit tests, live data run and headless browser smoke check in CI and after every deploy | 14 |
 | Snapshots | Each complete finder run commits `snapshots/` (JSON, CSV, summary by zone and type) when the spot list changes | 28 |
-| Bite curve and alert | Hourly bite curve (06:00-20:00) for the open or top spot. Spot alert (GitHub issue, max one a day) is built but switched off until DJ sets the threshold | 31 |
+| Bite curve and alert | Spot card timeline (PR 42): spot score ring + rank, day score per day (zone, 0-10), one chart with tide curve, hourly bite bars (fixed 50-100 scale), sunrise/sunset, Basic/Detail views; best window named only when it beats the day by 5+ points, else "steady". Spot alert (GitHub issue, max one a day) is built but switched off until DJ sets the threshold | 31 |
 
 - **Forecast accuracy check (Dec 7, 30 days to Jan 7, 2027).** Each hourly main run saves a slim copy of the forecast (per zone: NWS hourly wind/air/pressure, tide table, projected water temp, live water-level offset, and per day the 06-17 wind, boat call and day score = top-5 suggested-spot average with the top spot) as a `forecast-archive` Actions artifact kept 35 days, so the repo does not grow. A daily 05:30 job (`forecast-check.yml`) scores yesterday at each lead time (0 = forecast before 06:00 that day, 1 = last forecast the evening before, up to 6) against over-water NOAA gauges and coastal ASOS airports, and writes `snapshots/forecast-check/scorecard.csv` + `SUMMARY.md`: wind bias and miss, boat call right / too cautious / too optimistic, air high/low, pressure, water temp, tide timing and height (table alone vs table + live offset), and day-score drift vs lead 0. First manual check (Dec 4-7): NWS wind ran about 3 mph high, tide heights ran +0.6 ft over the table until the front.
 
@@ -51,7 +51,7 @@ The planner narrows a pre-trip decision to a few spots for a chosen species, day
 |---|---|
 | Use | Pre-trip planning at home, not an in-boat navigator. |
 | Detail level | Spot level (structure features), not area-level calls. |
-| Planning window | Rolling 3-day plan as the main view; days 4-7 shown dimmed as an outlook so an incoming front is visible. Tides are the exception and are reliable beyond 3 days. |
+| Planning window | Rolling 5-day plan as the main view (DJ, Dec 7: a Thursday check covers the weekend); days 4-5 carry a "Firming up" tag; days 6-7 shown dimmed as an outlook so an incoming front is visible. Tides are reliable at any range. |
 | Data shown | One blended value per variable. Individual sources stay hidden unless they disagree enough to matter. Live build uses NWS only for wind, so there is no blend yet. |
 | Data kept | Planned: raw forecasts and observations for the last 3 days, plus a permanent error tally per source, variable, forecast distance and condition. Not built. |
 | Hosting | GitHub Actions collector plus GitHub Pages, $0 (public repo). Live since Dec 5. |
@@ -72,7 +72,7 @@ Steps as planned Dec 4, with status as of Dec 7.
 4. **Imagery and depth coverage check.** Done another way: depth from NOAA BlueTopo and NCEI CUDEM instead of lidar dataset 9215.
 5. **Candidate spot generation.** Done: the spot finder (see Spot-finding pipeline).
 6. **Real map page (hosted).** Done.
-7. **Hourly scoring and interface upgrades.** Partly done: hourly bite curve. Time slider, Basic and Advanced views, spot plans and the trip-log backfill are not built.
+7. **Hourly scoring and interface upgrades.** Partly done: hourly bite curve, spot card timeline with Basic and Detail views (PR 42). Time slider, spot plans and the trip-log backfill are not built.
 **Weekend scope (from the grill-me review).** Keep the first deliverable small: five spots DJ knows well, real wind, tide and front data, and check the ranking against DJ's own judgment. If it can't match what he'd already say about known spots, don't trust it on unknown ones. Still open: DJ's known spots aren't loaded yet. Spot grading of the suggestions is running in its own thread.
 
 ## Data sources and fusion
@@ -159,6 +159,7 @@ The finder turns public structure and depth data into suggested spots. Imagery i
 | Sentinel-2 | Latest clear scene per zone, display only | Esri Sentinel-2 Views (L2A, 10 m) | Live, PR 21 |
 | USGS aerial | Hidden fallback when Esri and chart both fail | USGS | Live, PR 16 |
 | TPWD oyster habitat | Reef edge spots | TPWD (Galveston Bay 2008-2016, East Matagorda 2007, Lavaca/Tres Palacios 2020) | Live |
+| TPWD oyster restoration sites (2021) | Reef edge spots (same as oyster habitat) and the Reefs map layer | TPWD TPWD_Oyster_Restoration_Sites_Mar2021 | Live (Dec 7) |
 | TPWD seagrass | Grass edge spots | TPWD merged 2021 | Live |
 | OSM coastline, waterways, jetties, piers, tidal lakes | Shoreline, fetch, drains, passes, hard structure, water check | OpenStreetMap via Overpass | Live |
 | TPWD public boat ramps | Nearest ramp per spot | TPWD BoatRamps_Public | Live |
@@ -169,7 +170,7 @@ Google and Bing imagery are excluded; their terms generally don't allow automate
 
 ### Spot-finding pipeline
 Runs weekly in the deploy (Actions cache); a run with a failed source is published but not cached, so the next hourly run retries.
-1. **Structure:** TPWD reef and grass patches (1 acre or more, 0.75 mi apart, 12 per zone), NOAA dredged-channel edges, OSM drain mouths, a hand list of named passes (`namedPasses`) plus OSM passes, OSM jetties, groynes, breakwaters and piers. Drains, channel edges and structure are capped at 2 each per 5-mile cell so back lakes get spots.
+1. **Structure:** TPWD reef and grass patches (1 acre or more, 0.75 mi apart, 12 per zone), NOAA dredged-channel edges, OSM drain mouths, a hand list of named passes (`namedPasses`) plus OSM passes, OSM jetties, groynes, breakwaters and piers, and narrows found from the water outline (Dec 7, DJ's option C after the Taylor Lake inlet at NASA Pkwy was missed): water 100-1200 ft wide that opens at both ends onto water at least 3x as wide and 1000 ft across, within 2600 ft each way. Dead-end canals and slips never open at both ends, so they don't count. Banks shared by two touching water polygons don't count as land. Only sharp pinches are kept (narrower end at least 5x the pinch width), 1 per 5-mile cell (DJ, Dec 7). They score as a cut, with current scaled by the pinch: 5x rates like a channel edge (drain 0.5), 15x and up like a pass (drain 1); the pin sits like a pass pin (150 ft off the nearer bank, or the middle when narrower), with none within 0.5 mi of a pass or in the Houston Ship Channel box. Drains, channel edges and structure are capped at 2 each per 5-mile cell so back lakes get spots.
 2. **Water check (DJ, Dec 7):** every pin sits in bay water at least 35 ft off the bank, or slides up to 600 ft to pass, or is dropped. Channel pins sit on the lip about 30 ft outside the cut; cuts under 100 ft wide and industrial channels are skipped. Pass pins sit 150 ft off the nearer bank. Unnamed drains need 0.3 mi of open water or a tidal back lake. Topobathy veto (PR 33): a channel, drain, structure or pass pin that BlueTopo or CUDEM shows dry at MLLW moves to the nearest wet ring point (132-528 ft out) that also passes the water check, or is dropped; no topobathy data counts as unknown, not dry.
 3. **Depth:** 65 samples per point (16 directions at 0.025-0.1 mi) from BlueTopo, then CUDEM, then chart bands, converted to feet below MLLW. Each spot shows its depth source, survey and year.
 4. **Sides:** up to 4 sides per reef or grass patch (90° and 0.15 mi apart). The page scores each side per window and shows the best one, so the pin moves with wind and water temperature.
@@ -177,7 +178,7 @@ Runs weekly in the deploy (Actions cache); a run with a failed source is publish
 Thresholds not set by DJ are judgment calls, listed in `candidates.json` `rules` and `site/config.json` `finderFilters`.
 
 ### Map layers
-Live: suggested spots, DJ's spots, ramps, Esri imagery, NOAA chart, Sentinel-2 latest, BlueTopo shaded depth. Not built: reef and seagrass polygons, reef closures, depth contours, gauge station markers, radar, animated wind.
+Live: suggested spots, DJ's spots, ramps (zoom 12+), reefs (TPWD in-bay oyster restoration site outlines, on by default; no Gulf reefs; the same layer feeds the finder as reef/shell; Dec 7), Esri imagery, NOAA chart, Sentinel-2 latest, BlueTopo shaded depth. Not built: reef and seagrass polygons, reef closures, depth contours, gauge station markers, radar, animated wind.
 
 ## Scoring and interface
 Each spot gets a weighted score (0-100) per species, with the reasons and a confidence level. The scale is unchanged from the prototype.
@@ -187,7 +188,7 @@ Each spot gets a weighted score (0-100) per species, with the reasons and a conf
 - **Confidence:** drops 8% per forecast day out and 7% per year of structure-data age. High at 0.75 and above, Medium at 0.55, else Low.
 - **Feedback bias:** thumbs and fished-it results per spot type and species adjust the species-fit factor (0.85-1.15 strength).
 - **Explanations:** up to three positives and two negatives per spot, in plain language.
-**Live interface:** windows dawn 06-09, midday 10-13, afternoon 14-17 and dusk 17-20; top 10 suggestions, spread across the view (at most 2 suggestions within a circle 1/6 of the map width; your own spots never held back); hourly bite curve (15 bars, 06:00-20:00) for the open or top spot, best hour named, and the same best hour shown as a "Best bite" headline under the boat badge (tap opens the curve); public ramps hidden below zoom 12; 3-day plan with days 4-7 dimmed; species selector with All.
+**Live interface:** windows dawn 06-09, midday 10-13, afternoon 14-17 and dusk 17-20; top 10 suggestions, spread across the view (at most 2 suggestions within a circle 1/6 of the map width; your own spots never held back); spot card for the open or top spot (DJ, Dec 7): spot score ring (its best 2 hours) and rank for the picked window; best 2-hour window named with a one-line why only when it beats the rest of the day's median by 5+ points, otherwise "Steady all day, lo-hi" with slack dips flagged; one chart 05-21 with tide curve and high/low times, night shaded, sunrise/sunset; Detail adds hourly bite bars on a fixed 50-100 scale (tap a bar for score, tide, wind) and a slim wind/pressure/air strip; Basic/Detail choice saved in the browser; the "Best bite" headline under the boat badge uses the same 5-point rule (tap opens the card); each day button shows a day score for the zone (average of the top 5 spots' best hours / 10); public ramps hidden below zoom 12; 5-day plan (days 4-5 tagged "Firming up") with days 6-7 dimmed; species selector with All.
 **Alert:** an hourly job scores trout and redfish suggestions for days 0-2. A score of 80+ in a window on a go-wind day (average 06:00-17:00 at or under 15 mph) opens a GitHub issue labeled `spot-alert` with the top 5 spots, at most one a day. Built but switched off (`site/config.json` → `alert.enabled`) until DJ sets the threshold. CI's dry run prints how often each threshold would fire.
 **Still planned** *(from the Salt Strong screenshot review, Dec 4)*
 - Time slider, best-hours banner per spot.
@@ -201,7 +202,7 @@ DJ asked for days with high water movement to stand out in the day strip, since 
 - **Data:** NOAA CO-OPS high/low predictions (`interval=hilo`) for the zone's station, already pulled for tide scoring. No extra source.
 - **Per-day label, every day:** count of tide changes (2-tide or 4-tide), the day's largest high-to-low range in ft, and hours of moving water in the fishing window (outside about 45 min either side of a turn).
 - **Highlight rule:** *(**Decided by DJ,** Dec 5.)* Highlight days with two highs and two lows (four tide changes) in the predictions. The point is water moving, not the level change: the tag leads with the four changes and the hours of moving water in the fishing window, with range shown second.
-- **Display:** a tide tag on the day card (like the front tag), shown on dimmed days 4-7 too, since tide predictions hold up beyond 3 days.
+- **Display:** a tide tag on the day card (like the front tag), shown on dimmed days 6-7 too, since tide predictions hold up at any range.
 - **Score:** no new weight at first. The tide-movement factor (weight 18) already rises with range and moving water; the highlight explains it at the day level. The trip log tests whether highlighted days actually fish better.
 - **Wind override:** if six or more hours that day have a northerly wind (290°-70°) of 15 mph or more, the card adds "North wind may drain the flats". That is a rule of thumb, not a measured offset.
 
