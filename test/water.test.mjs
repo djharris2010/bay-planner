@@ -63,3 +63,31 @@ test('a negative lip offset puts the pin inside the cut (narrow cuts, Dec 7)', (
   const p = channelLip(ring, 1, -30);
   assert.ok(p.lat > lat0 && Math.abs((p.lat - lat0) * 364000 - 30) < 2, 'pin 30 ft north of the south edge, inside the cut');
 });
+
+import { findNarrows } from '../collector/water.mjs';
+// Shapes in feet around 29.5 N: [x east, y north] -> closed [lat, lng] ring.
+const ring = (pts) => { const r = pts.map(([x, y]) => [29.5 + ftN(y), -95.05 + x / (364000 * Math.cos((29.5 * Math.PI) / 180))]); r.push(r[0]); return r; };
+
+test('narrows: a 250 ft inlet between two lakes is found at its middle, either ring direction', () => {
+  const pts = [[0, 0], [3000, 0], [3000, 3000], [1625, 3000], [1625, 3800], [3000, 3800], [3000, 6800], [0, 6800], [0, 3800], [1375, 3800], [1375, 3000], [0, 3000]];
+  for (const r of [ring(pts), ring(pts).reverse()]) {
+    const { narrows } = findNarrows(buildWaterIndex({ lakes: [r] }));
+    assert.equal(narrows.length, 1, JSON.stringify(narrows));
+    assert.ok(Math.abs(narrows[0].widthFt - 250) < 10, `width ${narrows[0].widthFt}`);
+    assert.ok(Math.abs((narrows[0].lat - 29.5) * 364000 - 3400) < 300, 'pin in the inlet');
+  }
+});
+
+test('narrows: the same inlet drawn as three touching polygons still counts (shared banks are not land)', () => {
+  const A = ring([[0, 0], [3000, 0], [3000, 3000], [1625, 3000], [1375, 3000], [0, 3000]]);
+  const I = ring([[1375, 3000], [1625, 3000], [1625, 3800], [1375, 3800]]);
+  const B = ring([[0, 3800], [1375, 3800], [1625, 3800], [3000, 3800], [3000, 6800], [0, 6800]]);
+  assert.equal(findNarrows(buildWaterIndex({ lakes: [A, I, B] })).narrows.length, 1);
+});
+
+test('narrows: a dead-end canal and a cut under 100 ft are not narrows', () => {
+  const canal = ring([[0, 0], [3000, 0], [3000, 3000], [1600, 3000], [1600, 4500], [1400, 4500], [1400, 3000], [0, 3000]]);
+  assert.equal(findNarrows(buildWaterIndex({ lakes: [canal] })).narrows.length, 0);
+  const tiny = ring([[0, 0], [3000, 0], [3000, 3000], [1540, 3000], [1540, 3800], [3000, 3800], [3000, 6800], [0, 6800], [0, 3800], [1460, 3800], [1460, 3000], [0, 3000]]);
+  assert.equal(findNarrows(buildWaterIndex({ lakes: [tiny] })).narrows.length, 0);
+});
