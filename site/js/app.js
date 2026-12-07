@@ -546,17 +546,17 @@
    * to that pass's scenes so everything shown is from the one labeled date; areas that pass missed stay see-through.
    * Nothing here feeds the spot finder or the score. Tiles are cross-origin, so the service worker never caches them. */
   function satDateLabel(d) { var p = d.split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2])).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' }); }
-  /* Artificial reefs (DJ, Dec 7): TPWD fish habitat structures as their own layer, on by default. Display only:
+  /* Artificial reefs (DJ, Dec 7): TPWD artificial reef sites (Gulf reef points, grouped per site) as their own layer, on by default. Display only:
    * not used by the spot finder or the score. collector/reefs.mjs writes data/reefs.json. */
   function addReefs(ctrl) {
     getJSON('data/reefs.json').then(function (j) {
       if (!j || !j.reefs || !j.reefs.length) return;
       var lay = L.layerGroup();
       j.reefs.forEach(function (r) {
-        var bits = [r.kind, r.year ? 'placed ' + r.year : '', r.depth ? 'depth ' + r.depth : ''].filter(Boolean).map(esc).join(' &middot; ');
+        var bits = [r.kind ? r.kind + ' reef' : '', r.pieces > 1 ? r.pieces + ' mapped pieces' : '', r.year ? 'placed ' + r.year : '', r.depth ? 'about ' + r.depth + ' deep' : ''].filter(Boolean).map(esc).join(' &middot; ');
         L.marker([r.lat, r.lng], { icon: L.divIcon({ className: 'reefpin', html: '<span></span>', iconSize: [14, 14] }), zIndexOffset: -100 })
           .bindTooltip(esc(r.name || 'Artificial reef'), { direction: 'top', offset: [0, -6] })
-          .bindPopup('<b>' + esc(r.name || 'Artificial reef') + '</b>' + (bits ? '<br>' + bits : '') + '<br><i>TPWD fish habitat structure. Map only; not part of the spot scores.</i>')
+          .bindPopup('<b>' + esc(r.name || 'Artificial reef') + '</b>' + (bits ? '<br>' + bits : '') + '<br><i>TPWD artificial reef program. Map only; not part of the spot scores.</i>')
           .addTo(lay);
       });
       lay.addTo(MAP); ctrl.addOverlay(lay, 'Artificial reefs'); window.__bpReefs = { layer: lay, n: j.reefs.length };

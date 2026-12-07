@@ -175,7 +175,7 @@ Runs weekly in the deploy (Actions cache); a run with a failed source is publish
 Thresholds not set by DJ are judgment calls, listed in `candidates.json` `rules` and `site/config.json` `finderFilters`.
 
 ### Map layers
-Live: suggested spots, DJ's spots, ramps, Esri imagery, NOAA chart, Sentinel-2 latest, BlueTopo shaded depth. Not built: reef and seagrass polygons, reef closures, depth contours, gauge station markers, radar, animated wind.
+Live: suggested spots, DJ's spots, ramps (zoom 12+), artificial reefs (TPWD Gulf reef points grouped into sites, on by default, display only, not scored; Dec 7), Esri imagery, NOAA chart, Sentinel-2 latest, BlueTopo shaded depth. Not built: reef and seagrass polygons, reef closures, depth contours, gauge station markers, radar, animated wind.
 
 ## Scoring and interface
 Each spot gets a weighted score (0-100) per species, with the reasons and a confidence level. The scale is unchanged from the prototype.

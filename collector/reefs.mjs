@@ -10,7 +10,11 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TPWD = 'https://services1.arcgis.com/1mtXwieMId59thmg/ArcGIS/rest/services';
 // TPWD artificial reef program points (Gulf and nearshore) and fish habitat structures. Names found by listing the
 // TPWD org (Dec 7 CI run); the FeatureServer or MapServer type is read from that listing.
-export const REEF_SERVICES = ['Texas_Gulf_Reef_Points_Feature_Service', 'Texas_Fish_Habitat_Structures_20221206'];
+// Texas_Fish_Habitat_Structures_20221206 was checked too: it is freshwater reservoir structures (Texana etc.), so left out.
+export const REEF_SERVICES = ['Texas_Gulf_Reef_Points_Feature_Service'];
+// The Gulf reef layer has one point per deployed piece (rigs, culverts, vessels), thousands in the region. Pieces with
+// the same name and type within SITE_MI of each other become one site marker (judgment call).
+export const SITE_MI = 1;
 
 // The layer's field names are not documented, so pick them by pattern (first match wins).
 const pick = (attrs, res) => {
@@ -23,7 +27,7 @@ const pick = (attrs, res) => {
 const NAME = [/^(site_?)?name$/i, /reef_?name/i, /site_?name/i, /name/i, /^site$/i, /label/i];
 const KIND = [/material/i, /^type$/i, /struct.*type/i, /type/i, /category/i, /class/i];
 const YEAR = [/year/i, /deploy/i, /date/i];
-const DEPTH = [/depth/i];
+const DEPTH = [/depth_?m/i, /depth/i];
 
 // One representative point for any Esri geometry (point, multipoint, line or polygon): the mean of its vertices.
 export function repPoint(g) {
@@ -47,6 +51,23 @@ export function toReefs(features, bounds, layerName) {
     out.push({ lat: Math.round(lat * 1e5) / 1e5, lng: Math.round(lng * 1e5) / 1e5, name: nm ? String(nm.v).trim() : null, kind: kd ? String(kd.v).trim() : null, year: year == null ? null : String(year).trim(), depth: dp ? String(dp.v).trim() : null, layer: layerName || null });
   }
   return out;
+}
+
+const mi = (a, b) => { const r = Math.PI / 180, x = (b.lng - a.lng) * r * Math.cos(((a.lat + b.lat) / 2) * r), y = (b.lat - a.lat) * r; return 3958.8 * Math.sqrt(x * x + y * y); };
+// Pieces -> sites: same name and kind within SITE_MI of the site's first piece. Sample or placeholder points are dropped.
+export function toSites(pieces) {
+  const sites = [];
+  for (const p of pieces) {
+    if (p.name && /sample site|not on list/i.test(p.name)) continue;
+    const s = sites.find((x) => x.name === p.name && x.kind === p.kind && mi(x.first, p) <= SITE_MI);
+    if (s) s.pts.push(p); else sites.push({ name: p.name, kind: p.kind, layer: p.layer, first: p, pts: [p] });
+  }
+  return sites.map((s) => {
+    const lat = s.pts.reduce((a, p) => a + p.lat, 0) / s.pts.length, lng = s.pts.reduce((a, p) => a + p.lng, 0) / s.pts.length;
+    const d = s.pts.map((p) => parseFloat(p.depth)).filter((x) => isFinite(x) && x > 0).sort((a, b) => a - b);
+    const depthFt = d.length ? Math.round(d[Math.floor(d.length / 2)] * 3.28084) : null;
+    return { lat: Math.round(lat * 1e5) / 1e5, lng: Math.round(lng * 1e5) / 1e5, name: s.name, kind: s.kind, pieces: s.pts.length, depth: depthFt ? depthFt + ' ft' : null, year: null, layer: s.layer };
+  });
 }
 
 const getJson = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`HTTP ${r.status}`); const j = await r.json(); if (j.error) throw new Error(j.error.message || 'service error'); return j; };
@@ -76,7 +97,9 @@ async function main() {
         const r = toReefs(got, cfg.region.bounds, L.name);
         if (got[0]) console.log(`  sample attributes: ${JSON.stringify(got[0].attributes).slice(0, 500)}`);
         console.log(`  ${name} layer ${L.id}: ${got.length} features in the region box, ${r.length} kept`);
-        out.reefs.push(...r);
+        const kinds = {}; r.forEach((x) => { kinds[x.kind] = (kinds[x.kind] || 0) + 1; });
+        console.log(`  kinds: ${JSON.stringify(kinds)}`);
+        out.reefs.push(...toSites(r));
       }
     } catch (err) { problems.push(`${name}: ${err.message}`); }
   }
@@ -84,6 +107,6 @@ async function main() {
   out.problem = problems.join(' | ') || null;
   await writeFile(resolve(ROOT, 'site/data/reefs.json'), JSON.stringify(out, null, 1));
   if (out.reefs.length && out.reefs.length <= 400) console.log('REEFS_JSON ' + JSON.stringify(out.reefs));
-  console.log(`reefs: ${out.reefs.length} sites` + (out.problem ? ` (${out.problem})` : '') + '; ' + out.reefs.slice(0, 15).map((x) => `${x.name || '?'} [${x.kind || '?'}] @${x.lat},${x.lng}`).join(' | '));
+  console.log(`reefs: ${out.reefs.length} sites` + (out.problem ? ` (${out.problem})` : '') + '; ' + out.reefs.map((x) => `${x.name || '?'} [${x.kind || '?'}, ${x.pieces}] @${x.lat},${x.lng}`).join(' | '));
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
