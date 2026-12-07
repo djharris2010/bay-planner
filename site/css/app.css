@@ -201,6 +201,8 @@ body.placing #map { cursor: crosshair; }
 .pinform input, .pinform select { font: inherit; width: 130px; padding: 3px 5px; }
 .spotpin .pin.cand { border-style: dashed; }
 .cand-tag { color: var(--caution); }
+.depth-tag { color: var(--caution); }
+.depth-tag.measured { color: inherit; }
 .fbrow { grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
 .fb { font-size: 12px; border: 1px solid var(--line); border-radius: 99px; padding: 3px 9px; cursor: pointer; background: var(--bg); }
 .fb.on { border-color: var(--accent); background: var(--accent-soft); }

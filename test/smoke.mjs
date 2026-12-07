@@ -40,6 +40,14 @@ try {
     out.satellite.tiles = await p.evaluate(() => [...document.querySelectorAll('.leaflet-tile-loaded')].filter((t) => /Sentinel2\/ImageServer/.test(t.src)).length);
     await p.evaluate(() => window.__bpMap.removeLayer(window.__bpSat.layer));
   }
+  // Bottom depth overlay (NOAA BlueTopo via nowCOAST WMS, display only): turn it on over West Bay and count tiles.
+  out.bottom = await p.evaluate(() => !!window.__bpBottom);
+  if (out.bottom) {
+    await p.evaluate(() => { const m = window.__bpMap; m.addLayer(window.__bpBottom.shaded); m.setView([29.2, -95.0], 12); });
+    await p.waitForFunction(() => { let n = 0; document.querySelectorAll('.leaflet-tile-loaded').forEach((t) => { if (/nowcoast\.noaa\.gov/.test(t.src) && /bathymetry/.test(t.src)) n++; }); return n >= 2; }, null, { timeout: 30000 }).catch(() => {});
+    out.bottom = { tiles: await p.evaluate(() => [...document.querySelectorAll('.leaflet-tile-loaded')].filter((t) => /nowcoast\.noaa\.gov/.test(t.src) && /bathymetry/.test(t.src)).length) };
+    await p.evaluate(() => window.__bpMap.removeLayer(window.__bpBottom.shaded));
+  }
   if (wantSw) out.sw = await p.evaluate(() => Promise.race([navigator.serviceWorker.ready.then((r) => !!r.active), new Promise((res) => setTimeout(() => res(false), 15000))]));
 } catch (e) { errors.push('smoke: ' + e.message); }
 out.errors = errors; out.thirdPartyTileFails = tileFails.length;
@@ -53,6 +61,7 @@ if (/Old data/.test(out.alerts || '')) fails.push('stale data banner');
 if (/Esri imagery did not load/.test(out.alerts || '') && /github\.io/.test(url)) fails.push('Esri fell back on the live site');
 if ((out.baseMenu || []).some((x) => /USGS/.test(x))) fails.push('USGS in layer menu');
 if (out.satellite && !(out.satellite.tiles >= 2)) fails.push('satellite layer drew no tiles');
+if (!out.bottom || !(out.bottom.tiles >= 2)) fails.push('bottom depth layer drew no tiles');
 out.result = fails.length ? 'FAIL: ' + fails.join(', ') : 'PASS';
 console.log(JSON.stringify(out, null, 1));
 await b.close();

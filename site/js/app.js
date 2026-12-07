@@ -407,6 +407,7 @@
         '<span class="rank ' + r.species + '">' + (i + 1) + '</span>' +
         '<span><h3>' + esc(s.name) + '</h3><span class="meta">' + (cfg.species === 'both' ? '<b>' + P.SPECIES[r.species].label + '</b> &middot; ' : '') + esc(zoneById[s.area].name) + ' &middot; ' + P.TYPE_LABEL[s.type] + ' &middot; ' + s.depthShallowFt + '-' + s.depthDeepFt + ' ft</span>' +
         (function () { var dt = new Date(dayMs(state.day)), sn = P.seasonNote(r.species, dt.getUTCMonth() + 1, dt.getUTCDate()); return sn ? '<br><span class="meta season-tag">' + esc(sn) + '</span>' : ''; })() +
+        (s.source === 'candidate' && s.depthNote ? '<br><span class="meta depth-tag' + (s.depthMeasured ? ' measured' : '') + '">Depth ' + esc(s.depthNote) + (s.depthSurvey && s.depthSurvey.uncM != null ? ' (&plusmn;' + (s.depthSurvey.uncM * 3.28084).toFixed(1) + ' ft)' : '') + '</span>' : '') +
         (s.source === 'candidate' ? '<br><span class="meta cand-tag">Suggested, unverified' + (open && s.basis ? ': ' + esc(s.basis) : '') + '</span>' +
           (open && s.sources ? '<br><span class="meta">Sources: ' + s.sources.map(function (x) { return esc(x.layer) + (x.date ? ' (' + esc(x.date) + ')' : ''); }).join('; ') + '</span>' : '') : '') +
         (s.stations && s.stations.length > 1 ? '<br><span class="meta">Best side for this window: <b>' + esc(s.side || '') + ' edge</b> (' + s.stations.length + ' sides mapped; the pin moves when wind, water temp or front timing favors another side)</span>' : '') +
@@ -467,6 +468,21 @@
     var m = log.filter(function (e) { return cfg.species === 'both' || !e.species || e.species === cfg.species; });
     var hits = m.filter(function (e) { return e.result >= 1; }).length;
     $('lsum').textContent = m.length ? m.length + ' trips logged, ' + hits + ' with fish.' : 'No trips logged yet. Rankings use the model alone.';
+  }
+
+  /* ---------- Bottom depth (NOAA BlueTopo via nowCOAST WMS), DISPLAY ONLY (DJ, Dec 6) ----------
+   * Shaded depth: bathymetry colors under a light hillshade, so holes, ledges and channel edges show. Whether a
+   * spot's depth was measured or interpolated is on its card (nowCOAST's coverage layer answers GetMap with an
+   * error, so it is not offered as an overlay). The finder reads the same
+   * BlueTopo data itself (collector/bluetopo.py). Cross-origin tiles, so the service worker never caches them. */
+  var NOWCOAST_WMS = 'https://nowcoast.noaa.gov/geoserver/ows';
+  function addBottom(ctrl) {
+    var bnd = CONFIG.region && CONFIG.region.bounds;
+    var att = 'Depth: <a href="https://nauticalcharts.noaa.gov/data/bluetopo.html" target="_blank" rel="noopener">NOAA BlueTopo</a> via nowCOAST. Display only, not for navigation.';
+    var wms = function (layers, opacity, z) { return L.tileLayer.wms(NOWCOAST_WMS, { layers: layers, format: 'image/png', transparent: true, version: '1.3.0', opacity: opacity, zIndex: z, minZoom: 8, maxZoom: 19, bounds: bnd ? L.latLngBounds(bnd) : undefined, attribution: att }); };
+    var shaded = L.layerGroup([wms('bluetopo:bathymetry', 0.75, 6), wms('bluetopo:hillshade', 0.35, 7)]);
+    ctrl.addOverlay(shaded, 'Bottom depth, shaded (NOAA BlueTopo)');
+    window.__bpBottom = { shaded: shaded }; // for the CI smoke check
   }
 
   /* ---------- Latest satellite (Sentinel-2), DISPLAY ONLY (DJ, Dec 5) ----------
@@ -559,6 +575,7 @@
     var menu = {}; Object.keys(BASES).forEach(function (k) { if (k !== 'aerial') menu[BASES[k].name] = base[BASES[k].name]; });
     var ctrl = L.control.layers(menu, { 'Your spots': LAY.spots, 'Suggested spots': LAY.cands, 'Public ramps': LAY.ramps, 'NOAA stations': LAY.stations, 'Zone labels': LAY.zones }, { collapsed: true, position: 'topright' }).addTo(MAP);
     addSatellite(ctrl);
+    addBottom(ctrl);
     L.control.scale({ imperial: true, metric: false, position: 'bottomright' }).addTo(MAP);
 
     CONFIG.areas.forEach(function (a) {

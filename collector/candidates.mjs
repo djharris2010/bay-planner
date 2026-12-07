@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell } from './lib.mjs';
 import { overpass } from './overpass.mjs';
-import { DEM_SOURCE, ringPoints, depthsFromRing, datumStations, nearestDatum, sampleNavd } from './dem.mjs';
+import { DEM_SOURCE, BLUETOPO_SOURCE, ringPoints, depthsFromRing, datumStations, nearestDatum, sampleNavd, bluetopoSample, surveyLabel } from './dem.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const P = createRequire(import.meta.url)('../site/js/engine.js');
@@ -320,37 +320,61 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
   return out;
 }
 
-// Replace chart-band depths with topobathy where the DEM has the point under water at MLLW. Chart bands stay in
-// the basis for comparison, and the run logs how often the DEM depth falls inside the charted band (within 1 ft).
+// Replace chart-band depths with topobathy where it has the point under water at MLLW. NOAA BlueTopo comes first:
+// it says per cell whether the depth was measured or interpolated between soundings, and from which survey and year.
+// BlueTopo cells that are only NOAA's generalized fill (no survey behind them) fall back to NCEI CUDEM. Chart bands
+// stay in the basis for comparison, and the run logs how often the depth falls inside the charted band (within 1 ft).
 async function applyDem(out, cfg, problems, sources) {
   let stations = [];
   try { stations = await datumStations(getJson, cfg.region.bounds); } catch (e) { problems.push(`Tide datums: ${e.message}`); return null; }
   if (!stations.length) { problems.push('Tide datums: no station with MLLW and NAVD88'); return null; }
   const targets = [];
-  for (const c of out) for (const t of c.stations || [c]) targets.push({ c, t });
-  const stats = { points: targets.length, dem: 0, compared: 0, agree: 0 };
+  for (const c of out) for (const t of c.stations || [c]) targets.push({ c, t, ring: ringPoints(t.lat, t.lng) });
+  const stats = { points: targets.length, bluetopo: 0, measured: 0, interpolated: 0, dem: 0, compared: 0, agree: 0, tileScheme: null };
+  let bt = null;
+  try {
+    bt = await bluetopoSample(targets.map((x, i) => ({ k: String(i), pts: x.ring })), resolve(ROOT, 'collector/bluetopo.py'));
+    stats.tileScheme = bt.tileScheme;
+    console.log(`bluetopo: ${bt.tilesOpened} tiles read, ${bt.errors} point errors (${bt.tileScheme})`);
+  } catch (e) { problems.push(`Dropped BlueTopo depth, CUDEM used instead: ${e.message}`); }
+  const apply = (x, r, dt, how) => {
+    const { c, t } = x;
+    if (t.chartFt) { stats.compared++; if (r.atFt >= t.chartFt[0] - 1 && r.atFt <= t.chartFt[1] + 1) stats.agree++; }
+    t.depthShallowFt = r.shallowFt; t.depthDeepFt = Math.max(r.deepFt, round1(r.shallowFt + 0.5));
+    t.depthKnown = true; t.demFt = r;
+    t.basis = (t.basis || c.basis) + `; ${how}: ${r.atFt} ft at the point, ${r.shallowFt}-${r.deepFt} ft within 0.1 mi (MLLW from ${dt.name} datums)`;
+  };
   let next = 0;
   async function worker() {
     while (next < targets.length) {
-      const { c, t } = targets[next++];
+      const i = next++, x = targets[i], { c, t } = x;
       const dt = nearestDatum(stations, t.lat, t.lng); if (!dt || dt.mi > 25) continue;
+      const g = bt && bt.groups && bt.groups[String(i)];
+      const rb = g && g.src && !g.src.generalized ? depthsFromRing(g.z, dt.mllwRelNavd) : null;
+      if (rb) {
+        stats.bluetopo++; stats[g.src.measured ? 'measured' : 'interpolated']++;
+        t.depthQuality = 'bluetopo'; t.depthMeasured = !!g.src.measured; t.depthSurvey = { id: g.src.survey, by: g.src.by, year: g.src.year, uncM: g.src.uncM };
+        t.depthNote = surveyLabel(g.src); t.depthMeasuredShare = g.measuredShare;
+        apply(x, rb, dt, `NOAA BlueTopo (${t.depthNote})`);
+        if (!c.sources.some((s) => s.layer === 'NOAA BlueTopo')) c.sources.push({ layer: 'NOAA BlueTopo', date: g.src.year ? String(g.src.year) : 'current' });
+        continue;
+      }
       let r = null, tile = null;
-      try { const s = await sampleNavd(getJson, ringPoints(t.lat, t.lng)); tile = s.tile; r = depthsFromRing(s.z, dt.mllwRelNavd); } catch { continue; }
+      try { const s = await sampleNavd(getJson, x.ring); tile = s.tile; r = depthsFromRing(s.z, dt.mllwRelNavd); } catch { continue; }
       if (!r) continue;
       stats.dem++;
-      if (t.chartFt) { stats.compared++; if (r.atFt >= t.chartFt[0] - 1 && r.atFt <= t.chartFt[1] + 1) stats.agree++; }
-      t.depthShallowFt = r.shallowFt; t.depthDeepFt = Math.max(r.deepFt, round1(r.shallowFt + 0.5));
-      t.depthKnown = true; t.depthQuality = 'dem'; t.demFt = r;
-      t.basis = (t.basis || c.basis) + `; NOAA topobathy${tile ? ' (' + tile + ')' : ''}: ${r.atFt} ft at the point, ${r.shallowFt}-${r.deepFt} ft within 0.1 mi (MLLW from ${dt.name} datums)`;
-      if (!c.sources.some((x) => x.layer.startsWith('NOAA NCEI CUDEM'))) c.sources.push({ layer: 'NOAA NCEI CUDEM topobathy', date: tile && /_(\d{4})v/.test(tile) ? tile.match(/_(\d{4})v/)[1] : 'current' });
+      t.depthQuality = 'dem'; t.depthMeasured = null; t.depthNote = 'from a model grid, survey unknown';
+      apply(x, r, dt, `NOAA topobathy${tile ? ' (' + tile + ')' : ''}`);
+      if (!c.sources.some((s) => s.layer.startsWith('NOAA NCEI CUDEM'))) c.sources.push({ layer: 'NOAA NCEI CUDEM topobathy', date: tile && /_(\d{4})v/.test(tile) ? tile.match(/_(\d{4})v/)[1] : 'current' });
     }
   }
   await Promise.all([worker(), worker(), worker(), worker()]);
-  // The spot itself mirrors its first station (patches) after the DEM pass.
+  // The spot itself mirrors its first station (patches) after the depth pass.
   for (const c of out) if (c.stations && c.stations[0]) {
     const m = c.stations[0];
-    Object.assign(c, { depthShallowFt: m.depthShallowFt, depthDeepFt: m.depthDeepFt, depthKnown: m.depthKnown, depthQuality: m.depthQuality, basis: m.basis });
+    Object.assign(c, { depthShallowFt: m.depthShallowFt, depthDeepFt: m.depthDeepFt, depthKnown: m.depthKnown, depthQuality: m.depthQuality, depthMeasured: m.depthMeasured, depthSurvey: m.depthSurvey, depthNote: m.depthNote, depthMeasuredShare: m.depthMeasuredShare, basis: m.basis });
   }
+  sources.noaa_bluetopo = { label: BLUETOPO_SOURCE.label, url: BLUETOPO_SOURCE.url, features: stats.bluetopo, year: stats.tileScheme || 'not read' };
   sources.ncei_cudem = { label: DEM_SOURCE.label, url: DEM_SOURCE.url, features: stats.dem, year: 'see tile name' };
   return stats;
 }
@@ -467,7 +491,7 @@ async function main() {
   console.log('candidates per zone: ' + Object.entries(zc).map(([k, v]) => k + ' ' + v).join(', '));
   console.log('upper_gb structure: ' + out.filter((c) => zoneOf(cfg, c.lat, c.lng) === 'upper_gb' && /-(channel|drain|structure|pass)-/.test(c.id)).map((c) => c.name + ' @' + c.lat.toFixed(3) + ',' + c.lng.toFixed(3)).join(' | '));
   const demStats = await applyDem(out, cfg, problems, sources);
-  if (demStats) console.log(`topobathy: ${demStats.dem} of ${demStats.points} points under water in the DEM; inside the charted band (+-1 ft) at ${demStats.agree} of ${demStats.compared} compared`);
+  if (demStats) console.log(`depth: ${demStats.points} points; BlueTopo ${demStats.bluetopo} (${demStats.measured} measured, ${demStats.interpolated} interpolated), CUDEM ${demStats.dem}; inside the charted band (+-1 ft) at ${demStats.agree} of ${demStats.compared} compared`);
 
   const doc = {
     _readme: 'Generated by collector/candidates.mjs. Suggested spots from mapped habitat (TPWD oyster and seagrass layers), NOAA ENC dredged channels, seabed soundings and chart depth, and OSM shoreline, waterway mouths and passes. Unverified: rate them on the page; a thumbs-down hides one, results tune the ranking by spot type. Placeholder depths (no chart coverage) are flagged depthKnown false.',

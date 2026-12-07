@@ -7,10 +7,12 @@ const MDAPI = 'https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi';
 const M_TO_FT = 3.28084;
 export const DEM_SOURCE = { label: 'NOAA NCEI CUDEM 1/9 arc-second topobathy (DEM_all ImageServer)', url: DEM };
 
-// Ring offsets in miles around a point: the point, 8 at 0.05 mi, 8 at 0.1 mi (local edge profile).
+// Ring offsets in miles around a point: the point, then 16 compass directions at 0.025, 0.05, 0.075 and 0.1 mi
+// (65 points), so a hole, ledge or channel edge between the old 8-point rings is not missed.
+export const RING_MI = [0.025, 0.05, 0.075, 0.1];
 export function ringPoints(lat, lng) {
   const pts = [[lat, lng]], k = 1 / 69, kx = 1 / (69 * Math.cos((lat * Math.PI) / 180));
-  for (const r of [0.05, 0.1]) for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; pts.push([lat + r * k * Math.cos(a), lng + r * kx * Math.sin(a)]); }
+  for (const r of RING_MI) for (let i = 0; i < 16; i++) { const a = (i * Math.PI) / 8; pts.push([+(lat + r * k * Math.cos(a)).toFixed(6), +(lng + r * kx * Math.sin(a)).toFixed(6)]); }
   return pts;
 }
 // NAVD88 elevations (m) at the ring -> depths in ft below MLLW. mllwRelNavd = MLLW minus NAVD88 at the station (m).
@@ -47,4 +49,35 @@ export async function sampleNavd(getJson, pts) {
   for (const s of j.samples || []) { const v = Number(s.value); if (s.locationId != null && isFinite(v)) z[s.locationId] = v; }
   const tile = (j.samples || []).find((s) => s.locationId === 0);
   return { z, tile: tile && tile.attributes ? tile.attributes.Name : null };
+}
+
+/* NOAA BlueTopo (Office of Coast Survey best-available bathymetry, public domain) through collector/bluetopo.py,
+ * which needs python3 + rasterio. groups: [{k, pts}]. Resolves to {tileScheme, groups: {k: {z, src, measuredShare}}}. */
+export const BLUETOPO_SOURCE = { label: 'NOAA BlueTopo (Office of Coast Survey, 2-16 m, measured vs interpolated per cell)', url: 'https://nauticalcharts.noaa.gov/data/bluetopo.html' };
+export function bluetopoSample(groups, scriptPath, timeoutMs = 20 * 60000) {
+  return new Promise((ok, fail) => {
+    import('node:child_process').then(({ spawn }) => {
+      const p = spawn('python3', [scriptPath], { stdio: ['pipe', 'pipe', 'pipe'] });
+      let out = '', err = '';
+      const timer = setTimeout(() => { p.kill('SIGKILL'); fail(new Error('timed out')); }, timeoutMs);
+      p.stdout.on('data', (d) => { out += d; });
+      p.stderr.on('data', (d) => { err += d; });
+      p.on('error', (e) => { clearTimeout(timer); fail(e); });
+      p.on('close', (code) => {
+        clearTimeout(timer);
+        if (err.trim()) console.warn(err.trim().split('\n').slice(-5).join('\n'));
+        if (code !== 0) return fail(new Error(`exit ${code}: ${err.trim().split('\n').pop() || ''}`));
+        try { ok(JSON.parse(out)); } catch (e) { fail(new Error('bad JSON: ' + e.message)); }
+      });
+      p.stdin.end(JSON.stringify({ points: groups }));
+    }, fail);
+  });
+}
+// Short plain-English source for a BlueTopo cell: "measured, TPWD 2016 survey" or "interpolated from 1935 NOAA soundings".
+export function surveyLabel(src) {
+  if (!src) return null;
+  const by = src.by || '';
+  const who = /Parks and Wildlife/.test(by) ? 'TPWD' : /Water Development/.test(by) ? 'TWDB' : /JALBTCX/.test(by) ? 'USACE lidar' : /USACE|Army Corps/.test(by) ? 'USACE' : /NGS/.test(by) ? 'NOAA lidar' : /NOAA|NOS/.test(by) ? 'NOAA' : by.split(' -- ')[0].slice(0, 30);
+  const yr = src.year ? src.year + ' ' : '';
+  return src.measured ? `measured, ${who} ${yr}survey` : `interpolated from ${yr}${who} soundings`;
 }
