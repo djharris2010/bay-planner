@@ -59,6 +59,12 @@ jobs:
             .cache/${{ matrix.region }}/shoreline-fine.json
           key: shoreline-v5-${{ matrix.region }}-${{ steps.week.outputs.w }}
           restore-keys: shoreline-v5-${{ matrix.region }}-
+      - name: Last good OpenStreetMap answers and spot list for this region (used when the server fails)
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/${{ matrix.region }}/osm
+          key: osm-v1-${{ matrix.region }}-none
+          restore-keys: osm-v1-${{ matrix.region }}-
       - name: Shoreline (OpenStreetMap coastline, refreshed weekly)
         run: node collector/shoreline.mjs --region ${{ matrix.region }}
       - id: cand
@@ -71,7 +77,16 @@ jobs:
         if: steps.cand.outputs.cache-hit != 'true'
         run: pip install --quiet --disable-pip-version-check rasterio
       - name: Spot generator (suggested spots from habitat maps, refreshed weekly)
+        env:
+          FINDER_VERSION: v18   # keep equal to the candidates cache key version; a bump turns off the drop guard once
         run: node collector/candidates.mjs --region ${{ matrix.region }}
+      - name: Save the last good OpenStreetMap answers (only when they changed)
+        if: always()
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/${{ matrix.region }}/osm
+          key: osm-v1-${{ matrix.region }}-${{ hashFiles(format('.cache/{0}/osm/**', matrix.region)) }}
       - name: Fall back to last week's files if this run made none (timeout or a failed source)
         if: always()
         run: |
