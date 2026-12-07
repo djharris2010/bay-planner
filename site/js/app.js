@@ -725,6 +725,23 @@
    * to that pass's scenes so everything shown is from the one labeled date; areas that pass missed stay see-through.
    * Nothing here feeds the spot finder or the score. Tiles are cross-origin, so the service worker never caches them. */
   function satDateLabel(d) { var p = d.split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2])).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' }); }
+  /* Reefs (DJ, Dec 7): in-bay oyster reef sites from TPWD as outlines, on by default. No Gulf reefs. The spot finder
+   * reads the same TPWD layer as reef/shell; this layer is the map view. collector/reefs.mjs writes data/reefs.json. */
+  function addReefs(ctrl) {
+    getJSON('data/reefs.json').then(function (j) {
+      if (!j || !j.reefs || !j.reefs.length) return;
+      var lay = L.layerGroup();
+      j.reefs.forEach(function (r) {
+        var bits = [r.kind, r.year ? String(r.year) : ''].filter(Boolean).map(esc).join(' &middot; ');
+        var pop = '<b>' + esc(r.name || 'Oyster reef') + '</b>' + (bits ? '<br>' + bits : '') + '<br><span class="meta">Source: TPWD oyster restoration sites</span>';
+        var shape = r.ring && r.ring.length > 2
+          ? L.polygon(r.ring, { color: '#ff9f6b', weight: 2, fillColor: '#ff9f6b', fillOpacity: 0.25, className: 'reefshape' })
+          : L.circleMarker([r.lat, r.lng], { radius: 5, color: '#ff9f6b', weight: 2, fillOpacity: 0.25 });
+        shape.bindTooltip(esc(r.name || 'Oyster reef'), { direction: 'top', sticky: true }).bindPopup(pop).addTo(lay);
+      });
+      lay.addTo(MAP); ctrl.addOverlay(lay, 'Reefs'); window.__bpReefs = { layer: lay, n: j.reefs.length };
+    }).catch(function () { /* no reef file this run: the layer is simply not offered */ });
+  }
   function addSatellite(ctrl) {
     getJSON('data/satellite.json').then(function (j) {
       if (!j || !j.pass || !j.pass.ids || !j.pass.ids.length || !j.source) return;
@@ -809,6 +826,7 @@
     LAY.cands = L.layerGroup().addTo(MAP);
     var menu = {}; Object.keys(BASES).forEach(function (k) { if (k !== 'aerial') menu[BASES[k].name] = base[BASES[k].name]; });
     var ctrl = L.control.layers(menu, { 'Your spots': LAY.spots, 'Suggested spots': LAY.cands, 'Public ramps': LAY.ramps, 'NOAA stations': LAY.stations, 'Zone labels': LAY.zones }, { collapsed: true, position: 'topright' }).addTo(MAP);
+    addReefs(ctrl);
     addSatellite(ctrl);
     addBottom(ctrl);
     L.control.scale({ imperial: true, metric: false, position: 'bottomright' }).addTo(MAP);

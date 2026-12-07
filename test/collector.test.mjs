@@ -297,3 +297,19 @@ test('spot alert: CST offset and the issue text', async () => {
   assert.equal(m.title, 'Bay Planner: 88 at Reef edge, Confederate Reef, Mon, Dec 7 06-09 (speckled trout)');
   assert.equal((m.body.match(/^\| 8\d /gm) || []).length, 2); // one row per spot
 });
+
+test('reefs: one point per site inside the region, fields picked by name', async () => {
+  const { toReefs, repPoint } = await import('../collector/reefs.mjs');
+  assert.deepEqual(repPoint({ x: -95, y: 29 }), [29, -95]);
+  assert.deepEqual(repPoint({ rings: [[[-95, 29], [-94, 29], [-94, 30], [-95, 30]]] }), [29.5, -94.5]);
+  const b = [[28.38, -96.62], [29.8, -94.3]];
+  const r = toReefs([
+    { attributes: { OBJECTID: 1, Site_Name: 'Test Reef', Material: 'Concrete', Year_Deployed: 2019 }, geometry: { x: -95.0, y: 29.2 } },
+    { attributes: { OBJECTID: 2, Site_Name: 'Far Reef' }, geometry: { x: -97.5, y: 27.5 } },
+    { attributes: { OBJECTID: 3 }, geometry: null }
+  ], b, 'L0');
+  assert.equal(r.length, 1);
+  assert.equal(r[0].name, 'Test Reef'); assert.equal(r[0].kind, 'Concrete'); assert.equal(r[0].year, '2019');
+  const p = toReefs([{ attributes: { Location: 'Dollar Reef', CultchType: 'Limestone', Year: 0, Acreage: 0.3 }, geometry: { rings: [[[-94.87, 29.45], [-94.86, 29.45], [-94.86, 29.46], [-94.87, 29.45]]] } }], b, 'L0');
+  assert.equal(p[0].name, 'Dollar Reef'); assert.equal(p[0].kind, 'Limestone'); assert.equal(p[0].year, null); assert.equal(p[0].ring.length, 4);
+});
