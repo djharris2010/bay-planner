@@ -251,8 +251,6 @@ details.afd li { margin-bottom: 4px; }
 .bestbite .best-k { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; opacity: .75; white-space: nowrap; }
 .bestbite b { font: 700 18px var(--f-display); }
 .bestbite .best-at { font-size: 13px; opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-/* Artificial reefs (DJ, Dec 7): small hollow diamond, distinct from spot pins and ramps */
-.reefpin span { display: block; width: 10px; height: 10px; margin: 2px; transform: rotate(45deg); background: rgba(255,255,255,.25); border: 2px solid #ff7a59; box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
 
 /* Spot card timeline (DJ, Dec 7): spot score ring, best window or "steady", one chart for tide + bite + sun, Basic/Detail */
 .curve { margin: 10px 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }

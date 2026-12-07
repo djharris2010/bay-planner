@@ -310,12 +310,6 @@ test('reefs: one point per site inside the region, fields picked by name', async
   ], b, 'L0');
   assert.equal(r.length, 1);
   assert.equal(r[0].name, 'Test Reef'); assert.equal(r[0].kind, 'Concrete'); assert.equal(r[0].year, '2019');
-});
-
-test('reefs: pieces with the same name group into one site, sample points dropped', async () => {
-  const { toSites } = await import('../collector/reefs.mjs');
-  const P = (name, lat, lng, depth) => ({ name, kind: 'Artificial', lat, lng, depth, layer: 'L' });
-  const s = toSites([P('GA-189 - Mitchell\'s', 29.1446, -94.6801, '20'), P('GA-189 - Mitchell\'s', 29.1447, -94.6802, '22'), P('Far', 28.5, -95.8, '0'), P('TPWD sample site not on list', 28.7, -94.9, '0')]);
-  assert.equal(s.length, 2);
-  assert.equal(s[0].pieces, 2); assert.equal(s[0].depth, '72 ft'); assert.equal(s[1].depth, null);
+  const p = toReefs([{ attributes: { Location: 'Dollar Reef', CultchType: 'Limestone', Year: 0, Acreage: 0.3 }, geometry: { rings: [[[-94.87, 29.45], [-94.86, 29.45], [-94.86, 29.46], [-94.87, 29.45]]] } }], b, 'L0');
+  assert.equal(p[0].name, 'Dollar Reef'); assert.equal(p[0].kind, 'Limestone'); assert.equal(p[0].year, null); assert.equal(p[0].ring.length, 4);
 });

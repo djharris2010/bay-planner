@@ -723,20 +723,21 @@
    * to that pass's scenes so everything shown is from the one labeled date; areas that pass missed stay see-through.
    * Nothing here feeds the spot finder or the score. Tiles are cross-origin, so the service worker never caches them. */
   function satDateLabel(d) { var p = d.split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2])).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' }); }
-  /* Artificial reefs (DJ, Dec 7): TPWD artificial reef sites (Gulf reef points, grouped per site) as their own layer, on by default. Display only:
-   * not used by the spot finder or the score. collector/reefs.mjs writes data/reefs.json. */
+  /* Reefs (DJ, Dec 7): in-bay oyster reef sites from TPWD as outlines, on by default. No Gulf reefs. The spot finder
+   * reads the same TPWD layer as reef/shell; this layer is the map view. collector/reefs.mjs writes data/reefs.json. */
   function addReefs(ctrl) {
     getJSON('data/reefs.json').then(function (j) {
       if (!j || !j.reefs || !j.reefs.length) return;
       var lay = L.layerGroup();
       j.reefs.forEach(function (r) {
-        var bits = [r.kind ? r.kind + ' reef' : '', r.pieces > 1 ? r.pieces + ' mapped pieces' : '', r.year ? 'placed ' + r.year : '', r.depth ? 'about ' + r.depth + ' deep' : ''].filter(Boolean).map(esc).join(' &middot; ');
-        L.marker([r.lat, r.lng], { icon: L.divIcon({ className: 'reefpin', html: '<span></span>', iconSize: [14, 14] }), zIndexOffset: -100 })
-          .bindTooltip(esc(r.name || 'Artificial reef (unnamed)'), { direction: 'top', offset: [0, -6] })
-          .bindPopup('<b>' + esc(r.name || 'Artificial reef (unnamed)') + '</b>' + (bits ? '<br>' + bits : '') + '<br><i>TPWD artificial reef program. Map only; not part of the spot scores.</i>')
-          .addTo(lay);
+        var bits = [r.kind, r.year ? String(r.year) : ''].filter(Boolean).map(esc).join(' &middot; ');
+        var pop = '<b>' + esc(r.name || 'Oyster reef') + '</b>' + (bits ? '<br>' + bits : '') + '<br><span class="meta">Source: TPWD oyster restoration sites</span>';
+        var shape = r.ring && r.ring.length > 2
+          ? L.polygon(r.ring, { color: '#ff9f6b', weight: 2, fillColor: '#ff9f6b', fillOpacity: 0.25, className: 'reefshape' })
+          : L.circleMarker([r.lat, r.lng], { radius: 5, color: '#ff9f6b', weight: 2, fillOpacity: 0.25 });
+        shape.bindTooltip(esc(r.name || 'Oyster reef'), { direction: 'top', sticky: true }).bindPopup(pop).addTo(lay);
       });
-      lay.addTo(MAP); ctrl.addOverlay(lay, 'Artificial reefs'); window.__bpReefs = { layer: lay, n: j.reefs.length };
+      lay.addTo(MAP); ctrl.addOverlay(lay, 'Reefs'); window.__bpReefs = { layer: lay, n: j.reefs.length };
     }).catch(function () { /* no reef file this run: the layer is simply not offered */ });
   }
   function addSatellite(ctrl) {

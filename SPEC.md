@@ -157,6 +157,7 @@ The finder turns public structure and depth data into suggested spots. Imagery i
 | Sentinel-2 | Latest clear scene per zone, display only | Esri Sentinel-2 Views (L2A, 10 m) | Live, PR 21 |
 | USGS aerial | Hidden fallback when Esri and chart both fail | USGS | Live, PR 16 |
 | TPWD oyster habitat | Reef edge spots | TPWD (Galveston Bay 2008-2016, East Matagorda 2007, Lavaca/Tres Palacios 2020) | Live |
+| TPWD oyster restoration sites (2021) | Reef edge spots (same as oyster habitat) and the Reefs map layer | TPWD TPWD_Oyster_Restoration_Sites_Mar2021 | Live (Dec 7) |
 | TPWD seagrass | Grass edge spots | TPWD merged 2021 | Live |
 | OSM coastline, waterways, jetties, piers, tidal lakes | Shoreline, fetch, drains, passes, hard structure, water check | OpenStreetMap via Overpass | Live |
 | TPWD public boat ramps | Nearest ramp per spot | TPWD BoatRamps_Public | Live |
@@ -175,7 +176,7 @@ Runs weekly in the deploy (Actions cache); a run with a failed source is publish
 Thresholds not set by DJ are judgment calls, listed in `candidates.json` `rules` and `site/config.json` `finderFilters`.
 
 ### Map layers
-Live: suggested spots, DJ's spots, ramps (zoom 12+), artificial reefs (TPWD Gulf reef points grouped into sites, on by default, display only, not scored; Dec 7), Esri imagery, NOAA chart, Sentinel-2 latest, BlueTopo shaded depth. Not built: reef and seagrass polygons, reef closures, depth contours, gauge station markers, radar, animated wind.
+Live: suggested spots, DJ's spots, ramps (zoom 12+), reefs (TPWD in-bay oyster restoration site outlines, on by default; no Gulf reefs; the same layer feeds the finder as reef/shell; Dec 7), Esri imagery, NOAA chart, Sentinel-2 latest, BlueTopo shaded depth. Not built: reef and seagrass polygons, reef closures, depth contours, gauge station markers, radar, animated wind.
 
 ## Scoring and interface
 Each spot gets a weighted score (0-100) per species, with the reasons and a confidence level. The scale is unchanged from the prototype.

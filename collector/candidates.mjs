@@ -37,6 +37,8 @@ export const LAYERS = [
   { key: 'oyster_galveston', kind: 'reef', label: 'TPWD oyster habitat, Galveston Bay 2008-2016', svc: 'GalvestonBay_TPWDOysterHabitat_2008_2016', year: 2016 },
   { key: 'oyster_east_matagorda', kind: 'reef', label: 'GLO/BioWest oysters, East Matagorda 2007', svc: 'GLO_Oysters_East_Matagorda_2007_BioWest', year: 2007 },
   { key: 'oyster_lavaca_tp', kind: 'reef', label: 'TPWD oyster habitat, Lavaca/Tres Palacios 2020', svc: 'OysterHabitat_LavacaTP_Merge', year: 2020 },
+  // In-bay restored oyster reefs (DJ, Dec 7): treated as reef/shell like the other oyster layers, no special label.
+  { key: 'oyster_restoration_2021', kind: 'reef', label: 'TPWD oyster restoration sites, 2021', svc: 'TPWD_Oyster_Restoration_Sites_Mar2021', year: 2021 },
   { key: 'seagrass_tpwd_2021', kind: 'grass', label: 'TPWD seagrass, merged 2021', svc: 'Seagrass_Merged_Layer__TPWD_2021', year: 2021 }
 ];
 // Judgment calls, not sourced (tune with DJ's feedback): skip patches under 1 acre; candidates at least 0.75 mi apart;

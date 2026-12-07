@@ -34,8 +34,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .cache/candidates.json
-          key: candidates-v16-${{ steps.week.outputs.w }}
-          restore-keys: candidates-v16-
+          key: candidates-v17-${{ steps.week.outputs.w }}
+          restore-keys: candidates-v17-
       - name: Python raster reader for NOAA BlueTopo depth (used only when the weekly spot cache is rebuilt)
         run: pip install --quiet --disable-pip-version-check rasterio
       - name: Spot generator (suggested spots from habitat maps, refreshed weekly)
@@ -44,7 +44,7 @@ jobs:
         run: node collector/collect.mjs
       - name: High-score spot alert, dry run (prints hits; posts nothing without a token)
         run: node collector/alert.mjs
-      - name: Artificial reefs (TPWD reef program sites, display only)
+      - name: Artificial reefs (TPWD in-bay oyster reef sites, map layer)
         run: node collector/reefs.mjs
       - name: Latest satellite pass (Sentinel-2, display only)
         run: node collector/satellite.mjs
