@@ -25,7 +25,7 @@ Live at https://djharris2010.github.io/bay-planner/, refreshed hourly at :17 by 
 | Offline | Installable app; page and last data cached; map tiles never cached | 6, 8, 10 |
 | Checks | Unit tests, live data run and headless browser smoke check in CI and after every deploy | 14 |
 | Snapshots | Each complete finder run commits `snapshots/` (JSON, CSV, summary by zone and type) when the spot list changes | 28 |
-| Bite curve and alert | Hourly bite curve (06:00-20:00) for the open or top spot. Spot alert (GitHub issue, max one a day) is built but switched off until DJ sets the threshold | 31 |
+| Bite curve and alert | Spot card timeline (PR 41): spot score ring + rank, day score per day (zone, 0-10), one chart with tide curve, hourly bite bars (fixed 50-100 scale), sunrise/sunset, Basic/Detail views; best window named only when it beats the day by 5+ points, else "steady". Spot alert (GitHub issue, max one a day) is built but switched off until DJ sets the threshold | 31 |
 
 **Planned, not live**
 - **Account sync and catch log (parked).** Supabase sign-in, per-user pins, thumbs and results, and a fuller catch log (count, kept, biggest, lure, notes, conditions, CSV). Built in PR 30 and held until DJ supplies the Supabase project URL and anon key. Until then everything saves per device.
@@ -70,7 +70,7 @@ Steps as planned Dec 4, with status as of Dec 7.
 4. **Imagery and depth coverage check.** Done another way: depth from NOAA BlueTopo and NCEI CUDEM instead of lidar dataset 9215.
 5. **Candidate spot generation.** Done: the spot finder (see Spot-finding pipeline).
 6. **Real map page (hosted).** Done.
-7. **Hourly scoring and interface upgrades.** Partly done: hourly bite curve. Time slider, Basic and Advanced views, spot plans and the trip-log backfill are not built.
+7. **Hourly scoring and interface upgrades.** Partly done: hourly bite curve, spot card timeline with Basic and Detail views (PR 41). Time slider, spot plans and the trip-log backfill are not built.
 **Weekend scope (from the grill-me review).** Keep the first deliverable small: five spots DJ knows well, real wind, tide and front data, and check the ranking against DJ's own judgment. If it can't match what he'd already say about known spots, don't trust it on unknown ones. Still open: DJ's known spots aren't loaded yet. Spot grading of the suggestions is running in its own thread.
 
 ## Data sources and fusion
@@ -185,7 +185,7 @@ Each spot gets a weighted score (0-100) per species, with the reasons and a conf
 - **Confidence:** drops 8% per forecast day out and 7% per year of structure-data age. High at 0.75 and above, Medium at 0.55, else Low.
 - **Feedback bias:** thumbs and fished-it results per spot type and species adjust the species-fit factor (0.85-1.15 strength).
 - **Explanations:** up to three positives and two negatives per spot, in plain language.
-**Live interface:** windows dawn 06-09, midday 10-13, afternoon 14-17 and dusk 17-20; top 10 suggestions, spread across the view (at most 2 suggestions within a circle 1/6 of the map width; your own spots never held back); hourly bite curve (15 bars, 06:00-20:00) for the open or top spot, best hour named, and the same best hour shown as a "Best bite" headline under the boat badge (tap opens the curve); public ramps hidden below zoom 12; 3-day plan with days 4-7 dimmed; species selector with All.
+**Live interface:** windows dawn 06-09, midday 10-13, afternoon 14-17 and dusk 17-20; top 10 suggestions, spread across the view (at most 2 suggestions within a circle 1/6 of the map width; your own spots never held back); spot card for the open or top spot (DJ, Dec 7): spot score ring (its best 2 hours) and rank for the picked window; best 2-hour window named with a one-line why only when it beats the rest of the day's median by 5+ points, otherwise "Steady all day, lo-hi" with slack dips flagged; one chart 05-21 with tide curve and high/low times, night shaded, sunrise/sunset; Detail adds hourly bite bars on a fixed 50-100 scale (tap a bar for score, tide, wind) and a slim wind/pressure/air strip; Basic/Detail choice saved in the browser; the "Best bite" headline under the boat badge uses the same 5-point rule (tap opens the card); each day button shows a day score for the zone (average of the top 5 spots' best hours / 10); public ramps hidden below zoom 12; 3-day plan with days 4-7 dimmed; species selector with All.
 **Alert:** an hourly job scores trout and redfish suggestions for days 0-2. A score of 80+ in a window on a go-wind day (average 06:00-17:00 at or under 15 mph) opens a GitHub issue labeled `spot-alert` with the top 5 spots, at most one a day. Built but switched off (`site/config.json` → `alert.enabled`) until DJ sets the threshold. CI's dry run prints how often each threshold would fire.
 **Still planned** *(from the Salt Strong screenshot review, Dec 4)*
 - Time slider, best-hours banner per spot.
