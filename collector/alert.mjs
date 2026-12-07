@@ -11,7 +11,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const P = createRequire(import.meta.url)('../site/js/engine.js');
 export const ALERT_MIN = 80;          // judgment call, offered to DJ on the decision card
 export const ALERT_SPECIES = ['trout', 'redfish']; // DJ: trout first, then reds
-export const ALERT_DAYS = 3;          // the page's 3-day window
+export const ALERT_DAYS = 5;          // the page's full plan, days 1-5 (DJ, Dec 7)
 export const LABEL = 'spot-alert';
 
 export function utcOffsetH(startDate, timeZone) {
