@@ -264,6 +264,7 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
         basis: `Dredged channel ${round1(v.dM * M_TO_FT)} ft beside charted flats from ${shallowFt} ft (${round1(deepFt - shallowFt)} ft drop); pin ${CF.lipOffsetFt || 30} ft ${v.pin.inside ? 'inside the edge of the narrow cut' : 'outside the cut, on the lip'} (cut ${isFinite(v.pin.widthFt) ? Math.round(v.pin.widthFt) + ' ft' : 'wide'} across); ` + (b ? `chart bottom ${b.natsur} ${round1(b.mi)} mi away` : 'no charted bottom within 1 mi'),
         sources: [{ layer: 'NOAA ENC Dredged_Area', date: 'current' }, { layer: `NOAA ENC ${d.chart} Depth_Area`, date: 'current' }].concat(b ? [{ layer: 'NOAA ENC seabed soundings', date: 'current' }] : []) });
     }
+    if (process.env.CI) console.log('CHANNELS_KEPT ' + JSON.stringify(out.filter((c) => c.kind === 'channel').map((c) => [c.label, +c.lat.toFixed(4), +c.lng.toFixed(4)])));
     console.log(`channel edges: ${fstat.industrial} skipped by name or Morgans Point, ${fstat.nogo} within ${CF.noGoMi || 0.25} mi of industrial/port land or docks (${ng ? ng.n + ' OSM features' : 'OSM no-go pull failed'}), ${fstat.narrow} in cuts under ${CF.minCutWidthFt || 100} ft wide skipped`);
   } catch (e) { problems.push(`Channel edges: ${e.message}`); }
 
