@@ -1,6 +1,6 @@
-# Bay Planner build spec
+# Bay Planner - build spec
 
-> Markdown copy of the Claude artifact [Bay Planner build spec](https://claude.ai/artifact/WYpr5R7CL3jCZUF9mpvo4h), exported 2026-12-07. Edits made in the artifact are not synced here automatically.
+> Markdown copy of the Claude artifact [Bay Planner - build spec](https://claude.ai/artifact/WYpr5R7CL3jCZUF9mpvo4h), exported 2026-12-07. Edits made in the artifact are not synced here automatically.
 
 Dec 7, 2026 · @DJ
 

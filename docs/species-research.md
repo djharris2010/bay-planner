@@ -1,6 +1,6 @@
-# Bay Planner species research
+# Bay Planner - species research
 
-> Markdown copy of the Claude artifact [Bay Planner species research](https://claude.ai/artifact/GZKqJ5EoNhgwKPd1tiu2d9), exported 2026-12-07. Edits made in the artifact are not synced here automatically.
+> Markdown copy of the Claude artifact [Bay Planner - species research](https://claude.ai/artifact/GZKqJ5EoNhgwKPd1tiu2d9), exported 2026-12-07. Edits made in the artifact are not synced here automatically.
 
 Dec 5, 2026 · @DJ
 
