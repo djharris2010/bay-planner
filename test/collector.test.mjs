@@ -313,3 +313,12 @@ test('reefs: one point per site inside the region, fields picked by name', async
   const p = toReefs([{ attributes: { Location: 'Dollar Reef', CultchType: 'Limestone', Year: 0, Acreage: 0.3 }, geometry: { rings: [[[-94.87, 29.45], [-94.86, 29.45], [-94.86, 29.46], [-94.87, 29.45]]] } }], b, 'L0');
   assert.equal(p[0].name, 'Dollar Reef'); assert.equal(p[0].kind, 'Limestone'); assert.equal(p[0].year, null); assert.equal(p[0].ring.length, 4);
 });
+
+import { applyTideOffset } from '../collector/lib.mjs';
+test('tide offset is full up to the measurement, then fades to zero over the fade window', () => {
+  const t = applyTideOffset([{ h: 2, type: 'L', ft: -0.2 }, { h: 10, type: 'H', ft: 1.0 }, { h: 34, type: 'L', ft: -0.3 }, { h: 70, type: 'H', ft: 1.1 }], 0.6, 10, 48);
+  assert.deepEqual(t.map((e) => e.offsetFt), [0.6, 0.6, 0.3, 0]);
+  assert.deepEqual(t.map((e) => e.ft), [0.4, 1.6, 0, 1.1]);
+  assert.equal(t[1].ftTable, 1.0);
+  assert.equal(applyTideOffset(t, NaN, 10), t);
+});

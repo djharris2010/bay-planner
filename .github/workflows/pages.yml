@@ -67,6 +67,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node collector/alert.mjs
+      - name: Save this forecast for the 30-day accuracy check (stops after Jan 7, 2027; never blocks the deploy)
+        id: farchive
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        run: node collector/forecast-archive.mjs .cache/forecast-archive
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' && steps.farchive.outcome == 'success'
+        continue-on-error: true
+        with:
+          name: forecast-archive
+          path: .cache/forecast-archive/
+          retention-days: 35
+          if-no-files-found: ignore
       - name: Snapshot suggested spots to snapshots/ (commits only when the spot list changes)
         # Lets the spot list be reviewed from the repo. Never blocks the deploy: any failure here is ignored.
         if: github.ref == 'refs/heads/main'

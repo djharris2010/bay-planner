@@ -23,7 +23,7 @@ export function utcOffsetH(startDate, timeZone) {
 }
 
 // Best station of a suggested patch, same as the page (scoreBest in app.js).
-function scoreBest(s, c, conf, fetchFor, passMi) {
+export function scoreBest(s, c, conf, fetchFor, passMi) {
   if (!s.stations || s.stations.length < 2) return P.scoreSpot({ ...s, passMi }, c, conf, null);
   let best = null;
   s.stations.forEach((st, i) => {
@@ -35,9 +35,9 @@ function scoreBest(s, c, conf, fetchFor, passMi) {
   return best;
 }
 
-/* Every (spot, species, day, window) at or over min on a go-wind day, best first. nowLocalH: windows that ended
- * before this local hour today are skipped. */
-export function findHits({ config, data, candidates, shoreLines, nowLocalH = 0, min = ALERT_MIN }) {
+/* Same prep as the page: scoring config, measured fetch, and the suggested spots with zone + pass distance.
+ * Shared with the forecast archive (day scores). */
+export function prepareSpots({ config, data, candidates, shoreLines }) {
   const off = utcOffsetH(data.startDate, config.timeZone || 'America/Chicago');
   const boat = config.boat || P.DEFAULT_CONFIG.boat;
   const cfg = { ...P.DEFAULT_CONFIG, boat };
@@ -58,6 +58,13 @@ export function findHits({ config, data, candidates, shoreLines, nowLocalH = 0, 
     const fb = fetchFor(v); if (fb) v.fetchByDir = fb;
     return v;
   });
+  return { off, boat, cfg, fetchFor, spots };
+}
+
+/* Every (spot, species, day, window) at or over min on a go-wind day, best first. nowLocalH: windows that ended
+ * before this local hour today are skipped. */
+export function findHits({ config, data, candidates, shoreLines, nowLocalH = 0, min = ALERT_MIN }) {
+  const { off, boat, cfg, fetchFor, spots } = prepareSpots({ config, data, candidates, shoreLines });
   const hits = [];
   for (const a of config.areas) {
     const d = data.areas && data.areas[a.id];

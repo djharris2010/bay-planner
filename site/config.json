@@ -11,6 +11,10 @@
     "amberMph": 20,
     "_note": "DJ set Dec 5, 2026: sustained wind, not gusts. Good boating wind, up to 15 mph; too windy, stay home above 20 mph. Compared against the average hourly sustained wind (NWS windSpeed) from 06:00 to 17:00."
   },
+  "tideOffset": {
+    "fadeHours": 48,
+    "_note": "DJ picked Dec 7, 2026: day-card tide heights = NOAA table + the measured water-level offset at the nearest gauge, full at the time measured, fading to zero over fadeHours. 0 = table only. Tune from snapshots/forecast-check."
+  },
   "areas": [
     {
       "id": "bolivar_east",
