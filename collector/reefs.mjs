@@ -75,6 +75,7 @@ async function main() {
     if (!out.reefs.length) out.problem = 'No artificial reef sites returned inside the region';
   } catch (err) { out.problem = `Artificial reefs: ${err.message}`; }
   await writeFile(resolve(ROOT, 'site/data/reefs.json'), JSON.stringify(out, null, 1));
+  if (out.reefs.length && out.reefs.length <= 400) console.log('REEFS_JSON ' + JSON.stringify(out.reefs));
   console.log(`reefs: ${out.reefs.length} sites` + (out.problem ? ` (${out.problem})` : '') + '; ' + out.reefs.slice(0, 15).map((x) => `${x.name || '?'} [${x.kind || '?'}] @${x.lat},${x.lng}`).join(' | '));
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
