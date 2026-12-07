@@ -15,6 +15,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (k, d) => { const a = process.argv.slice(2); return a.includes(k) ? a[a.indexOf(k) + 1] : d; };
 const cachePath = resolve(ROOT, arg('--cache', '.cache/shoreline.json'));
 const outPath = resolve(ROOT, arg('--out', 'site/data/shoreline.json'));
+// Full-detail copy for the spot finder's water check (35 ft off the bank is finer than the page copy's ~100 ft
+// simplification). Kept in the build cache only, never shipped to the page.
+const finePath = resolve(ROOT, arg('--fine', '.cache/shoreline-fine.json'));
+const r6 = (v) => Math.round(v * 1e6) / 1e6;
 const MAX_AGE_MS = 7 * 86400000;
 async function ageMs(p) { try { return Date.now() - (await stat(p)).mtimeMs; } catch { return Infinity; } }
 
@@ -24,16 +28,20 @@ async function main() {
   if (await ageMs(cachePath) > MAX_AGE_MS) {
     try {
       const q = `[out:json][timeout:180];way["natural"="coastline"](${s},${w},${n},${e});out geom;`;
-      const lines = overpassToLines(await overpass(q, 'shoreline'));
+      const coastJson = await overpass(q, 'shoreline');
+      const lines = overpassToLines(coastJson);
+      const fineCoast = (coastJson.elements || []).filter((el) => el.type === 'way' && el.geometry && el.geometry.length > 1).map((el) => el.geometry.map((g) => [r6(g.lat), r6(g.lon)]));
       if (!lines.length) throw new Error('no coastline ways returned');
       // Tidal back lakes mapped as water areas (Clear Lake, Moses Lake, ...), connected to the coastline. Fails soft.
-      let tidal = { lines: [], names: [] };
+      let tidal = { lines: [], names: [], rings: [] };
       try {
         const wq = `[out:json][timeout:180];(way["natural"="water"](${s},${w},${n},${e});relation["natural"="water"](${s},${w},${n},${e}););out geom;`;
         tidal = tidalWaterLines((await overpass(wq, 'tidal water')).elements, lines);
         console.log(`shoreline: ${tidal.lines.length} tidal back-lake edges added (${tidal.names.slice(0, 40).join(', ')})`);
       } catch (err) { console.warn(`shoreline: tidal water fetch failed (${err.message}); coastline only`); }
       lines.push(...tidal.lines);
+      await mkdir(dirname(finePath), { recursive: true });
+      await writeFile(finePath, JSON.stringify({ note: 'Full-detail OSM coastline (way order kept: water on the right) and tidal back-lake outer rings, for the spot water check.', coast: fineCoast, lakes: (tidal.rings || []).map((r) => r.map(([a, b]) => [r6(a), r6(b)])) }));
       const pts = lines.reduce((t, l) => t + l.length, 0);
       await mkdir(dirname(cachePath), { recursive: true });
       await writeFile(cachePath, JSON.stringify({ source: 'OpenStreetMap natural=coastline plus tidal back lakes (natural=water touching the coastline) via Overpass API', tidalLakes: tidal.names, license: 'ODbL, (c) OpenStreetMap contributors', fetched: new Date().toISOString(), bounds: config.region.bounds, lines }));

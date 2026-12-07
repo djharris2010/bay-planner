@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell } from './lib.mjs';
 import { overpass } from './overpass.mjs';
+import { buildWaterIndex, fixPin, BANK_FT, MAX_MOVE_FT } from './water.mjs';
 import { DEM_SOURCE, BLUETOPO_SOURCE, ringPoints, depthsFromRing, datumStations, nearestDatum, sampleNavd, bluetopoSample, surveyLabel } from './dem.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -23,6 +24,7 @@ const arg = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
 const cachePath = resolve(ROOT, arg('--cache', '.cache/candidates.json'));
 const outPath = resolve(ROOT, arg('--out', 'site/data/candidates.json'));
 const shorePath = resolve(ROOT, 'site/data/shoreline.json');
+const finePath = resolve(ROOT, arg('--fine', '.cache/shoreline-fine.json'));
 const UA = { 'User-Agent': 'bay-planner (https://github.com/djharris2010/bay-planner)' };
 const TPWD = 'https://services1.arcgis.com/1mtXwieMId59thmg/ArcGIS/rest/services';
 const ENC = 'https://encdirect.noaa.gov/arcgis/rest/services/encdirect';
@@ -379,6 +381,41 @@ async function applyDem(out, cfg, problems, sources) {
   return stats;
 }
 
+// Water check (DJ, Dec 7): every pin (each station of a patch) must sit in bay water at least BANK_FT off the bank.
+// A pin that fails slides to the nearest point that passes within MAX_MOVE_FT; a station with none is dropped, and so
+// is a spot left with no pin. Runs before the depth pass, so depth is read where the pin ends up.
+async function waterCheck(out, problems, sources) {
+  let fine;
+  try { fine = JSON.parse(await readFile(finePath, 'utf8')); } catch { problems.push('Water check: no full-detail shoreline this run; pins not checked'); return out; }
+  const idx = buildWaterIndex(fine);
+  const kindOf = (c) => (c.id.match(/^cand-([a-z]+)-/) || [])[1] || c.type;
+  const stats = { pins: 0, moved: 0, droppedPins: 0, droppedSpots: 0 };
+  const kept = [];
+  for (const c of out) {
+    const pins = c.stations && c.stations.length ? c.stations : [c];
+    const ok = [];
+    for (const t of pins) {
+      stats.pins++;
+      const f = fixPin(idx, t.lat, t.lng, BANK_FT, MAX_MOVE_FT);
+      if (!f) { stats.droppedPins++; continue; }
+      if (f.movedFt) {
+        stats.moved++; t.lat = f.lat; t.lng = f.lng; t.movedFt = f.movedFt;
+        t.basis = (t.basis || '') + `; pin moved ${f.movedFt} ft to sit in water ${BANK_FT}+ ft off the bank`;
+      }
+      ok.push(t);
+    }
+    if (!ok.length) { stats.droppedSpots++; problems.push(`Dropped ${kindOf(c)} ${c.name}: no water ${BANK_FT} ft off the bank within ${MAX_MOVE_FT} ft`); continue; }
+    if (c.stations && c.stations.length) {
+      c.stations = ok; const m = ok[0];
+      Object.assign(c, { lat: m.lat, lng: m.lng, depthShallowFt: m.depthShallowFt, depthDeepFt: m.depthDeepFt, depthKnown: m.depthKnown, depthQuality: m.depthQuality, chartFt: m.chartFt, orientationDeg: m.orientationDeg, fetchMi: m.fetchMi, basis: m.basis });
+    }
+    kept.push(c);
+  }
+  sources.water_check = { label: `Water check: pins in OSM bay water, ${BANK_FT}+ ft off the bank (full-detail coastline + tidal lakes)`, url: 'https://www.openstreetmap.org', features: idx.n, year: 'weekly' };
+  console.log(`water check: ${stats.pins} pins, ${stats.moved} moved, ${stats.droppedPins} dropped; ${stats.droppedSpots} spots dropped`);
+  return kept;
+}
+
 async function main() {
   const force = argv.includes('--force');
   if (!force && (await ageMs(cachePath)) < 7 * 86400000) { console.log('candidates: cached copy is fresh'); await copyOut(); return; }
@@ -416,7 +453,7 @@ async function main() {
   try { ramps = await rampsNear(cfg); } catch (e) { problems.push(`Ramps for names: ${e.message}`); }
   const zoneName = Object.fromEntries(cfg.areas.map((a) => [a.id, a.name]));
 
-  const out = [];
+  let out = [];
   for (const c of kept) {
     let depth = enc.length ? await depthAt(enc, c.lat, c.lng) : null;
     // A point on a drying (0-0) chart band is on the mud, not in the water: try the next most open edge points.
@@ -490,6 +527,7 @@ async function main() {
   const zc = {}; out.forEach((c) => { const z = zoneOf(cfg, c.lat, c.lng); zc[z] = (zc[z] || 0) + 1; });
   console.log('candidates per zone: ' + Object.entries(zc).map(([k, v]) => k + ' ' + v).join(', '));
   console.log('upper_gb structure: ' + out.filter((c) => zoneOf(cfg, c.lat, c.lng) === 'upper_gb' && /-(channel|drain|structure|pass)-/.test(c.id)).map((c) => c.name + ' @' + c.lat.toFixed(3) + ',' + c.lng.toFixed(3)).join(' | '));
+  out = await waterCheck(out, problems, sources);
   const demStats = await applyDem(out, cfg, problems, sources);
   if (demStats) console.log(`depth: ${demStats.points} points; BlueTopo ${demStats.bluetopo} (${demStats.measured} measured, ${demStats.interpolated} interpolated), CUDEM ${demStats.dem}; inside the charted band (+-1 ft) at ${demStats.agree} of ${demStats.compared} compared`);
 
