@@ -330,21 +330,26 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
       const t0 = Date.now(), NF = (cfg.finderFilters && cfg.finderFilters.narrows) || {};
       const { narrows, stats } = findNarrows(WATER, NF);
       const hsc = ((cfg.finderFilters && cfg.finderFilters.channel) || {}).shipChannelAboveMorgansPoint;
+      // DJ, Dec 7 (middle ground): only sharp pinches (5x contrast), 1 per 5-mile cell, and current scales with the
+      // pinch: 5x scores like a channel edge (drain 0.5), 15x and up like a pass (drain 1). Judgment calls, not sourced.
+      const MIN_CONTRAST = NF.minContrast || 5, PER_CELL = NF.perCell || 1, FULL_AT = NF.fullCurrentContrast || 15;
       const perCell = {}; let nN = 0;
       for (const c of narrows.sort((a, b) => b.contrast - a.contrast)) {
+        if (c.contrast < MIN_CONTRAST) continue;
         if (hsc && c.lat > hsc.aboveLat && c.lng < hsc.westOfLng) continue;
         if (passes.some((q) => milesBetween([q.lat, q.lng], [c.lat, c.lng]) < 0.5)) continue;
         const area = zoneOf(cfg, c.lat, c.lng);
         if (milesBetween([c.lat, c.lng], cfg.areas.find((a) => a.id === area).center) > 20) continue;
-        if ((perCell[cellOf(c.lat, c.lng)] || 0) >= STRUCT_PER_CELL) continue;
+        if ((perCell[cellOf(c.lat, c.lng)] || 0) >= PER_CELL) continue;
         const edge = passEdge(WATER, c.lat, c.lng, PASS_EDGE_FT), lat = edge ? edge.lat : c.lat, lng = edge ? edge.lng : c.lng;
         const f16 = P.fetchByDir(lat, lng, shore, 15); if (inGulf(f16)) continue;
         perCell[cellOf(c.lat, c.lng)] = (perCell[cellOf(c.lat, c.lng)] || 0) + 1; nN++;
         let d = enc.length ? await depthAt(enc, lat, lng) : null; if (d && d.atM[1] <= 0) d = null;
         const b = bottomFor(lat, lng);
-        out.push({ kind: 'narrows', lat, lng, area, f16, label: `Narrows (${c.widthFt} ft wide)`, type: 'cut', bottom: b ? b.bottom : 'mixed',
+        const current = round1(0.5 + 0.5 * Math.min(1, Math.max(0, (c.contrast - MIN_CONTRAST) / (FULL_AT - MIN_CONTRAST))));
+        out.push({ kind: 'narrows', current, lat, lng, area, f16, label: `Narrows (${c.widthFt} ft wide)`, type: 'cut', bottom: b ? b.bottom : 'mixed',
           depthShallowFt: d ? d.shallowFt : 3, depthDeepFt: d ? d.deepFt : 8, depthKnown: !!d && d.quality === 'chart', depthQuality: d ? d.quality : 'none', vintage: 'weekly', chartFt: d ? [round1(d.atM[0] * M_TO_FT), round1(d.atM[1] * M_TO_FT)] : null,
-          basis: `Water pinches to ${c.widthFt} ft between two wider waters (${c.openFt}+ ft across at both ends, ${c.lenFt} ft end to end), found from the OSM water outline: tide current funnels through here` + (edge ? `; pin ${Math.round(edge.bankFt)} ft off the nearer bank` : '') + '; ' + (d ? `NOAA chart band ${ftR(d.atM)} ft` + (d.nearDeepM > d.atM[0] ? `, deepest nearby ${round1(d.nearDeepM * M_TO_FT)} ft` : '') : 'no usable chart depth (placeholder 3-8 ft)'),
+          basis: `Water pinches to ${c.widthFt} ft between two wider waters (${c.openFt}+ ft across at both ends, ${c.lenFt} ft end to end), found from the OSM water outline: tide current funnels through here (pinch ${round1(c.contrast)}x, current rated ${current} of 1)` + (edge ? `; pin ${Math.round(edge.bankFt)} ft off the nearer bank` : '') + '; ' + (d ? `NOAA chart band ${ftR(d.atM)} ft` + (d.nearDeepM > d.atM[0] ? `, deepest nearby ${round1(d.nearDeepM * M_TO_FT)} ft` : '') : 'no usable chart depth (placeholder 3-8 ft)'),
           sources: [{ layer: 'OpenStreetMap water outline (narrows)', date: 'weekly' }].concat(d ? [{ layer: `NOAA ENC ${d.chart} Depth_Area`, date: 'current' }] : []).concat(b ? [{ layer: 'NOAA ENC seabed soundings', date: 'current' }] : []) });
       }
       sources.osm_narrows = { label: 'Narrows from the OSM water outline (lake inlets, cuts between islands)', url: 'https://www.openstreetmap.org', features: nN, year: 'weekly' };
@@ -621,7 +626,7 @@ async function main() {
       id: `cand-${c.kind}-${lat.toFixed(4)}-${lng.toFixed(4)}`.replace(/\./g, '_'),
       name: `${c.label}, ${placeName(lat, lng, ramps, zoneName[c.area])}`, lat, lng, type: c.type, bottom: c.bottom,
       depthShallowFt: c.depthShallowFt, depthDeepFt: c.depthDeepFt, depthKnown: c.depthKnown, depthQuality: c.depthQuality, chartFt: c.chartFt,
-      orientationDeg: mx * 22.5, fetchMi: c.f16 ? c.f16[mx] : 3, drain: c.kind === 'drain' || c.kind === 'pass' || c.kind === 'narrows' ? 1 : 0.5,
+      orientationDeg: mx * 22.5, fetchMi: c.f16 ? c.f16[mx] : 3, drain: c.kind === 'narrows' ? c.current : c.kind === 'drain' || c.kind === 'pass' ? 1 : 0.5,
       vintage: c.vintage, origin: 'candidate', status: 'unverified', confidence: 'low', basis: c.basis, sources: c.sources
     });
   }

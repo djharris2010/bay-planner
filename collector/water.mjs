@@ -166,7 +166,8 @@ export function inLake(idx, lat, lng) {
 //      openRatio x as wide and openMinFt across, within maxLenFt. Dead-end canals and slips never open on both ends.
 // Banks shared by two touching water polygons (lake meets lake or coastline) are dropped, so they don't read as land.
 // Judgment calls, not sourced: 100 ft (DJ's cut rule) to 1200 ft wide, ends 3x wider and 1000 ft+, 2600 ft walk each way.
-export const NARROWS = { minWFt: 100, maxWFt: 1200, openRatio: 3, openMinFt: 1000, maxLenFt: 2600, sampleFt: 400, spacingMi: 0.25 };
+// contrast = the narrower end's width / the pinch width; the finder keeps 5x and up and scores current by it.
+export const NARROWS = { minWFt: 100, maxWFt: 1200, openRatio: 3, openMinFt: 1000, maxLenFt: 2600, sampleFt: 400, spacingMi: 0.25, capFt: 3300 };
 
 function signedArea(ring) {
   let a = 0;
@@ -177,7 +178,7 @@ function signedArea(ring) {
 export function findNarrows(idx, opts = {}) {
   const o = { ...NARROWS, ...opts }, M = 1 / FT_PER_M;
   const minW = o.minWFt * M, maxW = o.maxWFt * M, openMin = o.openMinFt * M, maxLen = o.maxLenFt * M, sample = o.sampleFt * M;
-  const CAP = Math.max(openMin, maxW) * 1.2; // longest ray that matters
+  const CAP = o.capFt * M; // longest ray: widths up to ~6600 ft can be measured, so contrast reads true for wider narrows
   const lat0 = 29, kx = 111320 * Math.cos((lat0 * Math.PI) / 180), ky = 110540;
   const toXY = (p) => [p[1] * kx, p[0] * ky], toLL = (x, y) => [y / ky, x / kx];
   // Segments in meters, minus banks that two water polygons share.
