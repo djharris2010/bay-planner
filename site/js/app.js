@@ -381,7 +381,23 @@
       }
     });
     out.forEach(function (r) { SHOWN[r.spot.id] = r.spot; });
-    return out.sort(function (x, y) { return y.score - x.score; });
+    return spread(out.sort(function (x, y) { return y.score - x.score; }));
+  }
+  /* Spread the ranking (DJ, Dec 7): at most SPREAD_MAX suggested spots within any circle about a sixth of the map
+   * width across, so one hotspot can't fill the top 10. Zoomed in, the circle shrinks and a single area can still
+   * fill the list. Your own spots are never held back. Spots held back keep their score and follow in order. */
+  var SPREAD_MAX = 2;
+  function spread(sorted) {
+    if (!MAP || sorted.length <= TOP_N) return sorted;
+    var bb = MAP.getBounds(), rMi = Math.max(0.4, miles([bb.getCenter().lat, bb.getWest()], [bb.getCenter().lat, bb.getEast()]) / 6);
+    var keep = [], held = [];
+    sorted.forEach(function (r) {
+      var at = SHOWN[r.spot.id] || r.spot;
+      if (r.spot.source !== 'candidate' || keep.length >= TOP_N) { (keep.length >= TOP_N ? held : keep).push(r); return; }
+      var near = keep.filter(function (k) { var b = SHOWN[k.spot.id] || k.spot; return k.spot.source === 'candidate' && miles([at.lat, at.lng], [b.lat, b.lng]) < rMi; }).length;
+      (near >= SPREAD_MAX ? held : keep).push(r);
+    });
+    return keep.concat(held);
   }
 
   /* Hourly bite curve (DJ, Dec 6): the open spot (or the top-ranked one) re-scored for each hour 06:00-20:00 of the
@@ -391,14 +407,8 @@
     var r = list.filter(function (x) { return x.spot.id === state.spot; })[0] || list[0];
     var b = r && built[r.spot.area], day = b && b.days[state.day];
     if (!r || !day || !day.hours) { el.innerHTML = ''; return; }
-    var sp = r.species || cfg.species, conf = Object.assign({}, cfg, { species: sp }), bias = P.typeBias(learnLog(), sp);
-    var base = SPOTS.filter(function (x) { return x.id === r.spot.id; })[0] || r.spot;
-    var pts = Object.keys(day.hours).map(Number).sort(function (a, b) { return a - b; }).map(function (h) {
-      var c = day.hours[h]; if (!c || c.waterF == null) return { h: h, s: null };
-      return { h: h, s: Math.round(scoreBest(base, c, conf, bias).score) };
-    });
-    var ok = pts.filter(function (p) { return p.s != null; }); if (!ok.length) { el.innerHTML = ''; return; }
-    var best = ok.reduce(function (a, p) { return p.s > a.s ? p : a; }, ok[0]);
+    var cv = curvePoints(r, day); if (!cv) { el.innerHTML = ''; return; }
+    var pts = cv.pts, best = cv.best, sp = cv.sp;
     var w = P.WINDOWS[state.win] || [0, -1];
     el.innerHTML = '<div class="curve-head">Bite curve: <b>' + esc(r.spot.name) + '</b> (' + esc(P.SPECIES[sp].label.toLowerCase()) + '). Best hour <b>' + (best.h < 10 ? '0' : '') + best.h + ':00</b>, score ' + best.s + '.</div>' +
       '<div class="curve-bars">' + pts.map(function (p) {
@@ -406,6 +416,28 @@
         return '<span class="cb' + (p.h >= w[0] && p.h <= w[1] ? ' inwin' : '') + (p === best ? ' best' : '') + '" title="' + hh + ':00 ' + (p.s == null ? 'no data' : 'score ' + p.s) + '">' +
           '<i style="height:' + (p.s == null ? 0 : Math.max(4, p.s)) + '%"></i><em>' + (p.h % 3 === 2 ? hh : '') + '</em></span>';
       }).join('') + '</div>';
+  }
+
+  function curvePoints(r, day) {
+    var sp = r.species || cfg.species, conf = Object.assign({}, cfg, { species: sp }), bias = P.typeBias(learnLog(), sp);
+    var base = SPOTS.filter(function (x) { return x.id === r.spot.id; })[0] || r.spot;
+    var pts = Object.keys(day.hours).map(Number).sort(function (a, b) { return a - b; }).map(function (h) {
+      var c = day.hours[h]; if (!c || c.waterF == null) return { h: h, s: null };
+      return { h: h, s: Math.round(scoreBest(base, c, conf, bias).score) };
+    });
+    var ok = pts.filter(function (p) { return p.s != null; }); if (!ok.length) return null;
+    return { pts: pts, sp: sp, best: ok.reduce(function (a, p) { return p.s > a.s ? p : a; }, ok[0]) };
+  }
+  // Header headline (DJ, Dec 7): best hour of the picked day at the top-ranked spot in view (same math as the bite curve).
+  function renderBest(list) {
+    var el = $('best'); if (!el) return;
+    var r = list[0], b = r && built[r.spot.area], day = b && b.days[state.day];
+    var cv = r && day && day.hours && curvePoints(r, day);
+    if (!cv) { el.hidden = true; return; }
+    var hh = (cv.best.h < 10 ? '0' : '') + cv.best.h + ':00';
+    el.hidden = false;
+    el.innerHTML = '<span class="best-k">Best bite ' + esc(dayDate(state.day).label) + '</span><b class="num">' + hh + '</b><span class="best-at">' + esc(r.spot.name.split(',')[0]) + ' &middot; ' + esc(P.SPECIES[cv.sp].label.toLowerCase()) + ' &middot; ' + cv.best.s + '</span>';
+    el.onclick = function () { state.spot = r.spot.id; render(); var c = $('curve'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
   }
 
   function renderSpots(list) {
@@ -548,7 +580,7 @@
   function render() {
     renderAlerts(); renderSpecies(); renderTop(); renderDays(); renderSummary();
     var list = ranked();
-    renderSpots(list); renderMap(list); renderCurve(list);
+    renderSpots(list); renderMap(list); renderCurve(list); renderBest(list);
     renderPills(); renderStations(); renderLog();
   }
 
@@ -626,6 +658,10 @@
         .bindPopup('<b>' + esc(r.name) + '</b>' + (r.note ? '<br>' + esc(r.note) : '') + (r.address ? '<br>' + esc(r.address) : '') + '<br><i>Public access (TPWD list). Confirm it is a usable ramp and open.</i>')
         .addTo(LAY.ramps);
     });
+    // Ramps only when zoomed in (DJ, Dec 7): zoomed out they outnumbered the fishing pins.
+    var RAMP_ZOOM = 12;
+    function rampsByZoom() { MAP.getContainer().classList.toggle('noramps', MAP.getZoom() < RAMP_ZOOM); }
+    MAP.on('zoomend', rampsByZoom);
 
     var v = readLS(LS.view, null);
     if (v && v.c) MAP.setView(v.c, v.z);
@@ -633,7 +669,7 @@
     followCenter();
     MAP.on('moveend', function () {
       var c = MAP.getCenter(); writeLS(LS.view, { c: [c.lat, c.lng], z: MAP.getZoom() });
-      followCenter(); render();
+      followCenter(); render(); rampsByZoom();
     });
     MAP.on('click', function (e) { if (state.placing) openPinForm({ lat: e.latlng.lat, lng: e.latlng.lng }); });
   }
