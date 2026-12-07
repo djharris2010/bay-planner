@@ -175,9 +175,25 @@ test('research Q5: drum mid-bay reef weight and Mar-Jun bonus', () => {
   assert.doesNotMatch(notesOf(P.research(shore, Object.assign({}, baseCond, { month: 4 }), 'drum')), /mid-bay oyster/);
 });
 
-test('research: multiplier is clamped and lands in scoreSpot', () => {
-  const r = P.research(Object.assign({}, baseSpot, { passMi: 0 }), Object.assign({}, baseCond, { flounderRun: 'on', tideChanges: 4, zone: 'west_bay', month: 11, dom: 1, phase: 'post' }), 'flounder');
-  assert.ok(r.mult <= 1.35 && r.mult >= 0.7);
+test('research rules move their own factor, so scores never stack past 100 (DJ, Dec 7)', () => {
+  // adjustFactor: a boost closes 2x its bonus of the gap to 1; a penalty scales down; always stays in 0-1.
+  assert.equal(+P.adjustFactor(0.7, 1.15).toFixed(3), 0.79);
+  assert.equal(+P.adjustFactor(0.95, 1.15).toFixed(3), 0.965);
+  assert.equal(+P.adjustFactor(0.7, 0.9).toFixed(3), 0.63);
+  assert.equal(P.adjustFactor(0.9, 2), 1);
+  assert.equal(P.adjustFactor(null, 1.2), null);
+  const c = Object.assign({}, baseCond, { flounderRun: 'on', tideChanges: 4, zone: 'west_bay', month: 11, dom: 1, phase: 'post', cloud: 0.2, tideRangeFt: 1.2, airF: 65, window: 'dawn', windMph: 6 });
+  const r = P.research(Object.assign({}, baseSpot, { passMi: 0 }), c, 'flounder');
+  assert.ok(r.adj.species && r.adj.species.length >= 1); // fall run -> species fit
+  assert.ok(r.adj.tide); // four-tide day in West Bay -> tide
+  r.notes.forEach((n) => assert.ok(n.factor));
+  // Heavy boosts used to cut off at 100 and tie; now both stay under 100 and the better base spot stays ahead.
+  const bias = { cut: { mult: 1.15 } };
+  const a = P.scoreSpot(Object.assign({}, baseSpot, { passMi: 0 }), c, Object.assign({}, P.DEFAULT_CONFIG, { species: 'flounder' }), bias);
+  const b = P.scoreSpot(Object.assign({}, baseSpot, { passMi: 0, depthDeepFt: baseSpot.depthDeepFt + 3 }), c, Object.assign({}, P.DEFAULT_CONFIG, { species: 'flounder' }), bias);
+  assert.ok(a.score <= 100 && b.score <= 100);
+  assert.notEqual(Math.round(a.score), Math.round(b.score));
+  assert.equal(a.mult, 1);
 });
 
 test('buildDays: research context on each window', () => {
