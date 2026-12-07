@@ -19,7 +19,77 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  regions:
+    # The region list for the spot jobs below, read from site/config.json (config.regions).
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ids: ${{ steps.list.outputs.ids }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: list
+        run: echo "ids=$(node collector/merge-regions.mjs --list)" >> "$GITHUB_OUTPUT"
+  spots:
+    # Weekly shoreline + spot rebuild, one job per region (coast expansion Phase 0, DJ Dec 7), so each region has its own
+    # 20 min limit and a failed region never blanks the others. Cached per region and ISO week: on most hourly runs this
+    # only restores the cache and hands the files to the build job. One region at a time to go easy on Overpass.
+    needs: regions
+    runs-on: ubuntu-latest
+    timeout-minutes: 20   # the upper region alone takes 7-12 min on a full rebuild
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        region: ${{ fromJSON(needs.regions.outputs.ids) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Week number (cache key)
+        id: week
+        run: echo "w=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            .cache/${{ matrix.region }}/shoreline.json
+            .cache/${{ matrix.region }}/shoreline-fine.json
+          key: shoreline-v5-${{ matrix.region }}-${{ steps.week.outputs.w }}
+          restore-keys: shoreline-v5-${{ matrix.region }}-
+      - name: Shoreline (OpenStreetMap coastline, refreshed weekly)
+        run: node collector/shoreline.mjs --region ${{ matrix.region }}
+      - id: cand
+        uses: actions/cache@v4
+        with:
+          path: .cache/${{ matrix.region }}/candidates.json
+          key: candidates-v18-${{ matrix.region }}-${{ steps.week.outputs.w }}
+          restore-keys: candidates-v18-${{ matrix.region }}-
+      - name: Python raster reader for NOAA BlueTopo depth (only when the weekly spot cache is rebuilt)
+        if: steps.cand.outputs.cache-hit != 'true'
+        run: pip install --quiet --disable-pip-version-check rasterio
+      - name: Spot generator (suggested spots from habitat maps, refreshed weekly)
+        run: node collector/candidates.mjs --region ${{ matrix.region }}
+      - name: Fall back to last week's files if this run made none (timeout or a failed source)
+        if: always()
+        run: |
+          R=${{ matrix.region }}; mkdir -p out/regions/$R
+          for f in candidates shoreline; do
+            [ -f out/regions/$R/$f.json ] || { [ -f .cache/$R/$f.json ] && cp .cache/$R/$f.json out/regions/$R/$f.json && echo "$f: using cached copy"; } || true
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: region-${{ matrix.region }}
+          path: out/regions
+          retention-days: 3
+          if-no-files-found: warn
   build:
+    # Runs even if a region job failed: the merge step skips that region and lists it as a problem.
+    needs: spots
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -38,27 +108,15 @@ jobs:
         run: |
           sed -i "s/?v=dev/?v=${GITHUB_SHA::8}/g" site/index.html
           sed -i "s/const VERSION = 'dev'/const VERSION = '${GITHUB_SHA::8}'/" site/sw.js
-      - name: Week number (shoreline cache key)
-        id: week
-        run: echo "w=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
+      - name: Get the weekly spot and shoreline files from the region jobs
+        uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
-          path: |
-            .cache/shoreline.json
-            .cache/shoreline-fine.json
-          key: shoreline-v4-${{ steps.week.outputs.w }}
-          restore-keys: shoreline-v4-
-      - name: Shoreline (OpenStreetMap coastline, refreshed weekly)
-        run: node collector/shoreline.mjs
-      - uses: actions/cache@v4
-        with:
-          path: .cache/candidates.json
-          key: candidates-v17-${{ steps.week.outputs.w }}
-          restore-keys: candidates-v17-
-      - name: Python raster reader for NOAA BlueTopo depth (used only when the weekly spot cache is rebuilt)
-        run: pip install --quiet --disable-pip-version-check rasterio
-      - name: Spot generator (suggested spots from habitat maps, refreshed weekly)
-        run: node collector/candidates.mjs
+          pattern: region-*
+          path: out/regions
+          merge-multiple: true
+      - name: Join the regions into the page's spot and shoreline files
+        run: node collector/merge-regions.mjs
       - name: Collect forecast, tides, water temp
         run: node collector/collect.mjs
       - name: High-score spot alert (GitHub issue to the owner, max one per day; never blocks the deploy)

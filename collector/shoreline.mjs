@@ -4,26 +4,30 @@
 // simplified and written to site/data/shoreline.json. OSM's coastline follows the bay shores, islands and marsh edges.
 // Cached: refetched only when the cached copy is missing or older than 7 days. Fails soft (keeps the old copy).
 //
-// Usage: node collector/shoreline.mjs [--cache .cache/shoreline.json] [--out site/data/shoreline.json]
+// Usage: node collector/shoreline.mjs [--region <id>] [--cache .cache/shoreline.json] [--out site/data/shoreline.json]
+// With --region, only that region's box is fetched and the defaults move to .cache/<id>/ and out/regions/<id>/
+// (merge-regions.mjs joins the regions into site/data/shoreline.json).
 import { readFile, writeFile, mkdir, stat, copyFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { overpassToLines, tidalWaterLines } from './lib.mjs';
+import { overpassToLines, tidalWaterLines, regionConfig } from './lib.mjs';
 import { overpass } from './overpass.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (k, d) => { const a = process.argv.slice(2); return a.includes(k) ? a[a.indexOf(k) + 1] : d; };
-const cachePath = resolve(ROOT, arg('--cache', '.cache/shoreline.json'));
-const outPath = resolve(ROOT, arg('--out', 'site/data/shoreline.json'));
+const REGION = arg('--region', null);
+const cachePath = resolve(ROOT, arg('--cache', REGION ? `.cache/${REGION}/shoreline.json` : '.cache/shoreline.json'));
+const outPath = resolve(ROOT, arg('--out', REGION ? `out/regions/${REGION}/shoreline.json` : 'site/data/shoreline.json'));
 // Full-detail copy for the spot finder's water check (35 ft off the bank is finer than the page copy's ~100 ft
 // simplification). Kept in the build cache only, never shipped to the page.
-const finePath = resolve(ROOT, arg('--fine', '.cache/shoreline-fine.json'));
+const finePath = resolve(ROOT, arg('--fine', REGION ? `.cache/${REGION}/shoreline-fine.json` : '.cache/shoreline-fine.json'));
 const r6 = (v) => Math.round(v * 1e6) / 1e6;
 const MAX_AGE_MS = 7 * 86400000;
 async function ageMs(p) { try { return Date.now() - (await stat(p)).mtimeMs; } catch { return Infinity; } }
 
 async function main() {
-  const config = JSON.parse(await readFile(resolve(ROOT, 'site/config.json'), 'utf8'));
+  let config = JSON.parse(await readFile(resolve(ROOT, 'site/config.json'), 'utf8'));
+  if (REGION) config = regionConfig(config, REGION);
   const [[s, w], [n, e]] = config.region.bounds;
   if (await ageMs(cachePath) > MAX_AGE_MS) {
     try {

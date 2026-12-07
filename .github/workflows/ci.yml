@@ -11,36 +11,79 @@ permissions:
   actions: read   # forecast check dry run reads saved forecasts
 
 jobs:
-  test-and-collect:
+  regions:
     runs-on: ubuntu-latest
-    timeout-minutes: 25   # spot generator --force alone takes ~9-10 min
+    timeout-minutes: 5
+    outputs:
+      ids: ${{ steps.list.outputs.ids }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: list
+        run: echo "ids=$(node collector/merge-regions.mjs --list)" >> "$GITHUB_OUTPUT"
+  spots:
+    # Same per-region rebuild as the deploy workflow, but always rebuilt (--force) so a PR shows its own spot changes.
+    needs: regions
+    runs-on: ubuntu-latest
+    timeout-minutes: 20   # the upper region alone takes 7-12 min on a full rebuild
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        region: ${{ fromJSON(needs.regions.outputs.ids) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Week number (cache key)
+        id: week
+        run: echo "w=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            .cache/${{ matrix.region }}/shoreline.json
+            .cache/${{ matrix.region }}/shoreline-fine.json
+          key: shoreline-v5-${{ matrix.region }}-${{ steps.week.outputs.w }}
+          restore-keys: shoreline-v5-${{ matrix.region }}-
+      - name: Shoreline (OpenStreetMap coastline, refreshed weekly)
+        run: node collector/shoreline.mjs --region ${{ matrix.region }}
+      - name: Python raster reader for NOAA BlueTopo depth
+        run: pip install --quiet --disable-pip-version-check rasterio
+      - name: Spot generator (always rebuilt on a PR)
+        run: node collector/candidates.mjs --region ${{ matrix.region }} --force
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ci-region-${{ matrix.region }}
+          path: out/regions
+          retention-days: 3
+          if-no-files-found: warn
+  test-and-collect:
+    needs: spots
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15   # spot rebuild runs in the per-region spots jobs now
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm test
-      - name: Week number (shoreline cache key)
-        id: week
-        run: echo "w=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
+      - name: Get the spot and shoreline files from the region jobs
+        uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
-          path: |
-            .cache/shoreline.json
-            .cache/shoreline-fine.json
-          key: shoreline-v4-${{ steps.week.outputs.w }}
-          restore-keys: shoreline-v4-
-      - name: Shoreline (OpenStreetMap coastline, refreshed weekly)
-        run: node collector/shoreline.mjs
-      - uses: actions/cache@v4
-        with:
-          path: .cache/candidates.json
-          key: candidates-v17-${{ steps.week.outputs.w }}
-          restore-keys: candidates-v17-
-      - name: Python raster reader for NOAA BlueTopo depth (used only when the weekly spot cache is rebuilt)
-        run: pip install --quiet --disable-pip-version-check rasterio
-      - name: Spot generator (suggested spots from habitat maps, refreshed weekly)
-        run: node collector/candidates.mjs --force
+          pattern: ci-region-*
+          path: out/regions
+          merge-multiple: true
+      - name: Join the regions into the page's spot and shoreline files
+        run: node collector/merge-regions.mjs
+      - name: Spots vs the main snapshot (added, removed, moved)
+        if: always()
+        run: node collector/diff-spots.mjs snapshots/candidates.json site/data/candidates.json | tee -a "$GITHUB_STEP_SUMMARY" || true
       - name: Live collector run
         run: node collector/collect.mjs
       - name: High-score spot alert, dry run (prints hits; posts nothing without a token)

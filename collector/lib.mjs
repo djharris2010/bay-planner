@@ -442,3 +442,46 @@ export function tidalWaterLines(elements, coast, { minAcres = 10, nearMi = 0.15,
   const keptRings = [...kept].map((i) => big[i]);
   return { rings: keptRings.map((r) => r.pts), lines: keptRings.map((r) => simplify(r.pts.map(([a, b]) => [round4(a), round4(b)]), 0.0003)).filter((l) => l.length > 1), names: [...new Set(keptRings.map((r) => r.name).filter(Boolean))] };
 }
+
+// Regions (coast expansion Phase 0, DJ Dec 7): the weekly shoreline + spot rebuild runs once per region, each in its
+// own job, then merge-regions.mjs joins them. config.regions lists them; config.region.bounds stays the whole-coast box
+// for the page and the hourly collector. A zone belongs to its "region" id, or to the first region when it names none.
+export function regionsOf(cfg) {
+  if (Array.isArray(cfg.regions) && cfg.regions.length) return cfg.regions;
+  return [{ id: 'upper', name: 'Upper coast', bounds: cfg.region.bounds }];
+}
+export function regionConfig(cfg, id) {
+  const regions = regionsOf(cfg), r = regions.find((x) => x.id === id);
+  if (!r) throw new Error(`unknown region "${id}" (config.regions: ${regions.map((x) => x.id).join(', ')})`);
+  const first = regions[0].id;
+  return { ...cfg, region: { ...cfg.region, id: r.id, name: r.name, bounds: r.bounds }, areas: cfg.areas.filter((a) => (a.region || first) === r.id) };
+}
+// Join per-region spot files into one. Order follows config.regions; a spot id seen twice (overlapping boxes) keeps
+// the first. Sources sum their feature counts; problems get a region prefix only when there is more than one region.
+export function mergeCandidateDocs(docs) {
+  const multi = docs.length > 1, seen = new Set(), out = { ...docs[0].doc, candidates: [], problems: [], sources: {}, regions: {} };
+  for (const { id, doc } of docs) {
+    for (const c of doc.candidates || []) { if (seen.has(c.id)) continue; seen.add(c.id); out.candidates.push(c); }
+    for (const p of doc.problems || []) out.problems.push(multi ? `${id}: ${p}` : p);
+    for (const [k, s] of Object.entries(doc.sources || {})) {
+      out.sources[k] = out.sources[k] ? { ...out.sources[k], features: (out.sources[k].features || 0) + (s.features || 0) } : { ...s };
+    }
+    out.regions[id] = { generated: doc.generated, partial: !!doc.partial, spots: (doc.candidates || []).length, demCheck: doc.demCheck || null };
+  }
+  out.partial = docs.some((d) => d.doc.partial);
+  if (multi) out.demCheck = null;
+  out.generated = docs.map((d) => d.doc.generated).filter(Boolean).sort()[0] || out.generated;
+  return out;
+}
+export function mergeShorelineDocs(docs) {
+  const out = { ...docs[0].doc, lines: [], tidalLakes: [] };
+  let [[s, w], [n, e]] = docs[0].doc.bounds || [[90, 180], [-90, -180]];
+  for (const { doc } of docs) {
+    out.lines.push(...(doc.lines || []));
+    for (const t of doc.tidalLakes || []) if (!out.tidalLakes.includes(t)) out.tidalLakes.push(t);
+    if (doc.bounds) { s = Math.min(s, doc.bounds[0][0]); w = Math.min(w, doc.bounds[0][1]); n = Math.max(n, doc.bounds[1][0]); e = Math.max(e, doc.bounds[1][1]); }
+    if (doc.fetched && (!out.fetched || doc.fetched < out.fetched)) out.fetched = doc.fetched;
+  }
+  out.bounds = [[s, w], [n, e]];
+  return out;
+}

@@ -7,12 +7,13 @@
 // Output: site/data/candidates.json, all marked origin 'candidate', status 'unverified', with basis + sources.
 // Cached weekly like the shoreline (the layers change rarely). Fails soft: a layer that is down is skipped and listed.
 //
-// Usage: node collector/candidates.mjs [--cache .cache/candidates.json] [--out site/data/candidates.json] [--force]
+// Usage: node collector/candidates.mjs [--region <id>] [--cache .cache/candidates.json] [--out site/data/candidates.json] [--shore site/data/shoreline.json] [--force]
+// With --region, only that region's box and zones are used, and the defaults move to .cache/<id>/ and out/regions/<id>/.
 import { readFile, writeFile, mkdir, stat, copyFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell } from './lib.mjs';
+import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell, regionConfig } from './lib.mjs';
 import { overpass } from './overpass.mjs';
 import { buildWaterIndex, fixPin, checkPoint, channelLip, passEdge, inLake, findNarrows, BANK_FT, MAX_MOVE_FT } from './water.mjs';
 import { DEM_SOURCE, BLUETOPO_SOURCE, ringPoints, depthsFromRing, datumStations, nearestDatum, sampleNavd, bluetopoSample, surveyLabel } from './dem.mjs';
@@ -21,10 +22,11 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const P = createRequire(import.meta.url)('../site/js/engine.js');
 const argv = process.argv.slice(2);
 const arg = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
-const cachePath = resolve(ROOT, arg('--cache', '.cache/candidates.json'));
-const outPath = resolve(ROOT, arg('--out', 'site/data/candidates.json'));
-const shorePath = resolve(ROOT, 'site/data/shoreline.json');
-const finePath = resolve(ROOT, arg('--fine', '.cache/shoreline-fine.json'));
+const REGION = arg('--region', null);
+const cachePath = resolve(ROOT, arg('--cache', REGION ? `.cache/${REGION}/candidates.json` : '.cache/candidates.json'));
+const outPath = resolve(ROOT, arg('--out', REGION ? `out/regions/${REGION}/candidates.json` : 'site/data/candidates.json'));
+const shorePath = resolve(ROOT, arg('--shore', REGION ? `out/regions/${REGION}/shoreline.json` : 'site/data/shoreline.json'));
+const finePath = resolve(ROOT, arg('--fine', REGION ? `.cache/${REGION}/shoreline-fine.json` : '.cache/shoreline-fine.json'));
 let WATER = null; // full-detail water index (water.mjs), loaded once in main()
 const UA = { 'User-Agent': 'bay-planner (https://github.com/djharris2010/bay-planner)' };
 const TPWD = 'https://services1.arcgis.com/1mtXwieMId59thmg/ArcGIS/rest/services';
@@ -526,7 +528,8 @@ async function waterCheck(out, problems, sources) {
 async function main() {
   const force = argv.includes('--force');
   if (!force && (await ageMs(cachePath)) < 7 * 86400000) { console.log('candidates: cached copy is fresh'); await copyOut(); return; }
-  const cfg = JSON.parse(await readFile(resolve(ROOT, 'site/config.json'), 'utf8'));
+  let cfg = JSON.parse(await readFile(resolve(ROOT, 'site/config.json'), 'utf8'));
+  if (REGION) cfg = regionConfig(cfg, REGION);
   let shore = null;
   try { shore = JSON.parse(await readFile(shorePath, 'utf8')).lines; } catch { console.warn('candidates: no shoreline file; exposure not measured'); }
   const enc = await encDepthLayers();
