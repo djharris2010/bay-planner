@@ -236,9 +236,12 @@
     var turns = (a.tides || []).filter(function (e) { return e.h >= state.day * 24 && e.h < state.day * 24 + 24; })
       .map(function (e) { return (e.type === 'H' ? 'H ' : 'L ') + fmtH(e.h) + ' ' + e.ft.toFixed(1); }).join(' &middot; ');
     var t = a.sources && a.sources.tides;
+    var dayOff = (a.tides || []).filter(function (e) { return e.h >= state.day * 24 && e.h < state.day * 24 + 24 && e.offsetFt; })
+      .map(function (e) { return e.offsetFt; });
+    var offNote = dayOff.length ? ', incl. ' + (dayOff[0] > 0 ? '+' : '') + dayOff[0].toFixed(1) + (dayOff.length > 1 && Math.abs(dayOff[dayOff.length - 1] - dayOff[0]) >= 0.05 ? ' to ' + (dayOff[dayOff.length - 1] > 0 ? '+' : '') + dayOff[dayOff.length - 1].toFixed(1) : '') + ' ft measured offset' : '';
     $('summary').innerHTML =
       (s.tide ? tideTag(s.tide, false) : '') + waterLevelLine(a) + riverLine(state.zone) + currentLine(state.zone) +
-      (turns ? '<span class="notice num">Tides (' + esc(t ? t.stationName : '') + ', ft MLLW): ' + turns + '</span>' : '<span class="notice">Tide not loaded for this zone, so tide is left out of the score.</span>') +
+      (turns ? '<span class="notice num">Tides (' + esc(t ? t.stationName : '') + ', ft MLLW' + offNote + '): ' + turns + '</span>' : '<span class="notice">Tide not loaded for this zone, so tide is left out of the score.</span>') +
       skyLine(z, c) + frontLine(a, b) + gigLine(a, z) + baitLine() +
       '<span class="notice">' + esc(P.SPECIES[cfg.species === 'both' ? ORDER[0] : cfg.species].caveat) + '</span>' +
       '<span class="notice">Go/stay: the <a href="https://forecast.weather.gov/shmrn.php?mz=' + z.marineZone.toLowerCase() + '" target="_blank" rel="noopener">NWS marine forecast ' + esc(z.marineZone) + '</a> wins over this page.</span>';
@@ -253,7 +256,7 @@
     if (!w) return state.day === 0 ? '<span class="notice">No live water-level gauge answered for this zone this run.</span>' : '';
     if (state.day !== 0) return '';
     var off = w.offsetFt, word = Math.abs(off) < 0.15 ? 'running close to the table' : 'running ' + Math.abs(off).toFixed(1) + ' ft ' + (off > 0 ? 'above' : 'below') + ' the table';
-    return '<span class="wl ' + (off <= -0.3 ? 'low' : off >= 0.3 ? 'high' : '') + '"><b>Water level now:</b> ' + word + ' at ' + esc(w.stationName || w.station) + ' (' + w.observedFt.toFixed(1) + ' ft measured vs ' + w.predictedFt.toFixed(1) + ' ft predicted, ' + esc(String(w.t).slice(-5)) + '). Today\'s turns may come in ' + (off < 0 ? 'lower' : 'higher') + ' than listed.</span>';
+    return '<span class="wl ' + (off <= -0.3 ? 'low' : off >= 0.3 ? 'high' : '') + '"><b>Water level now:</b> ' + word + ' at ' + esc(w.stationName || w.station) + ' (' + w.observedFt.toFixed(1) + ' ft measured vs ' + w.predictedFt.toFixed(1) + ' ft predicted, ' + esc(String(w.t).slice(-5)) + ').' + (a.tideOffset ? ' Listed turns include this gap, fading to zero over ' + a.tideOffset.fadeHours + ' h.' : ' Today\'s turns may come in ' + (off < 0 ? 'lower' : 'higher') + ' than listed.') + '</span>';
   }
   // Pass currents for the selected day (NOAA predictions at the passes feeding this zone). Display only.
   function currentLine(zoneId) {

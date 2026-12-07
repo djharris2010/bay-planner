@@ -129,10 +129,11 @@ export function scoreDay({ date, archives, obs, preds }) {
         const ev = (preds[tSt] || []).filter((e) => e[0].slice(0, 10) === date);
         const m = matchTides(obs.waterLevel[tSt], ev);
         const off = z.waterLevel && z.waterLevel.offsetFt != null ? z.waterLevel.offsetFt : 0;
-        const adj = (e) => off * Math.max(0, 1 - (wallMin(e.t) - issuedMin) / (48 * 60));
+        const fadeH = z.tideOffset && z.tideOffset.fadeHours > 0 ? z.tideOffset.fadeHours : 48;
+        const adj = (e) => off * Math.max(0, Math.min(1, 1 - (wallMin(e.t) - issuedMin) / (fadeH * 60)));
         const timed = m.filter((e) => e.timeMin != null);
         tide = {
-          station: tSt, n: m.length,
+          station: tSt, n: m.length, offsetFt: z.waterLevel && z.waterLevel.offsetFt != null ? z.waterLevel.offsetFt : null,
           timeMae: timed.length ? Math.round(mean(timed.map((e) => Math.abs(e.timeMin)))) : null,
           htBias: m.length ? r2(mean(m.map((e) => e.obsFt - e.predFt))) : null,
           htMae: m.length ? r2(mean(m.map((e) => Math.abs(e.obsFt - e.predFt)))) : null,
@@ -149,7 +150,7 @@ export function scoreDay({ date, archives, obs, preds }) {
         loFc: fcAir.length ? Math.min(...fcAir) : null, loObs: obsAir.length >= 18 ? r1(Math.min(...obsAir)) : null,
         pressErr: pe.length >= 12 ? r1(mean(pe)) : null,
         waterFc: wtFc ?? null, waterObs: r1(wtObs),
-        tideStation: tide.station || null, tideN: tide.n ?? 0, tideTimeMae: tide.timeMae ?? null,
+        tideStation: tide.station || null, tideOffsetFt: tide.offsetFt ?? null, tideN: tide.n ?? 0, tideTimeMae: tide.timeMae ?? null,
         tideHtBias: tide.htBias ?? null, tideHtMae: tide.htMae ?? null, tideHtMaeAdj: tide.htMaeAdj ?? null,
         dayScore: day.dayScore ?? null, topSpot: day.topSpot || null
       });
@@ -159,8 +160,8 @@ export function scoreDay({ date, archives, obs, preds }) {
 }
 
 export const COLS = ['date', 'zone', 'lead', 'issued', 'fcWind', 'obsWind', 'obsWindGauge', 'obsWindAsos', 'windErr', 'boatFc', 'boatObs',
-  'hiFc', 'hiObs', 'loFc', 'loObs', 'pressErr', 'waterFc', 'waterObs', 'tideStation', 'tideN', 'tideTimeMae', 'tideHtBias', 'tideHtMae', 'tideHtMaeAdj', 'dayScore', 'topSpot'];
-const NUM = new Set(['lead', 'fcWind', 'obsWind', 'obsWindGauge', 'obsWindAsos', 'windErr', 'hiFc', 'hiObs', 'loFc', 'loObs', 'pressErr', 'waterFc', 'waterObs', 'tideN', 'tideTimeMae', 'tideHtBias', 'tideHtMae', 'tideHtMaeAdj', 'dayScore']);
+  'hiFc', 'hiObs', 'loFc', 'loObs', 'pressErr', 'waterFc', 'waterObs', 'tideStation', 'tideOffsetFt', 'tideN', 'tideTimeMae', 'tideHtBias', 'tideHtMae', 'tideHtMaeAdj', 'dayScore', 'topSpot'];
+const NUM = new Set(['lead', 'fcWind', 'obsWind', 'obsWindGauge', 'obsWindAsos', 'windErr', 'hiFc', 'hiObs', 'loFc', 'loObs', 'pressErr', 'waterFc', 'waterObs', 'tideOffsetFt', 'tideN', 'tideTimeMae', 'tideHtBias', 'tideHtMae', 'tideHtMaeAdj', 'dayScore']);
 export const toCsv = (rows) => [COLS.join(','), ...rows.map((r) => COLS.map((c) => (r[c] == null ? '' : String(r[c]))).join(','))].join('\n') + '\n';
 export function fromCsv(text) {
   const [head, ...lines] = text.trim().split('\n');
@@ -175,7 +176,7 @@ export function summarize(rows) {
   const pct = (a, b) => (b ? Math.round((100 * a) / b) + '%' : '-');
   const dates = [...new Set(rows.map((r) => r.date))].sort();
   const L = ['# Forecast check', '', `What the page forecast vs what NOAA gauges and airports measured. ${dates.length} days (${dates[0] || '-'} to ${dates[dates.length - 1] || '-'}), ${rows.length} zone-day rows. Rewritten daily by collector/forecast-check.mjs; rows in scorecard.csv.`, '',
-    'Lead 0 = forecast from before 06:00 that morning; lead 1 = last forecast the evening before; and so on. Wind = 06:00-17:00 average sustained, forecast minus measured (over-water gauge, else airport). Boat call uses your 15 / 20 mph lines. Tide height: table alone vs table plus the live offset at forecast time (fading to zero over 2 days).', '',
+    'Lead 0 = forecast from before 06:00 that morning; lead 1 = last forecast the evening before; and so on. Wind = 06:00-17:00 average sustained, forecast minus measured (over-water gauge, else airport). Boat call uses your 15 / 20 mph lines. Tide height: table alone vs table plus the live offset at forecast time (fading to zero over tideOffset.fadeHours, 48 h by default; the page shows the second since Dec 7).', '',
     '| Lead | Rows | Wind bias | Wind miss | Boat right | Too cautious | Too optimistic | High/low air miss | Pressure bias | Water temp bias | Tide time miss | Tide height bias | Tide miss, table | Tide miss, +offset | Day score drift vs lead 0 |',
     '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|'];
   const lead0 = new Map(rows.filter((r) => r.lead === 0).map((r) => [r.date + r.zone, r.dayScore]));

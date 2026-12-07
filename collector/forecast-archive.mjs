@@ -31,9 +31,10 @@ export function slimForecast({ config, data, candidates = [], shoreLines = null,
       waterTempStation: (src.waterTemp && src.waterTemp.station) || null,
       waterTempNowF: (src.waterTemp && src.waterTemp.f) ?? null,
       waterLevel: d.waterLevel ? { station: d.waterLevel.station, t: d.waterLevel.t, offsetFt: d.waterLevel.offsetFt } : null,
+      tideOffset: d.tideOffset || null,
       // [hour from startDate 00:00 local, wind mph, wind from deg, air F, pressure hPa]; hours NWS did not cover are dropped.
       hourly: (d.hourly || []).filter((h) => h.known !== false).map((h) => [h.h, r1(h.windMph), h.windFrom ?? null, h.airF ?? null, r1(h.pressure)]),
-      tides: (d.tides || []).map((t) => [t.t, t.type, t.ft]),
+      tides: (d.tides || []).map((t) => (t.ftTable != null ? [t.t, t.type, t.ft, t.ftTable] : [t.t, t.type, t.ft])),
       waterF: d.waterF || null,
       days: []
     };

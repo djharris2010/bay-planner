@@ -297,3 +297,12 @@ test('spot alert: CST offset and the issue text', async () => {
   assert.equal(m.title, 'Bay Planner: 88 at Reef edge, Confederate Reef, Mon, Dec 7 06-09 (speckled trout)');
   assert.equal((m.body.match(/^\| 8\d /gm) || []).length, 2); // one row per spot
 });
+
+import { applyTideOffset } from '../collector/lib.mjs';
+test('tide offset is full up to the measurement, then fades to zero over the fade window', () => {
+  const t = applyTideOffset([{ h: 2, type: 'L', ft: -0.2 }, { h: 10, type: 'H', ft: 1.0 }, { h: 34, type: 'L', ft: -0.3 }, { h: 70, type: 'H', ft: 1.1 }], 0.6, 10, 48);
+  assert.deepEqual(t.map((e) => e.offsetFt), [0.6, 0.6, 0.3, 0]);
+  assert.deepEqual(t.map((e) => e.ft), [0.4, 1.6, 0, 1.1]);
+  assert.equal(t[1].ftTable, 1.0);
+  assert.equal(applyTideOffset(t, NaN, 10), t);
+});
