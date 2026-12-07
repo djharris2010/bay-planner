@@ -499,6 +499,14 @@
     return P.dirName(w0.windFrom) + ' wind ' + (Math.abs(a0 - a1) >= 4 ? a0 + ' to ' + a1 + ' mph' : 'about ' + Math.round((a0 + a1) / 2) + ' mph') + ' over the day' +
       (shel ? (shel.neg ? ', blowing onto this spot.' : ', and this spot is in its lee.') : '.');
   }
+  // Name the cause only where we know it: slack-tide hours. Other dips point to the bars (Detail) for the score.
+  function dipNote(dips, day) {
+    if (!dips.length) return '';
+    var slack = dips.filter(function (h) { return day.hours[h] && day.hours[h].tideStage === 'slack'; });
+    var other = dips.filter(function (h) { return slack.indexOf(h) < 0; });
+    if (!other.length) return ' Dips are slack tide.';
+    return (slack.length ? ' ' + spans(slack) + ' is slack tide.' : '') + ' Tap the bars in Detail to see ' + spans(other) + '.';
+  }
   function renderCurve(list) {
     var el = $('curve'); if (!el) return;
     var idx = -1; list.some(function (x, i) { if (x.spot.id === state.spot) { idx = i; return true; } return false; });
@@ -516,7 +524,7 @@
     if (bw && bw.clear) best = '<div class="tl-best"><div class="bt"><b>Best ' + hhs(bw.h0) + ':00-' + hhs(bw.h1) + ':00</b><span class="chip go">' + Math.round(bw.s) + ', +' + Math.round(bw.delta) + ' over the day</span></div><p>' + esc(whyFor(r, a, d, bw.h0, bw.h1, day)) + '</p></div>';
     else if (bw) best = '<div class="tl-best steady"><div class="bt"><b>Steady all day, ' + Math.round(bw.lo) + (bw.hi !== bw.lo ? '-' + Math.round(bw.hi) : '') + '</b>' + (bw.dips.length ? '<span class="chip dip">dips ' + spans(bw.dips) + '</span>' : '') + '</div>' +
       '<p>No 2 hours beat the rest of the day by ' + BEST_DELTA + '+ points (best ' + Math.round(bw.s) + ', typical ' + Math.round(bw.typical) + '). ' + esc(steadyWhy(r, a, d, day)) +
-      (bw.dips.length && bw.dips.some(function (h) { return day.hours[h] && day.hours[h].tideStage === 'slack'; }) ? ' Dips are slack tide.' : '') + '</p></div>';
+      dipNote(bw.dips, day) + '</p></div>';
     el.innerHTML = head + best + '<div class="tl-chart">' + timelineSvg(r, a, day, pts, bw) + '</div>' +
       '<p class="tl-tap num" id="tltap"></p>' +
       (cardView === 'detail' ? '<div class="tl-legend"><span><i class="lb"></i>bite by hour (' + BAR_MIN + '-100)</span><span><i class="lb best"></i>best</span><span><i class="lb dip"></i>dip</span><span><i class="ll"></i>tide, ft</span></div>' + stripSvg(a, d) : '') +
