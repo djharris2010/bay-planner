@@ -374,17 +374,22 @@ async function applyDem(out, cfg, problems, sources) {
   // dry at MLLW (a levee, a bank) moves to the nearest wet point on its sampled ring (132-528 ft out) that also passes
   // the OSM water check, or is dropped. No data at the point means unknown: the pin stays.
   const VETO = /^cand-(channel|drain|structure|pass)-/;
+  // Thresholds (Dec 7): older lidar in CUDEM stores bayou water as a flat surface at the survey-day water level, a foot
+  // or so above MLLW, so "above MLLW" alone flags real bayous as dry. A pin counts as dry only at DRY_FT or more above
+  // MLLW (above any normal high tide: levees, banks), and it may move to a ring point no higher than WATERISH_FT above
+  // MLLW. Judgment calls, not sourced.
+  const DRY_FT = 2, WATERISH_FT = 1.5;
   const toFt = (zs, rel) => zs.map((z) => (z == null || !isFinite(z) ? null : round1((rel - z) * M_TO_FT)));
   const vstat = { dry: 0, moved: 0, dropped: 0 };
   const tryMove = (x, dft, dt, how) => {
     for (let j = 1; j < x.ring.length; j++) {
-      if (dft[j] == null || dft[j] <= 0) continue;
+      if (dft[j] == null || dft[j] < -WATERISH_FT) continue;
       const [la, ln] = x.ring[j];
       if (WATER) { const w = checkPoint(WATER, la, ln); if (!w.water || w.bankFt < BANK_FT) continue; }
-      const wet = dft.filter((v) => v != null && v > 0), movedFt = Math.round(milesBetween([x.t.lat, x.t.lng], [la, ln]) * 5280);
+      const wet = dft.filter((v) => v != null && v >= -WATERISH_FT), movedFt = Math.round(milesBetween([x.t.lat, x.t.lng], [la, ln]) * 5280);
       x.t.lat = Math.round(la * 1e5) / 1e5; x.t.lng = Math.round(ln * 1e5) / 1e5;
-      x.t.basis = (x.t.basis || x.c.basis) + `; pin moved ${movedFt} ft: ${how} has the original spot dry at MLLW`;
-      apply(x, { atFt: dft[j], shallowFt: Math.min(...wet), deepFt: Math.max(...wet) }, dt, how);
+      x.t.basis = (x.t.basis || x.c.basis) + `; pin moved ${movedFt} ft: ${how} has the original spot ${-dft[0]} ft above MLLW (land)`;
+      apply(x, { atFt: Math.max(0, dft[j]), shallowFt: Math.max(0, Math.min(...wet)), deepFt: Math.max(0, ...wet) }, dt, how);
       vstat.moved++; return true;
     }
     return false;
@@ -397,7 +402,7 @@ async function applyDem(out, cfg, problems, sources) {
       const g = bt && bt.groups && bt.groups[String(i)];
       const rb = g && g.src && !g.src.generalized ? depthsFromRing(g.z, dt.mllwRelNavd) : null;
       let dry = null; // { dft, how } when a source has data at the pin and it is above MLLW
-      if (!rb && g && g.src && !g.src.generalized) { const d = toFt(g.z, dt.mllwRelNavd); if (d[0] != null && d[0] <= 0) dry = { dft: d, how: 'NOAA BlueTopo' }; }
+      if (!rb && g && g.src && !g.src.generalized) { const d = toFt(g.z, dt.mllwRelNavd); if (d[0] != null && d[0] <= -DRY_FT) dry = { dft: d, how: 'NOAA BlueTopo' }; }
       if (rb) {
         stats.bluetopo++; stats[g.src.measured ? 'measured' : 'interpolated']++;
         t.depthQuality = 'bluetopo'; t.depthMeasured = !!g.src.measured; t.depthSurvey = { id: g.src.survey, by: g.src.by, year: g.src.year, uncM: g.src.uncM };
@@ -408,7 +413,7 @@ async function applyDem(out, cfg, problems, sources) {
       }
       let r = null, tile = null, zc = null;
       try { const s = await sampleNavd(getJson, x.ring); tile = s.tile; zc = s.z; r = depthsFromRing(s.z, dt.mllwRelNavd); } catch { /* no CUDEM answer */ }
-      if (!r && zc) { const d = toFt(zc, dt.mllwRelNavd); if (d[0] != null && d[0] <= 0) dry = dry || { dft: d, how: `NOAA topobathy${tile ? ' (' + tile + ')' : ''}` }; }
+      if (!r && zc) { const d = toFt(zc, dt.mllwRelNavd); if (d[0] != null && d[0] <= -DRY_FT) dry = dry || { dft: d, how: `NOAA topobathy${tile ? ' (' + tile + ')' : ''}` }; }
       if (!r) {
         if (dry && VETO.test(c.id)) {
           vstat.dry++;
@@ -430,7 +435,7 @@ async function applyDem(out, cfg, problems, sources) {
       c.stations = c.stations.filter((t) => !t.dryDrop);
       if (c.stations.length) { c.lat = c.stations[0].lat; c.lng = c.stations[0].lng; continue; }
     } else if (!c.dryDrop) continue;
-    problems.push(`Dropped ${c.name}: topobathy has it dry at MLLW and no wet water within 528 ft`);
+    problems.push(`Dropped ${c.name}: topobathy has it 2+ ft above MLLW (land) and no water within 528 ft`);
     out.splice(k, 1);
   }
   stats.veto = vstat;
