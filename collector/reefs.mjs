@@ -8,7 +8,9 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TPWD = 'https://services1.arcgis.com/1mtXwieMId59thmg/ArcGIS/rest/services';
-export const REEF_SERVICE = `${TPWD}/Texas_Fish_Habitat_Structures/FeatureServer`;
+// TPWD artificial reef program points (Gulf and nearshore) and fish habitat structures. Names found by listing the
+// TPWD org (Dec 7 CI run); the FeatureServer or MapServer type is read from that listing.
+export const REEF_SERVICES = ['Texas_Gulf_Reef_Points_Feature_Service', 'Texas_Fish_Habitat_Structures_20221206'];
 
 // The layer's field names are not documented, so pick them by pattern (first match wins).
 const pick = (attrs, res) => {
@@ -52,28 +54,34 @@ const getJson = async (u) => { const r = await fetch(u); if (!r.ok) throw new Er
 async function main() {
   const cfg = JSON.parse(await readFile(resolve(ROOT, 'site/config.json'), 'utf8'));
   const [[s, w], [n, e]] = cfg.region.bounds;
-  const out = { generated: new Date().toISOString(), source: REEF_SERVICE, note: 'Display only. Not used by the spot finder or the score.', reefs: [], problem: null };
-  // Discovery log: other TPWD services with "reef" in the name, so new reef layers can be spotted in the run log.
-  try { const d = await getJson(`${TPWD}?f=json`); console.log('  TPWD services matching reef: ' + ((d.services || []).map((x) => x.name).filter((x) => /reef|habitat_struct/i.test(x)).join(', ') || 'none')); } catch (err) { console.log('  TPWD service list: ' + err.message); }
-  try {
-    const meta = await getJson(`${REEF_SERVICE}?f=json`), layers = meta.layers || [];
-    for (const L of layers) {
-      const lm = await getJson(`${REEF_SERVICE}/${L.id}?f=json`);
-      console.log(`  layer ${L.id} "${L.name}" (${lm.geometryType}): fields ${(lm.fields || []).map((f) => f.name).join(', ')}`);
-      let offset = 0, got = [];
-      for (;;) {
-        const q = new URLSearchParams({ where: '1=1', geometry: `${w},${s},${e},${n}`, geometryType: 'esriGeometryEnvelope', inSR: '4326', outSR: '4326', spatialRel: 'esriSpatialRelIntersects', outFields: '*', returnGeometry: 'true', geometryPrecision: '5', resultOffset: String(offset), resultRecordCount: '1000', f: 'json' });
-        const j = await getJson(`${REEF_SERVICE}/${L.id}/query?${q}`);
-        got = got.concat(j.features || []); offset += (j.features || []).length;
-        if (!j.exceededTransferLimit || !(j.features || []).length) break;
+  const out = { generated: new Date().toISOString(), source: TPWD, services: [], note: 'Display only. Not used by the spot finder or the score.', reefs: [], problem: null };
+  const problems = [];
+  let list = [];
+  try { list = (await getJson(`${TPWD}?f=json`)).services || []; console.log('  TPWD services matching reef: ' + (list.map((x) => x.name).filter((x) => /reef|habitat_struct/i.test(x)).join(', ') || 'none')); } catch (err) { problems.push('TPWD service list: ' + err.message); }
+  for (const name of REEF_SERVICES) {
+    try {
+      const svc = list.find((x) => x.name === name), url = svc && svc.url ? svc.url : `${TPWD}/${name}/FeatureServer`;
+      const meta = await getJson(`${url}?f=json`), layers = meta.layers || [];
+      out.services.push(url);
+      for (const L of layers) {
+        const lm = await getJson(`${url}/${L.id}?f=json`);
+        console.log(`  ${name} layer ${L.id} "${L.name}" (${lm.geometryType}): fields ${(lm.fields || []).map((f) => f.name).join(', ')}`);
+        let offset = 0, got = [];
+        for (;;) {
+          const q = new URLSearchParams({ where: '1=1', geometry: `${w},${s},${e},${n}`, geometryType: 'esriGeometryEnvelope', inSR: '4326', outSR: '4326', spatialRel: 'esriSpatialRelIntersects', outFields: '*', returnGeometry: 'true', geometryPrecision: '5', resultOffset: String(offset), resultRecordCount: '1000', f: 'json' });
+          const j = await getJson(`${url}/${L.id}/query?${q}`);
+          got = got.concat(j.features || []); offset += (j.features || []).length;
+          if (!j.exceededTransferLimit || !(j.features || []).length) break;
+        }
+        const r = toReefs(got, cfg.region.bounds, L.name);
+        if (got[0]) console.log(`  sample attributes: ${JSON.stringify(got[0].attributes).slice(0, 500)}`);
+        console.log(`  ${name} layer ${L.id}: ${got.length} features in the region box, ${r.length} kept`);
+        out.reefs.push(...r);
       }
-      const r = toReefs(got, cfg.region.bounds, L.name);
-      if (got[0]) console.log(`  sample attributes: ${JSON.stringify(got[0].attributes).slice(0, 400)}`);
-      console.log(`  layer ${L.id}: ${got.length} features in the region box, ${r.length} kept`);
-      out.reefs.push(...r);
-    }
-    if (!out.reefs.length) out.problem = 'No artificial reef sites returned inside the region';
-  } catch (err) { out.problem = `Artificial reefs: ${err.message}`; }
+    } catch (err) { problems.push(`${name}: ${err.message}`); }
+  }
+  if (!out.reefs.length) problems.push('No artificial reef sites returned inside the region');
+  out.problem = problems.join(' | ') || null;
   await writeFile(resolve(ROOT, 'site/data/reefs.json'), JSON.stringify(out, null, 1));
   if (out.reefs.length && out.reefs.length <= 400) console.log('REEFS_JSON ' + JSON.stringify(out.reefs));
   console.log(`reefs: ${out.reefs.length} sites` + (out.problem ? ` (${out.problem})` : '') + '; ' + out.reefs.slice(0, 15).map((x) => `${x.name || '?'} [${x.kind || '?'}] @${x.lat},${x.lng}`).join(' | '));
