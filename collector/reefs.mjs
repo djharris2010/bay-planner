@@ -11,7 +11,7 @@ const TPWD = 'https://services1.arcgis.com/1mtXwieMId59thmg/ArcGIS/rest/services
 // TPWD artificial reef program points (Gulf and nearshore) and fish habitat structures. Names found by listing the
 // TPWD org (Dec 7 CI run); the FeatureServer or MapServer type is read from that listing.
 // Texas_Fish_Habitat_Structures_20221206 was checked too: it is freshwater reservoir structures (Texana etc.), so left out.
-export const REEF_SERVICES = ['Texas_Gulf_Reef_Points_Feature_Service'];
+export const REEF_SERVICES = ['TPWD_Oyster_Restoration_Sites_Mar2021'];
 // The Gulf reef layer has one point per deployed piece (rigs, culverts, vessels), thousands in the region. Pieces with
 // the same name and type within SITE_MI of each other become one site marker (judgment call).
 export const SITE_MI = 1;
@@ -96,7 +96,7 @@ async function main() {
           if (!j.exceededTransferLimit || !(j.features || []).length) break;
         }
         const r = toReefs(got, cfg.region.bounds, L.name);
-        if (got[0]) console.log(`  sample attributes: ${JSON.stringify(got[0].attributes).slice(0, 500)}`);
+        if (got[0]) { console.log(`  sample attributes: ${JSON.stringify(got[0].attributes).slice(0, 500)}`); console.log('  geometry sample: ' + JSON.stringify(got[0].geometry).slice(0, 300)); got.forEach((g) => console.log('  ATTR ' + JSON.stringify(g.attributes).slice(0, 300) + ' ' + JSON.stringify(repPoint(g.geometry)))); }
         console.log(`  ${name} layer ${L.id}: ${got.length} features in the region box, ${r.length} kept`);
         const kinds = {}; r.forEach((x) => { kinds[x.kind] = (kinds[x.kind] || 0) + 1; });
         console.log(`  kinds: ${JSON.stringify(kinds)}`);
