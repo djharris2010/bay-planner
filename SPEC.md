@@ -25,7 +25,7 @@ Live at https://djharris2010.github.io/bay-planner/, refreshed hourly at :17 by 
 | Offline | Installable app; page and last data cached; map tiles never cached | 6, 8, 10 |
 | Checks | Unit tests, live data run and headless browser smoke check in CI and after every deploy | 14 |
 | Snapshots | Each complete finder run commits `snapshots/` (JSON, CSV, summary by zone and type) when the spot list changes | 28 |
-| Bite curve and alert | Spot card timeline (PR 41): spot score ring + rank, day score per day (zone, 0-10), one chart with tide curve, hourly bite bars (fixed 50-100 scale), sunrise/sunset, Basic/Detail views; best window named only when it beats the day by 5+ points, else "steady". Spot alert (GitHub issue, max one a day) is built but switched off until DJ sets the threshold | 31 |
+| Bite curve and alert | Spot card timeline (PR 42): spot score ring + rank, day score per day (zone, 0-10), one chart with tide curve, hourly bite bars (fixed 50-100 scale), sunrise/sunset, Basic/Detail views; best window named only when it beats the day by 5+ points, else "steady". Spot alert (GitHub issue, max one a day) is built but switched off until DJ sets the threshold | 31 |
 
 **Planned, not live**
 - **Account sync and catch log (parked).** Supabase sign-in, per-user pins, thumbs and results, and a fuller catch log (count, kept, biggest, lure, notes, conditions, CSV). Built in PR 30 and held until DJ supplies the Supabase project URL and anon key. Until then everything saves per device.
@@ -70,7 +70,7 @@ Steps as planned Dec 4, with status as of Dec 7.
 4. **Imagery and depth coverage check.** Done another way: depth from NOAA BlueTopo and NCEI CUDEM instead of lidar dataset 9215.
 5. **Candidate spot generation.** Done: the spot finder (see Spot-finding pipeline).
 6. **Real map page (hosted).** Done.
-7. **Hourly scoring and interface upgrades.** Partly done: hourly bite curve, spot card timeline with Basic and Detail views (PR 41). Time slider, spot plans and the trip-log backfill are not built.
+7. **Hourly scoring and interface upgrades.** Partly done: hourly bite curve, spot card timeline with Basic and Detail views (PR 42). Time slider, spot plans and the trip-log backfill are not built.
 **Weekend scope (from the grill-me review).** Keep the first deliverable small: five spots DJ knows well, real wind, tide and front data, and check the ranking against DJ's own judgment. If it can't match what he'd already say about known spots, don't trust it on unknown ones. Still open: DJ's known spots aren't loaded yet. Spot grading of the suggestions is running in its own thread.
 
 ## Data sources and fusion
