@@ -25,7 +25,7 @@ try {
   await p.waitForTimeout(1500);
   for (const sp of ['trout', 'redfish', 'flounder']) {
     await p.click(`[data-sp="${sp}"]`); await p.waitForTimeout(500);
-    out[sp] = { cards: await p.locator('#spots .spot').count(), pins: await p.locator('.spotpin').count() };
+    out[sp] = { cards: await p.locator('#spots .spot').count(), pins: await p.locator('.spotpin').count(), curveBars: await p.locator('#curve .cb i').count(), curve: (await p.locator('.curve-head').textContent().catch(() => '')) || '' };
   }
   // Zoom out to the whole region so every zone's suggestions are in view.
   await p.evaluate(() => { const m = window.__bpMap; if (m) m.setZoom(8); });
@@ -55,6 +55,7 @@ const fails = [];
 if (errors.length) fails.push('errors');
 if (!(out.tiles >= 4)) fails.push('no map tiles');
 if (!out.trout || !(out.trout.cards + out.redfish.cards > 0)) fails.push('no ranked spots');
+if (out.trout && out.trout.cards > 0 && !(out.trout.curveBars >= 10)) fails.push('no bite curve');
 if (!(out.flounderRegion > 0) && !(out.flounder && out.flounder.cards > 0)) fails.push('no flounder spots');
 if (wantSw && !out.sw) fails.push('no service worker');
 if (/Old data/.test(out.alerts || '')) fails.push('stale data banner');

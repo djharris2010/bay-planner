@@ -384,6 +384,30 @@
     return out.sort(function (x, y) { return y.score - x.score; });
   }
 
+  /* Hourly bite curve (DJ, Dec 6): the open spot (or the top-ranked one) re-scored for each hour 05:00-20:00 of the
+   * picked day, with the same engine and rules as the ranking. Hours in the picked time-of-day window are outlined. */
+  function renderCurve(list) {
+    var el = $('curve'); if (!el) return;
+    var r = list.filter(function (x) { return x.spot.id === state.spot; })[0] || list[0];
+    var b = r && built[r.spot.area], day = b && b.days[state.day];
+    if (!r || !day || !day.hours) { el.innerHTML = ''; return; }
+    var sp = r.species || cfg.species, conf = Object.assign({}, cfg, { species: sp }), bias = P.typeBias(learnLog(), sp);
+    var base = SPOTS.filter(function (x) { return x.id === r.spot.id; })[0] || r.spot;
+    var pts = Object.keys(day.hours).map(Number).sort(function (a, b) { return a - b; }).map(function (h) {
+      var c = day.hours[h]; if (!c || c.waterF == null) return { h: h, s: null };
+      return { h: h, s: Math.round(scoreBest(base, c, conf, bias).score) };
+    });
+    var ok = pts.filter(function (p) { return p.s != null; }); if (!ok.length) { el.innerHTML = ''; return; }
+    var best = ok.reduce(function (a, p) { return p.s > a.s ? p : a; }, ok[0]);
+    var w = P.WINDOWS[state.win] || [0, -1];
+    el.innerHTML = '<div class="curve-head">Bite curve: <b>' + esc(r.spot.name) + '</b> (' + esc(P.SPECIES[sp].label.toLowerCase()) + '). Best hour <b>' + (best.h < 10 ? '0' : '') + best.h + ':00</b>, score ' + best.s + '.</div>' +
+      '<div class="curve-bars">' + pts.map(function (p) {
+        var hh = (p.h < 10 ? '0' : '') + p.h;
+        return '<span class="cb' + (p.h >= w[0] && p.h <= w[1] ? ' inwin' : '') + (p === best ? ' best' : '') + '" title="' + hh + ':00 ' + (p.s == null ? 'no data' : 'score ' + p.s) + '">' +
+          '<i style="height:' + (p.s == null ? 0 : Math.max(4, p.s)) + '%"></i><em>' + (p.h % 3 === 2 ? hh : '') + '</em></span>';
+      }).join('') + '</div>';
+  }
+
   function renderSpots(list) {
     if (!SPOTS.length) {
       $('spots').innerHTML = '<p class="empty">No spots yet. Tap <b>+ Drop a spot</b>, then tap the map where you fish. Each spot is ranked for the day, time and species you pick, using the conditions of the zone it sits in.</p>';
@@ -524,7 +548,7 @@
   function render() {
     renderAlerts(); renderSpecies(); renderTop(); renderDays(); renderSummary();
     var list = ranked();
-    renderSpots(list); renderMap(list);
+    renderSpots(list); renderMap(list); renderCurve(list);
     renderPills(); renderStations(); renderLog();
   }
 

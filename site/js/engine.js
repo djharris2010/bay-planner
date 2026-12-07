@@ -162,6 +162,7 @@
 
   /* ---------- Window building ---------- */
   const WINDOWS = { dawn: [6, 9], midday: [10, 13], afternoon: [14, 17], evening: [17, 20] };
+  const HOUR_FIRST = 5, HOUR_LAST = 20; // hourly bite curve range (local hours)
 
   // hourly: [{h, windMph, windFrom, airF, cloud, pressure}], h = 0..N-1
   function detectFronts(hourly) {
@@ -226,7 +227,7 @@
         if (!r) run = month >= 10 || month === 1 ? 'off' : 'unknown';
         else run = iso >= r && iso <= (Number(r.slice(0, 4)) + 1) + '-01-31' ? 'on' : 'off';
       }
-      Object.entries(WINDOWS).forEach(([name, [a, b]]) => {
+      const condFor = (name, a, b) => {
         const hrs = hourly.slice(d * 24 + a, d * 24 + b + 1);
         const t = d * 24 + (a + b) / 2;
         const ts = tideAt(t, tides);
@@ -238,7 +239,7 @@
         const sinceFront = lastFront != null && t - lastFront <= 96 ? t - lastFront : null;
         const toFront = nextFront != null && nextFront - t <= 24 ? nextFront - t : null;
         const w = mean(hrs.map((x) => x.windMph));
-        day.windows[name] = {
+        return {
           day: d, window: name,
           windMph: w,
           gustMph: Math.max(...hrs.map((x) => x.windMph)) * 1.3,
@@ -257,7 +258,16 @@
           sunnyWarmDays: sunnyRun,
           flounderRun: run
         };
-      });
+      };
+      Object.entries(WINDOWS).forEach(([name, [a, b]]) => { day.windows[name] = condFor(name, a, b); });
+      // Hourly bite curve (DJ, Dec 6): the same conditions for each single hour 05:00-20:00. The window name is the
+      // one the hour falls in (05:00 counts as dawn), so time-of-day rules (sun heating, dusk) apply the same way.
+      day.hours = {};
+      for (let h = HOUR_FIRST; h <= HOUR_LAST; h++) {
+        if (d * 24 + h >= hourly.length) break;
+        const wn = Object.keys(WINDOWS).find((k) => h >= WINDOWS[k][0] && h <= WINDOWS[k][1]) || (h < WINDOWS.dawn[0] ? 'dawn' : 'evening');
+        day.hours[h] = condFor(wn, h, h);
+      }
       const winds = dayHours.filter((_, i) => i >= 6 && i <= 17);
       const dirs = winds.map((x) => x.windFrom), spd = winds.map((x) => x.windMph);
       day.summary = {

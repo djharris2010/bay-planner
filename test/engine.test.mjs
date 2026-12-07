@@ -204,3 +204,13 @@ test('gig night and bait calendar', () => {
   assert.equal(P.baitNote(6, 15, 'west_bay').length, 1);
   assert.equal(P.baitNote(3, 1, 'west_bay').length, 0);
 });
+
+test('bite curve: per-hour conditions 05-20 with the window each hour falls in', () => {
+  const P = require('../site/js/engine.js');
+  const hourly = Array.from({ length: 48 }, (_, h) => ({ h, windMph: h % 24 < 12 ? 6 : 16, windFrom: 160, airF: 70, cloud: 0.3, pressure: 1015 }));
+  const b = P.buildDays({ hourly, tides: [], waterF: [68] }, { startDate: '2026-12-07', center: [29.2, -95], utcOffsetH: -6 });
+  const hrs = b.days[0].hours;
+  assert.deepEqual(Object.keys(hrs).map(Number), Array.from({ length: 16 }, (_, i) => i + 5));
+  assert.equal(hrs[5].window, 'dawn'); assert.equal(hrs[12].window, 'midday'); assert.equal(hrs[20].window, 'evening');
+  assert.equal(hrs[8].windMph, 6); assert.equal(hrs[15].windMph, 16); // single-hour wind, not the window mean
+});

@@ -286,3 +286,14 @@ test('tidal back lakes: water areas touching the coastline join the shoreline, i
   const r = tidalWaterLines(els, coast);
   assert.deepEqual(r.names.sort(), ['Clear Lake', 'Moses Lake', 'Taylor Lake']);
 });
+
+test('spot alert: CST offset and the issue text', async () => {
+  const { utcOffsetH, alertText } = await import('../collector/alert.mjs');
+  assert.equal(utcOffsetH('2026-12-07', 'America/Chicago'), -6);
+  assert.equal(utcOffsetH('2026-07-07', 'America/Chicago'), -5);
+  assert.equal(alertText([], 'https://x/'), null);
+  const h = (id, score, name) => ({ id, name, zone: 'West Bay', species: 'trout', day: 0, date: '2026-12-07', window: 'dawn', score, windMph: 9 });
+  const m = alertText([h('a', 88, 'Reef edge, Confederate Reef, West Bay, 2 mi N of X'), h('a', 84, 'same'), h('b', 82, 'Drain mouth, Y')], 'https://x/');
+  assert.equal(m.title, 'Bay Planner: 88 at Reef edge, Confederate Reef, Mon, Dec 7 06-09 (speckled trout)');
+  assert.equal((m.body.match(/^\| 8\d /gm) || []).length, 2); // one row per spot
+});

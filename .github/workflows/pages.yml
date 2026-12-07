@@ -24,6 +24,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: write   # snapshot step commits snapshots/ to main when the suggested spots change
+      issues: write     # high-score spot alert opens an issue assigned to the owner
       pages: write
       id-token: write
     steps:
@@ -58,6 +59,12 @@ jobs:
         run: node collector/candidates.mjs
       - name: Collect forecast, tides, water temp
         run: node collector/collect.mjs
+      - name: High-score spot alert (GitHub issue to the owner, max one per day; never blocks the deploy)
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node collector/alert.mjs
       - name: Snapshot suggested spots to snapshots/ (commits only when the spot list changes)
         # Lets the spot list be reviewed from the repo. Never blocks the deploy: any failure here is ignored.
         if: github.ref == 'refs/heads/main'
