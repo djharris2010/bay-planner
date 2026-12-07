@@ -1,11 +1,11 @@
 # Suggested spots snapshot
 
-Generated 2026-12-07T17:05:06.437Z. 319 spots, 318 with known depth.
+Generated 2026-12-07T17:35:09.024Z. 340 spots, 319 with known depth.
 
 | Zone | reef | grass | channel | drain | pass | structure | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| ? | 55 | 47 | 72 | 71 | 7 | 67 | 319 |
-| **All** | **55** | **47** | **72** | **71** | **7** | **67** | **319** |
+| ? | 55 | 47 | 73 | 90 | 7 | 68 | 340 |
+| **All** | **55** | **47** | **73** | **90** | **7** | **68** | **340** |
 
 ## Problems
 
@@ -30,31 +30,10 @@ Generated 2026-12-07T17:05:06.437Z. 319 spots, 318 with known depth.
 - Dropped structure Unnamed pier, Upper Galveston Bay, 2.1 mi WNW of Tabbs Bay: no water 35 ft off the bank within 600 ft
 - Dropped structure Unnamed pier, Christmas / Bastrop / Chocolate, 3.1 mi ENE of Intracoastal Canal: no water 35 ft off the bank within 600 ft
 - Dropped structure Unnamed pier, West Bay, 0.6 mi SW of West Galveston Bay: no water 35 ft off the bank within 600 ft
-- Dropped Unnamed pier, Christmas / Bastrop / Chocolate, 0.6 mi SE of Intracoastal Canal: topobathy has it dry at MLLW and no wet water within 528 ft
-- Dropped Drain mouth, unnamed canal, Tres Palacios Bay, 5.7 mi NNW of Colorado: topobathy has it dry at MLLW and no wet water within 528 ft
-- Dropped Drain mouth, unnamed canal, Lower Galveston Bay, 3.4 mi S of Dickinson Bayou/ Galveston Bay: topobathy has it dry at MLLW and no wet water within 528 ft
-- Dropped Drain mouth, unnamed canal, Christmas / Bastrop / Chocolate, 2.8 mi E of Bastrop Bayou: topobathy has it dry at MLLW and no wet water within 528 ft
-- Dropped Drain mouth, unnamed river, Christmas / Bastrop / Chocolate, 1.2 mi WSW of Bastrop Bayou: topobathy has it dry at MLLW and no wet water within 528 ft
-- Dropped Drain mouth, unnamed river, Christmas / Bastrop / Chocolate, 0.4 mi W of Brazos River: topobathy has it dry at MLLW and no wet water within 528 ft
-- Dropped Drain mouth, unnamed river, Lower Galveston Bay, 3.9 mi NW of Meacoms Canal: topobathy has it dry at MLLW and no wet water within 528 ft
-- Dropped Drain mouth, unnamed river, Tres Palacios Bay, 28.641, -96.335: topobathy has it dry at MLLW and no wet water within 528 ft
-- Dropped Drain mouth, Briscoe Canal, West Bay, 2.0 mi ENE of Hall's Bayou: topobathy has it dry at MLLW and no wet water within 528 ft
-- Dropped Drain mouth, Cloud Bayou, West Bay, 0.1 mi NW of Hall's Bayou: topobathy has it dry at MLLW and no wet water within 528 ft
-- Dropped Drain mouth, Highland Bayou, Lower Galveston Bay, 2.1 mi NNW of Meacoms Canal: topobathy has it dry at MLLW and no wet water within 528 ft
-- Dropped Drain mouth, Persimmon Bayou, Christmas / Bastrop / Chocolate, 3.3 mi W of Hall's Bayou: topobathy has it dry at MLLW and no wet water within 528 ft
-- Dropped Drain mouth, Willow Bayou, West Bay, 3.6 mi WSW of Meacoms Canal: topobathy has it dry at MLLW and no wet water within 528 ft
-- Dropped Drain mouth, Basford Bayou, West Bay, 1.0 mi SSE of Meacoms Canal: topobathy has it dry at MLLW and no wet water within 528 ft
-- Dropped Drain mouth, Benson Bayou, Lower Galveston Bay, 0.7 mi W of Dickinson Bayou: topobathy has it dry at MLLW and no wet water within 528 ft
-- Dropped Drain mouth, Chocolate Bayou, Christmas / Bastrop / Chocolate, 29.334, -95.283: topobathy has it dry at MLLW and no wet water within 528 ft
-- Dropped Drain mouth, Elm Bayou, East Bay / Bolivar, 29.626, -94.413: topobathy has it dry at MLLW and no wet water within 528 ft
-- Dropped Drain mouth, Bastrop Bayou, Christmas / Bastrop / Chocolate, 1.0 mi WNW of Bastrop Bayou: topobathy has it dry at MLLW and no wet water within 528 ft
-- Dropped Drain mouth, Reed Creek, Tres Palacios Bay, 1.5 mi NW of Turtle Bay: topobathy has it dry at MLLW and no wet water within 528 ft
-- Dropped Drain mouth, Cox Creek, Matagorda Bay west, 2.5 mi ESE of Guadalupe: topobathy has it dry at MLLW and no wet water within 528 ft
-- Dropped Drain mouth, Trinity River, Trinity Bay, 29.962, -94.809: topobathy has it dry at MLLW and no wet water within 528 ft
-- Dropped Drain mouth, Borden's Gully, Lower Galveston Bay, 1.4 mi WSW of Dickinson Bayou: topobathy has it dry at MLLW and no wet water within 528 ft
-- Dropped Drain mouth, Bastrop Bayou, Christmas / Bastrop / Chocolate, 3.2 mi ENE of Buffalo Camp Bayou: topobathy has it dry at MLLW and no wet water within 528 ft
-- Dropped Drain mouth, Gum Bayou, Lower Galveston Bay, 2.1 mi NE of Dickinson Bayou: topobathy has it dry at MLLW and no wet water within 528 ft
-- Dropped Drain mouth, New Bayou, Christmas / Bastrop / Chocolate, 3.0 mi NNE of Chocolate Bayou and Bay: topobathy has it dry at MLLW and no wet water within 528 ft
-- Dropped Channel edge, Gulf Intracoastal Waterway - Colorado River to Matagorda Bay (Mile 461.6) MH, Matagorda Bay east, 28.615, -96.150: topobathy has it dry at MLLW and no wet water within 528 ft
-- Dropped Channel edge, Gulf Intracoastal Waterway - Galveston Causeway to Chocolate Bayou LOQ, West Bay, 4.1 mi NW of West Galveston Bay: topobathy has it dry at MLLW and no wet water within 528 ft
-- Dropped Channel edge, Gulf Intracoastal Waterway - Colorado River Crossing ROQ, Matagorda Bay east, 1.3 mi WNW of Colorado: topobathy has it dry at MLLW and no wet water within 528 ft
+- Dropped Drain mouth, unnamed canal, Tres Palacios Bay, 5.7 mi NNW of Colorado: topobathy has it 2+ ft above MLLW (land) and no water within 528 ft
+- Dropped Drain mouth, Briscoe Canal, West Bay, 2.0 mi ENE of Hall's Bayou: topobathy has it 2+ ft above MLLW (land) and no water within 528 ft
+- Dropped Drain mouth, Willow Bayou, West Bay, 3.6 mi WSW of Meacoms Canal: topobathy has it 2+ ft above MLLW (land) and no water within 528 ft
+- Dropped Drain mouth, Basford Bayou, West Bay, 1.0 mi SSE of Meacoms Canal: topobathy has it 2+ ft above MLLW (land) and no water within 528 ft
+- Dropped Drain mouth, Trinity River, Trinity Bay, 29.962, -94.809: topobathy has it 2+ ft above MLLW (land) and no water within 528 ft
+- Dropped Channel edge, Gulf Intracoastal Waterway - Colorado River to Matagorda Bay (Mile 461.6) MH, Matagorda Bay east, 28.615, -96.150: topobathy has it 2+ ft above MLLW (land) and no water within 528 ft
+- Dropped Channel edge, Gulf Intracoastal Waterway - Colorado River Crossing ROQ, Matagorda Bay east, 1.3 mi WNW of Colorado: topobathy has it 2+ ft above MLLW (land) and no water within 528 ft
