@@ -232,9 +232,14 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
     // by name, and the Houston Ship Channel above Morgans Point. If the OSM no-go pull fails, the old name list is used.
     let ng = null;
     try {
-      const [[bs, bw], [bn, be]] = cfg.region.bounds;
-      const j = await overpass(`[out:json][timeout:180];(way["landuse"~"^(industrial|port)$"](${bs},${bw},${bn},${be});relation["landuse"~"^(industrial|port)$"](${bs},${bw},${bn},${be});way["industrial"="port"](${bs},${bw},${bn},${be});way["waterway"="dock"](${bs},${bw},${bn},${be});way["man_made"="quay"](${bs},${bw},${bn},${be}););out tags geom;`, 'nogo');
-      ng = noGoIndex(j.elements); sources.osm_nogo = { label: 'OpenStreetMap industrial and port land, docks and quays (channel no-go areas)', url: 'https://www.openstreetmap.org', features: ng.n, year: 'weekly' };
+      // One region-wide query is too heavy for the public servers (XML error page, Dec 7 CI), so pull in ~0.5 deg tiles.
+      const [[bs, bw], [bn, be]] = cfg.region.bounds, els = [], seen = new Set(), T = 0.5;
+      for (let a = bs; a < bn; a += T) for (let b = bw; b < be; b += T) {
+        const bb = `${a},${b},${Math.min(a + T, bn)},${Math.min(b + T, be)}`;
+        const j = await overpass(`[out:json][timeout:90];(way["landuse"~"^(industrial|port)$"](${bb});relation["landuse"~"^(industrial|port)$"](${bb});way["industrial"="port"](${bb});way["waterway"="dock"](${bb});way["man_made"="quay"](${bb}););out tags geom;`, 'nogo');
+        for (const el of j.elements || []) { const k = el.type + el.id; if (!seen.has(k)) { seen.add(k); els.push(el); } }
+      }
+      ng = noGoIndex(els); sources.osm_nogo = { label: 'OpenStreetMap industrial and port land, docks and quays (channel no-go areas)', url: 'https://www.openstreetmap.org', features: ng.n, year: 'weekly' };
     } catch (e) { problems.push(`Channel no-go areas: ${e.message}; used the old industrial name list instead`); }
     const excl = ((ng ? CF.excludeNamePatterns : CF.fallbackExcludeNamePatterns || CF.excludeNamePatterns) || []).map((t) => t.toLowerCase()), hsc = CF.shipChannelAboveMorgansPoint;
     const fstat = { industrial: 0, nogo: 0, narrow: 0 };
