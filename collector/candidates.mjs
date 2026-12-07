@@ -7,13 +7,14 @@
 // Output: site/data/candidates.json, all marked origin 'candidate', status 'unverified', with basis + sources.
 // Cached weekly like the shoreline (the layers change rarely). Fails soft: a layer that is down is skipped and listed.
 //
-// Usage: node collector/candidates.mjs [--cache .cache/candidates.json] [--out site/data/candidates.json] [--force]
+// Usage: node collector/candidates.mjs [--region <id>] [--cache .cache/candidates.json] [--out site/data/candidates.json] [--shore site/data/shoreline.json] [--force]
+// With --region, only that region's box and zones are used, and the defaults move to .cache/<id>/ and out/regions/<id>/.
 import { readFile, writeFile, mkdir, stat, copyFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell, noGoIndex, inNoGo } from './lib.mjs';
-import { overpass } from './overpass.mjs';
+import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell, regionConfig, dropGuard, noGoIndex, inNoGo } from './lib.mjs';
+import { overpass, fallbacks } from './overpass.mjs';
 import { buildWaterIndex, fixPin, checkPoint, channelLip, passEdge, inLake, findNarrows, BANK_FT, MAX_MOVE_FT } from './water.mjs';
 import { DEM_SOURCE, BLUETOPO_SOURCE, ringPoints, depthsFromRing, datumStations, nearestDatum, sampleNavd, bluetopoSample, surveyLabel } from './dem.mjs';
 
@@ -21,10 +22,15 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const P = createRequire(import.meta.url)('../site/js/engine.js');
 const argv = process.argv.slice(2);
 const arg = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
-const cachePath = resolve(ROOT, arg('--cache', '.cache/candidates.json'));
-const outPath = resolve(ROOT, arg('--out', 'site/data/candidates.json'));
-const shorePath = resolve(ROOT, 'site/data/shoreline.json');
-const finePath = resolve(ROOT, arg('--fine', '.cache/shoreline-fine.json'));
+const REGION = arg('--region', null);
+const cachePath = resolve(ROOT, arg('--cache', REGION ? `.cache/${REGION}/candidates.json` : '.cache/candidates.json'));
+const outPath = resolve(ROOT, arg('--out', REGION ? `out/regions/${REGION}/candidates.json` : 'site/data/candidates.json'));
+const shorePath = resolve(ROOT, arg('--shore', REGION ? `out/regions/${REGION}/shoreline.json` : 'site/data/shoreline.json'));
+const finePath = resolve(ROOT, arg('--fine', REGION ? `.cache/${REGION}/shoreline-fine.json` : '.cache/shoreline-fine.json'));
+// Last good copies (DJ, Dec 7): OSM answers (overpass.mjs) and the last complete spot list, kept across runs per region.
+if (REGION && !process.env.OSM_CACHE_DIR) process.env.OSM_CACHE_DIR = resolve(ROOT, `.cache/${REGION}/osm`);
+const lastGoodPath = resolve(ROOT, arg('--last-good', REGION ? `.cache/${REGION}/osm/last-good-candidates.json` : '.cache/last-good-candidates.json'));
+const FINDER_VERSION = process.env.FINDER_VERSION || null; // the candidates cache key version; a bump means the finder changed
 let WATER = null; // full-detail water index (water.mjs), loaded once in main()
 const UA = { 'User-Agent': 'bay-planner (https://github.com/djharris2010/bay-planner)' };
 const TPWD = 'https://services1.arcgis.com/1mtXwieMId59thmg/ArcGIS/rest/services';
@@ -239,7 +245,7 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
         // Time budget so a busy Overpass can't hold the whole run (a CI job hit its 15-min limit): fall back instead.
         if (Date.now() - t0 > 240000) throw new Error('no-go pull over its 4-min budget');
         const bb = `${a},${b},${Math.min(a + T, bn)},${Math.min(b + T, be)}`;
-        const j = await overpass(`[out:json][timeout:60];(way["landuse"~"^(industrial|port)$"](${bb});relation["landuse"~"^(industrial|port)$"](${bb});way["industrial"="port"](${bb});way["waterway"="dock"](${bb});way["man_made"="quay"](${bb}););out tags geom;`, 'nogo', 2);
+        const j = await overpass(`[out:json][timeout:60];(way["landuse"~"^(industrial|port)$"](${bb});relation["landuse"~"^(industrial|port)$"](${bb});way["industrial"="port"](${bb});way["waterway"="dock"](${bb});way["man_made"="quay"](${bb}););out tags geom;`, 'nogo', { rounds: 2 });
         for (const el of j.elements || []) { const k = el.type + el.id; if (!seen.has(k)) { seen.add(k); els.push(el); } }
       }
       ng = noGoIndex(els); sources.osm_nogo = { label: 'OpenStreetMap industrial and port land, docks and quays (channel no-go areas)', url: 'https://www.openstreetmap.org', features: ng.n, year: 'weekly' };
@@ -543,8 +549,13 @@ async function waterCheck(out, problems, sources) {
 
 async function main() {
   const force = argv.includes('--force');
-  if (!force && (await ageMs(cachePath)) < 7 * 86400000) { console.log('candidates: cached copy is fresh'); await copyOut(); return; }
-  const cfg = JSON.parse(await readFile(resolve(ROOT, 'site/config.json'), 'utf8'));
+  if (!force && (await ageMs(cachePath)) < 7 * 86400000) {
+    console.log('candidates: cached copy is fresh');
+    if ((await ageMs(lastGoodPath)) === Infinity) { await mkdir(dirname(lastGoodPath), { recursive: true }); await copyFile(cachePath, lastGoodPath); } // seed the drop guard
+    await copyOut(); return;
+  }
+  let cfg = JSON.parse(await readFile(resolve(ROOT, 'site/config.json'), 'utf8'));
+  if (REGION) cfg = regionConfig(cfg, REGION);
   let shore = null;
   try { shore = JSON.parse(await readFile(shorePath, 'utf8')).lines; } catch { console.warn('candidates: no shoreline file; exposure not measured'); }
   const enc = await encDepthLayers();
@@ -666,8 +677,24 @@ async function main() {
   };
   // A source that failed outright (not a dropped point) makes this a partial run: publish it, but don't cache it for the
   // week, so the next hourly run tries again instead of shipping a week without drains or channels.
+  for (const f of fallbacks) problems.push(`Stale OSM ${f.tag}: server failed (${f.error}); used the last good copy from ${f.saved.slice(0, 16).replace('T', ' ')} UTC`);
   const failed = problems.filter((p) => !/^Dropped /.test(p));
   doc.partial = failed.length > 0;
+  doc.finderVersion = FINDER_VERSION;
+  // Drop guard: a run that lost a big share of a spot type keeps the last good list instead (published, not cached).
+  let prev = null;
+  try { prev = JSON.parse(await readFile(lastGoodPath, 'utf8')); } catch { /* none yet */ }
+  const guard = argv.includes('--no-guard') ? { tripped: false, reason: 'off (--no-guard)' } : dropGuard(prev, doc, { finderVersion: FINDER_VERSION });
+  console.log(`drop guard: ${guard.reason}`);
+  if (guard.tripped) {
+    const kept = { ...prev, partial: true, guard: { at: new Date().toISOString(), reason: guard.reason, rejectedProblems: failed },
+      problems: (prev.problems || []).concat([`Guard: this run ${guard.reason}; kept the last good list from ${prev.generated}`]) };
+    await mkdir(dirname(outPath), { recursive: true });
+    await writeFile(outPath, JSON.stringify(kept));
+    console.warn(`candidates: GUARD kept the last good list (${prev.candidates.length} spots from ${prev.generated}); this run ${guard.reason}`);
+    return;
+  }
+  if (!doc.partial) { await mkdir(dirname(lastGoodPath), { recursive: true }); await writeFile(lastGoodPath, JSON.stringify(doc)); }
   if (doc.partial) {
     await mkdir(dirname(outPath), { recursive: true });
     await writeFile(outPath, JSON.stringify(doc));

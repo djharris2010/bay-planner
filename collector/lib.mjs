@@ -210,6 +210,18 @@ export function waterLevelOffset(obs, pred, n = 10) {
   return { t: end.t, observedFt: round2(end.o), predictedFt: round2(end.p), offsetFt: round2(off), points: last.length };
 }
 
+/* Tide table + measured offset (DJ, Dec 7 2026). The live gap between measured water and the table (wind setup or
+ * blow-out) is added to each high/low, full strength up to the time it was measured, then fading linearly to zero over
+ * fadeHours (a front or wind shift usually resets it). Keeps the table value as ftTable. tides: [{h, type, ft, t}]. */
+export function applyTideOffset(tides, offsetFt, atH, fadeHours = 48) {
+  if (!Array.isArray(tides) || !Number.isFinite(offsetFt) || !Number.isFinite(atH) || !(fadeHours > 0)) return tides;
+  return tides.map((e) => {
+    const w = Math.max(0, Math.min(1, 1 - Math.max(0, e.h - atH) / fadeHours));
+    const add = round2(offsetFt * w);
+    return { ...e, ftTable: e.ft, offsetFt: add, ft: round2(e.ft + add) };
+  });
+}
+
 /* ---------- Open-Meteo hourly pressure (hPa) onto the engine's hour grid ---------- */
 // om: one location's response with hourly.time (unix s) and hourly.pressure_msl.
 export function pressureToHourly(om, startMs, nHours) {
@@ -466,4 +478,59 @@ export function inNoGo(ng, lat, lng, mi = 0.25) {
   if (!ng) return false;
   if (distToShoreMi(ng.idx, lat, lng) <= mi) return true;
   return ng.rings.some((r) => inRing(r, lat, lng));
+}
+// Regions (coast expansion Phase 0, DJ Dec 7): the weekly shoreline + spot rebuild runs once per region, each in its
+// own job, then merge-regions.mjs joins them. config.regions lists them; config.region.bounds stays the whole-coast box
+// for the page and the hourly collector. A zone belongs to its "region" id, or to the first region when it names none.
+export function regionsOf(cfg) {
+  if (Array.isArray(cfg.regions) && cfg.regions.length) return cfg.regions;
+  return [{ id: 'upper', name: 'Upper coast', bounds: cfg.region.bounds }];
+}
+export function regionConfig(cfg, id) {
+  const regions = regionsOf(cfg), r = regions.find((x) => x.id === id);
+  if (!r) throw new Error(`unknown region "${id}" (config.regions: ${regions.map((x) => x.id).join(', ')})`);
+  const first = regions[0].id;
+  return { ...cfg, region: { ...cfg.region, id: r.id, name: r.name, bounds: r.bounds }, areas: cfg.areas.filter((a) => (a.region || first) === r.id) };
+}
+// Join per-region spot files into one. Order follows config.regions; a spot id seen twice (overlapping boxes) keeps
+// the first. Sources sum their feature counts; problems get a region prefix only when there is more than one region.
+export function mergeCandidateDocs(docs) {
+  const multi = docs.length > 1, seen = new Set(), out = { ...docs[0].doc, candidates: [], problems: [], sources: {}, regions: {} };
+  for (const { id, doc } of docs) {
+    for (const c of doc.candidates || []) { if (seen.has(c.id)) continue; seen.add(c.id); out.candidates.push(c); }
+    for (const p of doc.problems || []) out.problems.push(multi ? `${id}: ${p}` : p);
+    for (const [k, s] of Object.entries(doc.sources || {})) {
+      out.sources[k] = out.sources[k] ? { ...out.sources[k], features: (out.sources[k].features || 0) + (s.features || 0) } : { ...s };
+    }
+    out.regions[id] = { generated: doc.generated, partial: !!doc.partial, spots: (doc.candidates || []).length, demCheck: doc.demCheck || null };
+  }
+  out.partial = docs.some((d) => d.doc.partial);
+  if (multi) out.demCheck = null;
+  out.generated = docs.map((d) => d.doc.generated).filter(Boolean).sort()[0] || out.generated;
+  return out;
+}
+export function mergeShorelineDocs(docs) {
+  const out = { ...docs[0].doc, lines: [], tidalLakes: [] };
+  let [[s, w], [n, e]] = docs[0].doc.bounds || [[90, 180], [-90, -180]];
+  for (const { doc } of docs) {
+    out.lines.push(...(doc.lines || []));
+    for (const t of doc.tidalLakes || []) if (!out.tidalLakes.includes(t)) out.tidalLakes.push(t);
+    if (doc.bounds) { s = Math.min(s, doc.bounds[0][0]); w = Math.min(w, doc.bounds[0][1]); n = Math.max(n, doc.bounds[1][0]); e = Math.max(e, doc.bounds[1][1]); }
+    if (doc.fetched && (!out.fetched || doc.fetched < out.fetched)) out.fetched = doc.fetched;
+  }
+  out.bounds = [[s, w], [n, e]];
+  return out;
+}
+
+// Drop guard (DJ, Dec 7): a rebuild that loses more than `maxDrop` of any spot type that had at least `minCount` in
+// the last good list is treated as broken data (an outage, a half-empty answer), and the last good list is kept.
+// Skipped when the finder itself changed (different finderVersion), since then a drop can be intended.
+export const spotKind = (c) => (c.id && (c.id.match(/^cand-([a-z]+)-/) || [])[1]) || c.type || 'other';
+export function dropGuard(prev, next, { finderVersion = null, maxDrop = 0.3, minCount = 8 } = {}) {
+  if (!prev || !Array.isArray(prev.candidates)) return { tripped: false, reason: 'no last good list' };
+  if (finderVersion && prev.finderVersion && prev.finderVersion !== finderVersion) return { tripped: false, reason: `finder changed (${prev.finderVersion} -> ${finderVersion})` };
+  const count = (d) => d.candidates.reduce((m, c) => { const k = spotKind(c); m[k] = (m[k] || 0) + 1; return m; }, {});
+  const a = count(prev), b = count(next), drops = [];
+  for (const [k, n] of Object.entries(a)) if (n >= minCount && (b[k] || 0) < n * (1 - maxDrop)) drops.push(`${k} ${n} -> ${b[k] || 0}`);
+  return { tripped: drops.length > 0, drops, reason: drops.length ? `lost over ${Math.round(maxDrop * 100)}%: ${drops.join(', ')}` : 'ok' };
 }
