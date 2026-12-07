@@ -22,6 +22,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: write   # snapshot step commits snapshots/ to main when the suggested spots change
+      pages: write
+      id-token: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -46,14 +50,34 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .cache/candidates.json
-          key: candidates-v10-${{ steps.week.outputs.w }}
-          restore-keys: candidates-v10-
+          key: candidates-v11-${{ steps.week.outputs.w }}
+          restore-keys: candidates-v11-
       - name: Python raster reader for NOAA BlueTopo depth (used only when the weekly spot cache is rebuilt)
         run: pip install --quiet --disable-pip-version-check rasterio
       - name: Spot generator (suggested spots from habitat maps, refreshed weekly)
         run: node collector/candidates.mjs
       - name: Collect forecast, tides, water temp
         run: node collector/collect.mjs
+      - name: Snapshot suggested spots to snapshots/ (commits only when the spot list changes)
+        # Lets the spot list be reviewed from the repo. Never blocks the deploy: any failure here is ignored.
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        run: |
+          set -e
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email '41898283+github-actions[bot]@users.noreply.github.com'
+          for i in 1 2 3; do
+            git fetch --depth 1 origin main
+            rm -rf /tmp/snapwt; git worktree prune
+            git worktree add --detach /tmp/snapwt FETCH_HEAD
+            node collector/snapshot.mjs site/data/candidates.json /tmp/snapwt/snapshots
+            git -C /tmp/snapwt add snapshots 2>/dev/null || true
+            if git -C /tmp/snapwt diff --cached --quiet; then echo "snapshot: nothing to commit"; exit 0; fi
+            git -C /tmp/snapwt commit -q -m "Snapshot suggested spots ($(date -u +%F))"
+            if git -C /tmp/snapwt push origin HEAD:main; then exit 0; fi
+            echo "snapshot: push raced, retrying"; sleep $((i * 5))
+          done
+          exit 1
       - name: Latest satellite pass (Sentinel-2, display only)
         run: node collector/satellite.mjs
       - uses: actions/configure-pages@v5

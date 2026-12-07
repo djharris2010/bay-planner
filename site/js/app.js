@@ -471,8 +471,9 @@
   }
 
   /* ---------- Bottom depth (NOAA BlueTopo via nowCOAST WMS), DISPLAY ONLY (DJ, Dec 6) ----------
-   * Two map overlays: shaded depth (bathymetry colors under a light hillshade, so holes, ledges and channel edges
-   * show), and which cells were measured by a survey vs interpolated between soundings. The finder reads the same
+   * Shaded depth: bathymetry colors under a light hillshade, so holes, ledges and channel edges show. Whether a
+   * spot's depth was measured or interpolated is on its card (nowCOAST's coverage layer answers GetMap with an
+   * error, so it is not offered as an overlay). The finder reads the same
    * BlueTopo data itself (collector/bluetopo.py). Cross-origin tiles, so the service worker never caches them. */
   var NOWCOAST_WMS = 'https://nowcoast.noaa.gov/geoserver/ows';
   function addBottom(ctrl) {
@@ -480,10 +481,8 @@
     var att = 'Depth: <a href="https://nauticalcharts.noaa.gov/data/bluetopo.html" target="_blank" rel="noopener">NOAA BlueTopo</a> via nowCOAST. Display only, not for navigation.';
     var wms = function (layers, opacity, z) { return L.tileLayer.wms(NOWCOAST_WMS, { layers: layers, format: 'image/png', transparent: true, version: '1.3.0', opacity: opacity, zIndex: z, minZoom: 8, maxZoom: 19, bounds: bnd ? L.latLngBounds(bnd) : undefined, attribution: att }); };
     var shaded = L.layerGroup([wms('bluetopo:bathymetry', 0.75, 6), wms('bluetopo:hillshade', 0.35, 7)]);
-    var surveyed = wms('bluetopo:bathy_coverage', 0.6, 8);
     ctrl.addOverlay(shaded, 'Bottom depth, shaded (NOAA BlueTopo)');
-    ctrl.addOverlay(surveyed, 'Depth measured vs interpolated (NOAA BlueTopo)');
-    window.__bpBottom = { shaded: shaded, surveyed: surveyed }; // for the CI smoke check
+    window.__bpBottom = { shaded: shaded }; // for the CI smoke check
   }
 
   /* ---------- Latest satellite (Sentinel-2), DISPLAY ONLY (DJ, Dec 5) ----------

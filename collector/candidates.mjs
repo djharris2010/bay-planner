@@ -157,6 +157,8 @@ const MIN_DROP_FT = 3, SEABED_MI = 1;
 // Caps for drains, channel edges and hard structure are per 5-mile grid cell, not per zone (DJ, Dec 6): a zone-wide cap
 // let the open bay take every slot and left back lakes like Clear Lake empty. 2 of each kind per cell is a judgment call.
 const CELL_MI = 5, STRUCT_PER_CELL = 2;
+// A hand-listed pass within this distance of an OSM pass is treated as the same pass (judgment call).
+const NAMED_PASS_DUP_MI = 1;
 const cellOf = (lat, lng) => gridCell(lat, lng, CELL_MI);
 async function encLayer(svc, re) {
   const j = await getJson(`${ENC}/${svc}/MapServer?f=json`);
@@ -257,23 +259,39 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
           sources: [{ layer: 'OpenStreetMap waterways', date: 'weekly' }].concat(d ? [{ layer: `NOAA ENC ${d.chart} Depth_Area`, date: 'current' }] : []).concat(b ? [{ layer: 'NOAA ENC seabed soundings', date: 'current' }] : []) });
       }
     } catch (e) { problems.push(`Drain mouths: ${e.message}`); }
+    // One pass candidate at a point. srcLayer/srcNote say where the point came from (OSM strait or DJ's hand list).
+    const passes = [];
+    const addPass = async (lat, lng, name, srcLayer, srcNote) => {
+      const area = zoneOf(cfg, lat, lng);
+      let d = enc.length ? await depthAt(enc, lat, lng) : null; if (d && d.atM[1] <= 0) d = null; // drying center: depth unknown
+      const b = bottomFor(lat, lng), f16 = P.fetchByDir(lat, lng, shore, 15);
+      passes.push({ lat, lng, name });
+      out.push({ kind: 'pass', lat, lng, area, f16, label: /pass|cut|roads|channel/i.test(name) ? name : `${name} (narrows)`, type: 'cut', bottom: b ? b.bottom : 'mixed',
+        depthShallowFt: d ? d.shallowFt : 3, depthDeepFt: d ? d.deepFt : 8, depthKnown: !!d && d.quality === 'chart', depthQuality: d ? d.quality : 'none', vintage: 'weekly', chartFt: d ? [round1(d.atM[0] * M_TO_FT), round1(d.atM[1] * M_TO_FT)] : null,
+        basis: `${name} (${srcNote}): a constriction where tide current runs; ` + (d ? `NOAA chart band ${ftR(d.atM)} ft` + (d.nearDeepM > d.atM[0] ? `, deepest nearby ${round1(d.nearDeepM * M_TO_FT)} ft` : '') : 'no usable chart depth (placeholder 3-8 ft)'),
+        sources: [{ layer: srcLayer, date: srcLayer === 'OpenStreetMap straits' ? 'weekly' : 'GNIS' }].concat(d ? [{ layer: `NOAA ENC ${d.chart} Depth_Area`, date: 'current' }] : []).concat(b ? [{ layer: 'NOAA ENC seabed soundings', date: 'current' }] : []) });
+    };
     try {
       const j = await overpass(`[out:json][timeout:120];nwr["natural"="strait"](${s},${w},${n},${e});out tags center;`, 'passes');
       let nPass = 0; const seen = new Set();
       for (const el of j.elements) {
         const c = el.center || { lat: el.lat, lon: el.lon }; if (c.lat == null) continue;
-        const lat = c.lat, lng = c.lon, area = zoneOf(cfg, lat, lng), name = (el.tags && el.tags.name) || 'Unnamed pass';
+        const name = (el.tags && el.tags.name) || 'Unnamed pass';
         if (seen.has(name)) continue; seen.add(name); // a pass mapped as several pieces
-        let d = enc.length ? await depthAt(enc, lat, lng) : null; if (d && d.atM[1] <= 0) d = null; // drying center: depth unknown
-        const b = bottomFor(lat, lng), f16 = P.fetchByDir(lat, lng, shore, 15);
-        nPass++;
-        out.push({ kind: 'pass', lat, lng, area, f16, label: /pass|cut|roads/i.test(name) ? name : `${name} (narrows)`, type: 'cut', bottom: b ? b.bottom : 'mixed',
-          depthShallowFt: d ? d.shallowFt : 3, depthDeepFt: d ? d.deepFt : 8, depthKnown: !!d && d.quality === 'chart', depthQuality: d ? d.quality : 'none', vintage: 'weekly', chartFt: d ? [round1(d.atM[0] * M_TO_FT), round1(d.atM[1] * M_TO_FT)] : null,
-          basis: `${name} (OSM strait): a constriction where tide current runs; ` + (d ? `NOAA chart band ${ftR(d.atM)} ft` + (d.nearDeepM > d.atM[0] ? `, deepest nearby ${round1(d.nearDeepM * M_TO_FT)} ft` : '') : 'no usable chart depth (placeholder 3-8 ft)') + '; ' + (b ? `chart bottom ${b.natsur} ${round1(b.mi)} mi away` : 'no charted bottom within 1 mi'),
-          sources: [{ layer: 'OpenStreetMap straits', date: 'weekly' }].concat(d ? [{ layer: `NOAA ENC ${d.chart} Depth_Area`, date: 'current' }] : []).concat(b ? [{ layer: 'NOAA ENC seabed soundings', date: 'current' }] : []) });
+        await addPass(c.lat, c.lon, name, 'OpenStreetMap straits', 'OSM strait'); nPass++;
       }
       sources.osm_straits = { label: 'OpenStreetMap passes (natural=strait)', url: 'https://www.openstreetmap.org', features: nPass, year: 'weekly' };
     } catch (e) { problems.push(`Passes: ${e.message}`); }
+    // DJ's hand list of named passes and cuts (config namedPasses, Dec 7): always suggested, even when OSM is down.
+    // Skipped when an OSM pass already sits within 1 mi (same pass mapped twice).
+    try {
+      let nNamed = 0;
+      for (const p of (cfg.namedPasses && cfg.namedPasses.list) || []) {
+        if (passes.some((q) => milesBetween([q.lat, q.lng], [p.lat, p.lng]) < NAMED_PASS_DUP_MI)) continue;
+        await addPass(p.lat, p.lng, p.name, 'Named passes list (USGS GNIS points)', `named pass list, ${p.src}`); nNamed++;
+      }
+      sources.named_passes = { label: 'Named passes and cuts (hand list, USGS GNIS points)', url: 'https://www.usgs.gov/tools/geographic-names-information-system-gnis', features: nNamed, year: 'GNIS' };
+    } catch (e) { problems.push(`Named passes: ${e.message}`); }
     // Hard structure: jetties, groynes, breakwaters and piers (sheepshead, drum, bull reds, flounder in the fall run).
     // Judgment calls, not sourced: the tip farthest from shore, named and longer ones first, 5 per zone. No Gulf filter,
     // since the pass jetties are the point.
