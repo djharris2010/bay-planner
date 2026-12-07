@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell } from './lib.mjs';
 import { overpass } from './overpass.mjs';
+import { buildWaterIndex, fixPin, channelLip, passEdge, inLake, BANK_FT, MAX_MOVE_FT } from './water.mjs';
 import { DEM_SOURCE, BLUETOPO_SOURCE, ringPoints, depthsFromRing, datumStations, nearestDatum, sampleNavd, bluetopoSample, surveyLabel } from './dem.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -23,6 +24,8 @@ const arg = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
 const cachePath = resolve(ROOT, arg('--cache', '.cache/candidates.json'));
 const outPath = resolve(ROOT, arg('--out', 'site/data/candidates.json'));
 const shorePath = resolve(ROOT, 'site/data/shoreline.json');
+const finePath = resolve(ROOT, arg('--fine', '.cache/shoreline-fine.json'));
+let WATER = null; // full-detail water index (water.mjs), loaded once in main()
 const UA = { 'User-Agent': 'bay-planner (https://github.com/djharris2010/bay-planner)' };
 const TPWD = 'https://services1.arcgis.com/1mtXwieMId59thmg/ArcGIS/rest/services';
 const ENC = 'https://encdirect.noaa.gov/arcgis/rest/services/encdirect';
@@ -210,16 +213,29 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
     for (const f of feats) {
       const dM = Number(f.attributes.DRVAL1) || 0; if (dM < 2) continue;
       const ring = ((f.geometry && f.geometry.rings) || [])[0] || [];
-      const step = Math.max(1, Math.floor(ring.length / 30));
-      for (let i = 0; i < ring.length; i += step) {
-        const [lng, lat] = ring[i];
-        verts.push({ lat, lng, dM, name: f.attributes.OBJNAM || null, shoreMi: idx ? distToShoreMi(idx, lat, lng) : 1 });
+      const rll = ring.map(([x, y]) => [y, x]);
+      if (rll.length > 1 && rll[0][0] === rll[rll.length - 1][0] && rll[0][1] === rll[rll.length - 1][1]) rll.pop();
+      const step = Math.max(1, Math.floor(rll.length / 30));
+      for (let i = 0; i < rll.length; i += step) {
+        const [lat, lng] = rll[i];
+        verts.push({ lat, lng, dM, ring: rll, i, name: f.attributes.OBJNAM || null, shoreMi: idx ? distToShoreMi(idx, lat, lng) : 1 });
       }
     }
     // Channels close to land first (cuts, pass channels, ICW along the marsh), then spread out and capped per zone.
     verts.sort((a, b) => a.shoreMi - b.shoreMi);
     const kept = [], perZone = {};
+    const CF = (cfg.finderFilters && cfg.finderFilters.channel) || {};
+    const excl = (CF.excludeNamePatterns || []).map((t) => t.toLowerCase()), hsc = CF.shipChannelAboveMorgansPoint;
+    const fstat = { industrial: 0, narrow: 0 };
     for (const v of verts) {
+      // Option 2 (DJ, Dec 7): no industrial channels, no Houston Ship Channel above Morgans Point.
+      if (v.name && excl.some((t) => v.name.toLowerCase().indexOf(t) >= 0)) { fstat.industrial++; continue; }
+      if (hsc && v.lat > hsc.aboveLat && v.lng < hsc.westOfLng) { fstat.industrial++; continue; }
+      // Pin on the lip just outside the cut; skip cuts narrower than minCutWidthFt (DJ: 100 ft).
+      const lip = channelLip(v.ring, v.i, CF.lipOffsetFt || 30);
+      if (!lip) continue;
+      if (lip.widthFt < (CF.minCutWidthFt || 100)) { fstat.narrow++; continue; }
+      v.pin = lip;
       const area = zoneOf(cfg, v.lat, v.lng);
       if ((perZone[cellOf(v.lat, v.lng)] || 0) >= STRUCT_PER_CELL || !thinBySpacing(kept, v, SPACING_MI) || milesBetween([v.lat, v.lng], cfg.areas.find((a) => a.id === area).center) > 20) continue;
       const f16 = shore ? P.fetchByDir(v.lat, v.lng, shore, 15) : null; if (inGulf(f16)) continue;
@@ -228,11 +244,12 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
       if (shallowFt == null || deepFt - shallowFt < MIN_DROP_FT) continue;
       perZone[cellOf(v.lat, v.lng)] = (perZone[cellOf(v.lat, v.lng)] || 0) + 1; kept.push(v);
       const b = bottomFor(v.lat, v.lng);
-      out.push({ kind: 'channel', lat: v.lat, lng: v.lng, area, f16, label: v.name ? `Channel edge, ${v.name}` : 'Channel edge', type: 'cut', bottom: b ? b.bottom : 'mixed',
+      out.push({ kind: 'channel', lat: v.pin.lat, lng: v.pin.lng, area, f16, label: v.name ? `Channel edge, ${v.name}` : 'Channel edge', type: 'cut', bottom: b ? b.bottom : 'mixed',
         depthShallowFt: shallowFt, depthDeepFt: deepFt, depthKnown: true, depthQuality: 'chart', vintage: 'current', chartFt: [round1(d.atM[0] * M_TO_FT), round1(d.atM[1] * M_TO_FT)],
-        basis: `Dredged channel ${round1(v.dM * M_TO_FT)} ft beside charted flats from ${shallowFt} ft (${round1(deepFt - shallowFt)} ft drop); ` + (b ? `chart bottom ${b.natsur} ${round1(b.mi)} mi away` : 'no charted bottom within 1 mi'),
+        basis: `Dredged channel ${round1(v.dM * M_TO_FT)} ft beside charted flats from ${shallowFt} ft (${round1(deepFt - shallowFt)} ft drop); pin on the lip ${CF.lipOffsetFt || 30} ft outside the cut (cut ${isFinite(v.pin.widthFt) ? Math.round(v.pin.widthFt) + ' ft' : 'wide'} across); ` + (b ? `chart bottom ${b.natsur} ${round1(b.mi)} mi away` : 'no charted bottom within 1 mi'),
         sources: [{ layer: 'NOAA ENC Dredged_Area', date: 'current' }, { layer: `NOAA ENC ${d.chart} Depth_Area`, date: 'current' }].concat(b ? [{ layer: 'NOAA ENC seabed soundings', date: 'current' }] : []) });
     }
+    console.log(`channel edges: ${fstat.industrial} industrial vertices skipped, ${fstat.narrow} in cuts under ${CF.minCutWidthFt || 100} ft wide skipped`);
   } catch (e) { problems.push(`Channel edges: ${e.message}`); }
 
   // Drain mouths and passes from OSM
@@ -241,6 +258,7 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
     try {
       const j = await overpass(`[out:json][timeout:180];way["waterway"~"^(river|stream|canal|tidal_channel)$"](${s},${w},${n},${e});out tags geom;`, 'drains');
       const mouths = waterwayMouths(j.elements, idx, 0.1).sort((a, b) => (b.name ? 1 : 0) - (a.name ? 1 : 0) || (a.kind === 'canal') - (b.kind === 'canal'));
+      const dstat = { unnamed: 0 }, DRAIN_MIN_OPEN_MI = ((cfg.finderFilters && cfg.finderFilters.drain) || {}).minOpenWaterMi || 0.3;
       sources.osm_waterways = { label: 'OpenStreetMap waterways (mouths at the bay shoreline)', url: 'https://www.openstreetmap.org', features: mouths.length, year: 'weekly' };
       const kept = [], perZone = {};
       for (const m of mouths) {
@@ -251,6 +269,8 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
         if (f0[mx] < 0.2) continue; // inland pond or ditch end
         const lat = m.lat + (0.05 / 69) * Math.cos(r), lng = m.lng + (0.05 / (69 * Math.cos((m.lat * Math.PI) / 180))) * Math.sin(r);
         const f16 = P.fetchByDir(lat, lng, shore, 15); if (inGulf(f16)) continue;
+        // Option 3, softer version (DJ, Dec 7): unnamed drains only when they open onto real water or a tidal back lake.
+        if (!m.name && Math.max(...f16) < DRAIN_MIN_OPEN_MI && !(WATER && inLake(WATER, lat, lng))) { dstat.unnamed++; continue; }
         perZone[cellOf(m.lat, m.lng)] = (perZone[cellOf(m.lat, m.lng)] || 0) + 1; kept.push(m);
         const d = enc.length ? await depthAt(enc, lat, lng) : null, b = bottomFor(lat, lng);
         out.push({ kind: 'drain', lat, lng, area, f16, label: `Drain mouth, ${m.name || 'unnamed ' + m.kind.replace('_', ' ')}`, type: 'drain_mouth', bottom: b ? b.bottom : 'mixed',
@@ -258,14 +278,20 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
           basis: `${m.name || 'Unnamed ' + m.kind.replace('_', ' ')} (OSM ${m.kind}) reaches the bay here; ` + (d ? `NOAA chart band ${ftR(d.atM)} ft` : 'no chart depth (placeholder 1-3 ft)') + '; ' + (b ? `chart bottom ${b.natsur} ${round1(b.mi)} mi away` : 'no charted bottom within 1 mi'),
           sources: [{ layer: 'OpenStreetMap waterways', date: 'weekly' }].concat(d ? [{ layer: `NOAA ENC ${d.chart} Depth_Area`, date: 'current' }] : []).concat(b ? [{ layer: 'NOAA ENC seabed soundings', date: 'current' }] : []) });
       }
+      console.log(`drains: ${dstat.unnamed} unnamed drains on small water skipped`);
     } catch (e) { problems.push(`Drain mouths: ${e.message}`); }
     // One pass candidate at a point. srcLayer/srcNote say where the point came from (OSM strait or DJ's hand list).
     const passes = [];
-    const addPass = async (lat, lng, name, srcLayer, srcNote) => {
+    const PASS_EDGE_FT = ((cfg.finderFilters && cfg.finderFilters.pass) || {}).passEdgeFt || 150;
+    const addPass = async (lat0, lng0, name, srcLayer, srcNote) => {
+      passes.push({ lat: lat0, lng: lng0, name }); // the center, for de-duplicating OSM vs the hand list
+      // Option 4 (DJ, Dec 7): pin on the pass edge, PASS_EDGE_FT off the nearer bank, not mid-channel.
+      const edge = WATER ? passEdge(WATER, lat0, lng0, PASS_EDGE_FT) : null;
+      const lat = edge ? edge.lat : lat0, lng = edge ? edge.lng : lng0;
+      if (edge) srcNote += `; pin ${Math.round(edge.bankFt)} ft off the nearer bank`;
       const area = zoneOf(cfg, lat, lng);
       let d = enc.length ? await depthAt(enc, lat, lng) : null; if (d && d.atM[1] <= 0) d = null; // drying center: depth unknown
       const b = bottomFor(lat, lng), f16 = P.fetchByDir(lat, lng, shore, 15);
-      passes.push({ lat, lng, name });
       out.push({ kind: 'pass', lat, lng, area, f16, label: /pass|cut|roads|channel/i.test(name) ? name : `${name} (narrows)`, type: 'cut', bottom: b ? b.bottom : 'mixed',
         depthShallowFt: d ? d.shallowFt : 3, depthDeepFt: d ? d.deepFt : 8, depthKnown: !!d && d.quality === 'chart', depthQuality: d ? d.quality : 'none', vintage: 'weekly', chartFt: d ? [round1(d.atM[0] * M_TO_FT), round1(d.atM[1] * M_TO_FT)] : null,
         basis: `${name} (${srcNote}): a constriction where tide current runs; ` + (d ? `NOAA chart band ${ftR(d.atM)} ft` + (d.nearDeepM > d.atM[0] ? `, deepest nearby ${round1(d.nearDeepM * M_TO_FT)} ft` : '') : 'no usable chart depth (placeholder 3-8 ft)'),
@@ -379,6 +405,40 @@ async function applyDem(out, cfg, problems, sources) {
   return stats;
 }
 
+// Water check (DJ, Dec 7): every pin (each station of a patch) must sit in bay water at least BANK_FT off the bank.
+// A pin that fails slides to the nearest point that passes within MAX_MOVE_FT; a station with none is dropped, and so
+// is a spot left with no pin. Runs before the depth pass, so depth is read where the pin ends up.
+async function waterCheck(out, problems, sources) {
+  if (!WATER) { problems.push('Water check: no full-detail shoreline this run; pins not checked'); return out; }
+  const idx = WATER;
+  const kindOf = (c) => (c.id.match(/^cand-([a-z]+)-/) || [])[1] || c.type;
+  const stats = { pins: 0, moved: 0, droppedPins: 0, droppedSpots: 0 };
+  const kept = [];
+  for (const c of out) {
+    const pins = c.stations && c.stations.length ? c.stations : [c];
+    const ok = [];
+    for (const t of pins) {
+      stats.pins++;
+      const f = fixPin(idx, t.lat, t.lng, BANK_FT, MAX_MOVE_FT);
+      if (!f) { stats.droppedPins++; continue; }
+      if (f.movedFt) {
+        stats.moved++; t.lat = f.lat; t.lng = f.lng; t.movedFt = f.movedFt;
+        t.basis = (t.basis || '') + `; pin moved ${f.movedFt} ft to sit in water ${BANK_FT}+ ft off the bank`;
+      }
+      ok.push(t);
+    }
+    if (!ok.length) { stats.droppedSpots++; problems.push(`Dropped ${kindOf(c)} ${c.name}: no water ${BANK_FT} ft off the bank within ${MAX_MOVE_FT} ft`); continue; }
+    if (c.stations && c.stations.length) {
+      c.stations = ok; const m = ok[0];
+      Object.assign(c, { lat: m.lat, lng: m.lng, depthShallowFt: m.depthShallowFt, depthDeepFt: m.depthDeepFt, depthKnown: m.depthKnown, depthQuality: m.depthQuality, chartFt: m.chartFt, orientationDeg: m.orientationDeg, fetchMi: m.fetchMi, basis: m.basis });
+    }
+    kept.push(c);
+  }
+  sources.water_check = { label: `Water check: pins in OSM bay water, ${BANK_FT}+ ft off the bank (full-detail coastline + tidal lakes)`, url: 'https://www.openstreetmap.org', features: idx.n, year: 'weekly' };
+  console.log(`water check: ${stats.pins} pins, ${stats.moved} moved, ${stats.droppedPins} dropped; ${stats.droppedSpots} spots dropped`);
+  return kept;
+}
+
 async function main() {
   const force = argv.includes('--force');
   if (!force && (await ageMs(cachePath)) < 7 * 86400000) { console.log('candidates: cached copy is fresh'); await copyOut(); return; }
@@ -416,7 +476,7 @@ async function main() {
   try { ramps = await rampsNear(cfg); } catch (e) { problems.push(`Ramps for names: ${e.message}`); }
   const zoneName = Object.fromEntries(cfg.areas.map((a) => [a.id, a.name]));
 
-  const out = [];
+  let out = [];
   for (const c of kept) {
     let depth = enc.length ? await depthAt(enc, c.lat, c.lng) : null;
     // A point on a drying (0-0) chart band is on the mud, not in the water: try the next most open edge points.
@@ -473,9 +533,11 @@ async function main() {
   }
 
   // Flounder structure, kept apart from habitat patches (0.5 mi) so a drain beside a reef still shows as its own spot.
+  try { WATER = buildWaterIndex(JSON.parse(await readFile(finePath, 'utf8'))); } catch { WATER = null; }
   const struct = await structureCandidates(cfg, shore, enc, problems, sources);
   for (const c of struct) {
-    if (!thinBySpacing(out, c, SPACING_MI * 0.5)) continue;
+    // Passes always stay (option 4: Matagorda Ship Channel was being dropped next to a channel-edge pin).
+    if (c.kind !== 'pass' && !thinBySpacing(out, c, SPACING_MI * 0.5)) continue;
     const mx = c.f16 ? c.f16.indexOf(Math.max(...c.f16)) : 0;
     const lat = Math.round(c.lat * 1e5) / 1e5, lng = Math.round(c.lng * 1e5) / 1e5;
     out.push({
@@ -490,6 +552,7 @@ async function main() {
   const zc = {}; out.forEach((c) => { const z = zoneOf(cfg, c.lat, c.lng); zc[z] = (zc[z] || 0) + 1; });
   console.log('candidates per zone: ' + Object.entries(zc).map(([k, v]) => k + ' ' + v).join(', '));
   console.log('upper_gb structure: ' + out.filter((c) => zoneOf(cfg, c.lat, c.lng) === 'upper_gb' && /-(channel|drain|structure|pass)-/.test(c.id)).map((c) => c.name + ' @' + c.lat.toFixed(3) + ',' + c.lng.toFixed(3)).join(' | '));
+  out = await waterCheck(out, problems, sources);
   const demStats = await applyDem(out, cfg, problems, sources);
   if (demStats) console.log(`depth: ${demStats.points} points; BlueTopo ${demStats.bluetopo} (${demStats.measured} measured, ${demStats.interpolated} interpolated), CUDEM ${demStats.dem}; inside the charted band (+-1 ft) at ${demStats.agree} of ${demStats.compared} compared`);
 
