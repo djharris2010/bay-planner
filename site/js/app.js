@@ -557,7 +557,7 @@
       if (cardView !== 'detail') out += '<path class="tidefill" d="' + path + 'L' + tx(have[have.length - 1].t).toFixed(1) + ',' + bot + 'L' + tx(have[0].t).toFixed(1) + ',' + bot + 'Z"/>';
       out += '<path class="tideline" d="' + path + '"/>';
       evs.forEach(function (e) { var x = tx(e.h - d * 24), y = fy(e.ft), end = x > TLW - 70, start = x < 70;
-        out += '<circle class="tev" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="4"/><text class="evl" x="' + x.toFixed(1) + '" y="' + (e.type === 'H' ? y - 9 : y + 16).toFixed(1) + '" text-anchor="' + (end ? 'end' : start ? 'start' : 'middle') + '">' + (e.type === 'H' ? 'High ' : 'Low ') + fmtH(e.h - d * 24) + ' ' + (e.ft >= 0 ? '+' : '') + e.ft.toFixed(1) + '</text>'; });
+        out += '<circle class="tev" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="4"/><text class="evl" x="' + x.toFixed(1) + '" y="' + (e.type === 'H' || y + 16 > bot - 3 ? y - 9 : y + 16).toFixed(1) + '" text-anchor="' + (end ? 'end' : start ? 'start' : 'middle') + '">' + (e.type === 'H' ? 'High ' : 'Low ') + fmtH(e.h - d * 24) + ' ' + (e.ft >= 0 ? '+' : '') + e.ft.toFixed(1) + '</text>'; });
     } else out += '<text class="evl" x="' + TLW / 2 + '" y="' + (top + 30) + '" text-anchor="middle">Tide not loaded for this zone</text>';
     if (rise != null) [[rise, 'Sunrise ' + clock(st.riseMs)], [set, 'Sunset ' + clock(st.setMs)]].forEach(function (q) { var x = tx(q[0]);
       out += '<line class="sunl" x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + (top - 14) + '" y2="' + bot + '"/><text class="sunt" x="' + (q[0] < 12 ? x + 3 : x - 3).toFixed(1) + '" y="' + (top - 17) + '" text-anchor="' + (q[0] < 12 ? 'start' : 'end') + '">' + q[1] + '</text>'; });
@@ -572,7 +572,7 @@
     var line = function (key, y0, span, cls) {
       var v = []; for (var h = X0; h <= X1; h++) v.push(row(h)[key]); if (v.some(function (q) { return q == null; })) return '';
       var mn = Math.min.apply(null, v), mx = Math.max.apply(null, v), rg = Math.max(mx - mn, key === 'pressure' ? 3 : 6);
-      return '<path class="' + cls + '" d="' + v.map(function (q, i) { return (i ? 'L' : 'M') + tx(X0 + i + 0.5).toFixed(1) + ',' + (y0 - (q - mn) / rg * span).toFixed(1); }).join('') + '"/>';
+      return '<path class="' + cls + '" d="' + v.map(function (q, i) { return (i ? 'L' : 'M') + tx(X0 + i).toFixed(1) + ',' + (y0 - (q - mn) / rg * span).toFixed(1); }).join('') + '"/>';
     };
     var pr = function (h) { var q = row(h).pressure; return q == null ? '?' : inHg(q); };
     out += '<text class="pl" x="0" y="48">Pressure ' + pr(6) + ' / ' + pr(13) + ' / ' + pr(20) + ' inHg</text>' + line('pressure', 64, 10, 'pline');
