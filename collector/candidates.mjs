@@ -12,7 +12,7 @@ import { readFile, writeFile, mkdir, stat, copyFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell } from './lib.mjs';
+import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell, noGoIndex, inNoGo } from './lib.mjs';
 import { overpass } from './overpass.mjs';
 import { buildWaterIndex, fixPin, checkPoint, channelLip, passEdge, inLake, findNarrows, BANK_FT, MAX_MOVE_FT } from './water.mjs';
 import { DEM_SOURCE, BLUETOPO_SOURCE, ringPoints, depthsFromRing, datumStations, nearestDatum, sampleNavd, bluetopoSample, surveyLabel } from './dem.mjs';
@@ -227,12 +227,21 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
     verts.sort((a, b) => a.shoreMi - b.shoreMi);
     const kept = [], perZone = {};
     const CF = (cfg.finderFilters && cfg.finderFilters.channel) || {};
-    const excl = (CF.excludeNamePatterns || []).map((t) => t.toLowerCase()), hsc = CF.shipChannelAboveMorgansPoint;
-    const fstat = { industrial: 0, narrow: 0 };
+    // Industrial channels (DJ, Dec 7, reversed the earlier skip): edges and spoil banks are allowed; only no-go areas are
+    // dropped: within noGoMi of OSM industrial or port land, docks or quays, turning basins / oil docks / mooring basins
+    // by name, and the Houston Ship Channel above Morgans Point. If the OSM no-go pull fails, the old name list is used.
+    let ng = null;
+    try {
+      const [[bs, bw], [bn, be]] = cfg.region.bounds;
+      const j = await overpass(`[out:json][timeout:180];(way["landuse"~"^(industrial|port)$"](${bs},${bw},${bn},${be});relation["landuse"~"^(industrial|port)$"](${bs},${bw},${bn},${be});way["industrial"="port"](${bs},${bw},${bn},${be});way["waterway"="dock"](${bs},${bw},${bn},${be});way["man_made"="quay"](${bs},${bw},${bn},${be}););out tags geom;`, 'nogo');
+      ng = noGoIndex(j.elements); sources.osm_nogo = { label: 'OpenStreetMap industrial and port land, docks and quays (channel no-go areas)', url: 'https://www.openstreetmap.org', features: ng.n, year: 'weekly' };
+    } catch (e) { problems.push(`Channel no-go areas: ${e.message}; used the old industrial name list instead`); }
+    const excl = ((ng ? CF.excludeNamePatterns : CF.fallbackExcludeNamePatterns || CF.excludeNamePatterns) || []).map((t) => t.toLowerCase()), hsc = CF.shipChannelAboveMorgansPoint;
+    const fstat = { industrial: 0, nogo: 0, narrow: 0 };
     for (const v of verts) {
-      // Option 2 (DJ, Dec 7): no industrial channels, no Houston Ship Channel above Morgans Point.
       if (v.name && excl.some((t) => v.name.toLowerCase().indexOf(t) >= 0)) { fstat.industrial++; continue; }
       if (hsc && v.lat > hsc.aboveLat && v.lng < hsc.westOfLng) { fstat.industrial++; continue; }
+      if (inNoGo(ng, v.lat, v.lng, CF.noGoMi || 0.25)) { fstat.nogo++; continue; }
       // Pin on the lip just outside the cut; skip cuts narrower than minCutWidthFt (DJ: 100 ft).
       let lip = channelLip(v.ring, v.i, CF.lipOffsetFt || 30);
       if (!lip) continue;
@@ -255,7 +264,7 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
         basis: `Dredged channel ${round1(v.dM * M_TO_FT)} ft beside charted flats from ${shallowFt} ft (${round1(deepFt - shallowFt)} ft drop); pin ${CF.lipOffsetFt || 30} ft ${v.pin.inside ? 'inside the edge of the narrow cut' : 'outside the cut, on the lip'} (cut ${isFinite(v.pin.widthFt) ? Math.round(v.pin.widthFt) + ' ft' : 'wide'} across); ` + (b ? `chart bottom ${b.natsur} ${round1(b.mi)} mi away` : 'no charted bottom within 1 mi'),
         sources: [{ layer: 'NOAA ENC Dredged_Area', date: 'current' }, { layer: `NOAA ENC ${d.chart} Depth_Area`, date: 'current' }].concat(b ? [{ layer: 'NOAA ENC seabed soundings', date: 'current' }] : []) });
     }
-    console.log(`channel edges: ${fstat.industrial} industrial vertices skipped, ${fstat.narrow} in cuts under ${CF.minCutWidthFt || 100} ft wide skipped`);
+    console.log(`channel edges: ${fstat.industrial} skipped by name or Morgans Point, ${fstat.nogo} within ${CF.noGoMi || 0.25} mi of industrial/port land or docks (${ng ? ng.n + ' OSM features' : 'OSM no-go pull failed'}), ${fstat.narrow} in cuts under ${CF.minCutWidthFt || 100} ft wide skipped`);
   } catch (e) { problems.push(`Channel edges: ${e.message}`); }
 
   // Drain mouths and passes from OSM

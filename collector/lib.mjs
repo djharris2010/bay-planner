@@ -430,3 +430,40 @@ export function tidalWaterLines(elements, coast, { minAcres = 10, nearMi = 0.15,
   const keptRings = [...kept].map((i) => big[i]);
   return { rings: keptRings.map((r) => r.pts), lines: keptRings.map((r) => simplify(r.pts.map(([a, b]) => [round4(a), round4(b)]), 0.0003)).filter((l) => l.length > 1), names: [...new Set(keptRings.map((r) => r.name).filter(Boolean))] };
 }
+
+// No-go areas for channel pins (DJ, Dec 7): OSM industrial or port land, docks and quays. Overpass elements (out geom)
+// -> an index of densified edge points (about every 300 ft) plus closed rings for an inside test.
+export function noGoIndex(elements) {
+  const lines = [], rings = [];
+  const add = (geom) => {
+    const pts = (geom || []).filter((p) => p && isFinite(p.lat) && isFinite(p.lon)).map((p) => [p.lat, p.lon]);
+    if (pts.length < 2) return;
+    const dense = [pts[0]];
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i], n = Math.max(1, Math.ceil(milesBetween(a, b) / 0.057));
+      for (let k = 1; k <= n; k++) dense.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
+    }
+    lines.push(dense);
+    const f = pts[0], l = pts[pts.length - 1];
+    if (pts.length > 3 && f[0] === l[0] && f[1] === l[1]) rings.push(pts);
+  };
+  for (const el of elements || []) {
+    if (el.geometry) add(el.geometry);
+    for (const m of el.members || []) if (m.geometry) add(m.geometry);
+  }
+  return { idx: shoreIndex(lines), rings, n: (elements || []).length };
+}
+const inRing = (ring, lat, lng) => {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [yi, xi] = ring[i], [yj, xj] = ring[j];
+    if ((yi > lat) !== (yj > lat) && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+};
+// True when the point is inside a no-go polygon or within mi of its edge.
+export function inNoGo(ng, lat, lng, mi = 0.25) {
+  if (!ng) return false;
+  if (distToShoreMi(ng.idx, lat, lng) <= mi) return true;
+  return ng.rings.some((r) => inRing(r, lat, lng));
+}
