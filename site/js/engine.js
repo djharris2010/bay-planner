@@ -162,7 +162,7 @@
 
   /* ---------- Window building ---------- */
   const WINDOWS = { dawn: [6, 9], midday: [10, 13], afternoon: [14, 17], evening: [17, 20] };
-  const HOUR_FIRST = 5, HOUR_LAST = 20; // hourly bite curve range (local hours)
+  const HOUR_FIRST = 6, HOUR_LAST = 20; // hourly bite curve range (local hours), same span as the time-of-day windows
 
   // hourly: [{h, windMph, windFrom, airF, cloud, pressure}], h = 0..N-1
   function detectFronts(hourly) {
@@ -260,8 +260,8 @@
         };
       };
       Object.entries(WINDOWS).forEach(([name, [a, b]]) => { day.windows[name] = condFor(name, a, b); });
-      // Hourly bite curve (DJ, Dec 6): the same conditions for each single hour 05:00-20:00. The window name is the
-      // one the hour falls in (05:00 counts as dawn), so time-of-day rules (sun heating, dusk) apply the same way.
+      // Hourly bite curve (DJ, Dec 6): the same conditions for each single hour 06:00-20:00. The window name is the
+      // one the hour falls in, so time-of-day rules (sun heating, dusk) apply the same way.
       day.hours = {};
       for (let h = HOUR_FIRST; h <= HOUR_LAST; h++) {
         if (d * 24 + h >= hourly.length) break;

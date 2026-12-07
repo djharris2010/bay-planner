@@ -143,6 +143,10 @@ async function main() {
   const hits = findHits({ config, data, candidates, shoreLines, nowLocalH });
   const msg = alertText(hits, repo ? `https://${repo.split('/')[0]}.github.io/${repo.split('/')[1]}/` : '');
   console.log(`alert: ${hits.length} hits at ${ALERT_MIN}+ on go-wind days${msg ? '; top: ' + msg.title : ''}`);
+  // How often each threshold would fire: distinct spots and distinct days with a hit, for tuning.
+  for (const t of [80, 85, 90, 95, 100]) { const h = hits.filter((x) => x.score >= t); console.log(`alert: at ${t}+: ${new Set(h.map((x) => x.id)).size} spots, ${new Set(h.map((x) => x.day)).size} of ${ALERT_DAYS} days`); }
+  const on = config.alert && config.alert.enabled === true;
+  if (!on) { console.log('alert: off in config (alert.enabled), not posting'); return; }
   if (!msg) return;
   if (!repo || !process.env.GH_TOKEN) { console.log('alert: no GITHUB_REPOSITORY/GH_TOKEN, not posting'); return; }
   // One per local day: any alert created since local midnight blocks another.

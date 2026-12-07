@@ -416,5 +416,9 @@
         "current": "mg0201"
       }
     ]
+  },
+  "alert": {
+    "_readme": "High-score spot alert (collector/alert.mjs): opens a GitHub issue assigned to the owner, max one a day. Off until DJ sets the threshold.",
+    "enabled": false
   }
 }

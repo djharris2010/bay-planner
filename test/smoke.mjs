@@ -25,7 +25,7 @@ try {
   await p.waitForTimeout(1500);
   for (const sp of ['trout', 'redfish', 'flounder']) {
     await p.click(`[data-sp="${sp}"]`); await p.waitForTimeout(500);
-    out[sp] = { cards: await p.locator('#spots .spot').count(), pins: await p.locator('.spotpin').count(), curveBars: await p.locator('#curve .cb i').count(), curve: (await p.locator('.curve-head').textContent().catch(() => '')) || '' };
+    out[sp] = { cards: await p.locator('#spots .spot').count(), pins: await p.locator('.spotpin').count(), curveBars: await p.locator('#curve .cb i').count(), curve: (await p.locator('.curve-head').textContent().catch(() => '')) || '', curveScores: await p.evaluate(() => [...document.querySelectorAll('#curve .cb')].map((e) => (e.title.match(/score (\d+)/) || [])[1] || null).join(' ')) };
   }
   // Zoom out to the whole region so every zone's suggestions are in view.
   await p.evaluate(() => { const m = window.__bpMap; if (m) m.setZoom(8); });

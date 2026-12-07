@@ -384,7 +384,7 @@
     return out.sort(function (x, y) { return y.score - x.score; });
   }
 
-  /* Hourly bite curve (DJ, Dec 6): the open spot (or the top-ranked one) re-scored for each hour 05:00-20:00 of the
+  /* Hourly bite curve (DJ, Dec 6): the open spot (or the top-ranked one) re-scored for each hour 06:00-20:00 of the
    * picked day, with the same engine and rules as the ranking. Hours in the picked time-of-day window are outlined. */
   function renderCurve(list) {
     var el = $('curve'); if (!el) return;
