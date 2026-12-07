@@ -666,6 +666,14 @@ async function main() {
   // Drop guard: a run that lost a big share of a spot type keeps the last good list instead (published, not cached).
   let prev = null;
   try { prev = JSON.parse(await readFile(lastGoodPath, 'utf8')); } catch { /* none yet */ }
+  // No saved list yet (first run, or the Actions cache was evicted): use the committed snapshot, which only ever holds
+  // a complete run, cut to this region's box.
+  if (!prev) {
+    try {
+      const snap = JSON.parse(await readFile(resolve(ROOT, 'snapshots/candidates.json'), 'utf8')), [[s, w], [n, e]] = cfg.region.bounds;
+      if (!snap.partial) prev = { ...snap, finderVersion: snap.finderVersion || FINDER_VERSION, candidates: (snap.candidates || []).filter((c) => c.lat >= s && c.lat <= n && c.lng >= w && c.lng <= e), problems: (snap.problems || []).filter((p) => /^Dropped /.test(p)) };
+    } catch { /* no snapshot */ }
+  }
   const guard = argv.includes('--no-guard') ? { tripped: false, reason: 'off (--no-guard)' } : dropGuard(prev, doc, { finderVersion: FINDER_VERSION });
   console.log(`drop guard: ${guard.reason}`);
   if (guard.tripped) {
