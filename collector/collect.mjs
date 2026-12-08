@@ -316,7 +316,9 @@ async function main() {
     Object.values(out.areas).forEach((a) => { if (a.sources.tides && a.tides && a.tides.length) zoneGauge[a.id] = a.sources.tides.station; });
     let lines = null; try { lines = JSON.parse(await readFile(resolve(ROOT, 'site/data/shoreline.json'), 'utf8')).lines; } catch { console.warn('tide gauge per spot: no shoreline, straight-line nearest gauge'); }
     // Enclosed = the engine's back-lake test: open water under 1.5 mi in all 16 directions.
-    const enclosed = (sp) => { const f = P.fetchByDir(sp.lat, sp.lng, lines, 15); return f.length === 16 && Math.max(...f) <= 1.5; };
+    // A spot whose saved fetch (finder, fetchMi) already shows 1.5+ mi of open water is never flagged: a bay-shore
+    // drain mouth measured from just inside the mouth must not read as a back lake (review, Dec 8).
+    const enclosed = (sp) => { if (Number(sp.fetchMi) >= 1.5) return false; const f = P.fetchByDir(sp.lat, sp.lng, lines, 15); return f.length === 16 && Math.max(...f) <= 1.5; };
     const picks = pickSpotGauges(spots, zoneGauge, tideStations, { maxMi: tg.maxMi ?? 8, exclude: tg.exclude || [], lines, enclosed: lines ? enclosed : null });
     // Check print: every spot within 3 mi of the Clear Lake gauge (DJ's example) and where its line to the gauge hits land.
     const cl = tideStations.find((s) => String(s.id) === '8770933');
