@@ -11,87 +11,71 @@ permissions:
   actions: read   # forecast check dry run reads saved forecasts
 
 jobs:
-  regions:
+  test-and-collect:
+    # One job (Actions minutes, DJ Dec 8): GitHub bills every job rounded up to a whole minute. Same checks as the old
+    # regions / spots-per-region / test-and-collect split; every region is still rebuilt from scratch on a PR.
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      ids: ${{ steps.list.outputs.ids }}
+    timeout-minutes: 60   # each region keeps its own 20 min budget inside the spot step
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - id: list
-        run: echo "ids=$(node collector/merge-regions.mjs --list)" >> "$GITHUB_OUTPUT"
-  spots:
-    # Same per-region rebuild as the deploy workflow, but always rebuilt (--force) so a PR shows its own spot changes.
-    needs: regions
-    runs-on: ubuntu-latest
-    timeout-minutes: 20   # the upper region alone takes 7-12 min on a full rebuild
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        region: ${{ fromJSON(needs.regions.outputs.ids) }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Week number (cache key)
-        id: week
-        run: echo "w=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
-        with:
-          path: |
-            .cache/${{ matrix.region }}/shoreline.json
-            .cache/${{ matrix.region }}/shoreline-fine.json
-          key: shoreline-v5-${{ matrix.region }}-${{ steps.week.outputs.w }}
-          restore-keys: shoreline-v5-${{ matrix.region }}-
-      - name: Last good OpenStreetMap answers and spot list for this region (used when the server fails)
+      - name: Restore the weekly shoreline and last good OpenStreetMap answers (from the deploy run's cache)
+        id: restore
         uses: actions/cache/restore@v4
         with:
-          path: .cache/${{ matrix.region }}/osm
-          key: osm-v1-${{ matrix.region }}-none
-          restore-keys: osm-v1-${{ matrix.region }}-
-      - name: Shoreline (OpenStreetMap coastline, refreshed weekly)
-        run: node collector/shoreline.mjs --region ${{ matrix.region }}
-      - name: Python raster reader for NOAA BlueTopo depth
-        run: pip install --quiet --disable-pip-version-check rasterio
-      - name: Spot generator (always rebuilt on a PR)
-        run: node collector/candidates.mjs --region ${{ matrix.region }} --force --no-guard
-      - name: Save the last good OpenStreetMap answers (only when they changed)
+          path: .cache
+          key: bp-cache-v2-none
+          restore-keys: bp-cache-v2-
+      # Carry-over from the old per-region caches until the deploy run has saved bp-cache-v2 (Dec 8; delete after Dec 21).
+      - if: steps.restore.outputs.cache-matched-key == ''
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .cache/upper/shoreline.json
+            .cache/upper/shoreline-fine.json
+          key: shoreline-v5-upper-none
+          restore-keys: shoreline-v5-upper-
+      - if: steps.restore.outputs.cache-matched-key == ''
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .cache/mid/shoreline.json
+            .cache/mid/shoreline-fine.json
+          key: shoreline-v5-mid-none
+          restore-keys: shoreline-v5-mid-
+      - if: steps.restore.outputs.cache-matched-key == ''
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/upper/osm
+          key: osm-v1-upper-none
+          restore-keys: osm-v1-upper-
+      - if: steps.restore.outputs.cache-matched-key == ''
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/mid/osm
+          key: osm-v1-mid-none
+          restore-keys: osm-v1-mid-
+      - name: Python package cache (rasterio)
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-rasterio-v1
+      - name: Shoreline + spot generator, every region (always rebuilt on a PR, drop guard off)
+        id: spots
+        run: node collector/spots-all.mjs --force --no-guard
+      - name: Save this PR's OpenStreetMap answers (PR-scoped; only when they changed)
+        id: ckey
         if: always()
+        run: echo "k=bp-cache-v2-$(find .cache -type f -printf '%P %s %T@\n' | sort | sha256sum | cut -c1-20)" >> "$GITHUB_OUTPUT"
+      - if: always() && steps.ckey.outputs.k != steps.restore.outputs.cache-matched-key
         continue-on-error: true
         uses: actions/cache/save@v4
         with:
-          path: .cache/${{ matrix.region }}/osm
-          key: osm-v1-${{ matrix.region }}-${{ hashFiles(format('.cache/{0}/osm/**', matrix.region)) }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ci-region-${{ matrix.region }}
-          path: out/regions
-          retention-days: 3
-          if-no-files-found: warn
-  test-and-collect:
-    needs: spots
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15   # spot rebuild runs in the per-region spots jobs now
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
+          path: .cache
+          key: ${{ steps.ckey.outputs.k }}
       - run: npm test
-      - name: Get the spot and shoreline files from the region jobs
-        uses: actions/download-artifact@v4
-        continue-on-error: true
-        with:
-          pattern: ci-region-*
-          path: out/regions
-          merge-multiple: true
       - name: Join the regions into the page's spot and shoreline files
         run: node collector/merge-regions.mjs
       - name: Spots vs the main snapshot (added, removed, moved)
@@ -114,11 +98,20 @@ jobs:
           for p in 1 2 3; do gh api "repos/$R/actions/artifacts?name=forecast-archive&per_page=100&page=$p" --jq '.artifacts[] | select(.expired==false) | .id'; done | sort -u | head -40 > /tmp/ids || true
           while read id; do gh api "repos/$R/actions/artifacts/$id/zip" > /tmp/a.zip && unzip -q -o /tmp/a.zip -d ".cache/fa/$id" || true; done < /tmp/ids
           node collector/forecast-check.mjs --archives .cache/fa --out /tmp/fc | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: npm cache (Playwright package for the smoke check)
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-playwright-1.49.1
       - name: Browser smoke check (this build, live data, headless Chromium)
         run: |
           set -o pipefail
-          npm i --no-save playwright@1.49.1
-          npx playwright install --with-deps chromium
+          npm i --no-save --prefer-offline --no-audit --no-fund playwright@1.49.1
+          if node -e "require('playwright').chromium.launch({channel:'chrome'}).then(b=>b.close())"; then
+            export PW_CHANNEL=chrome; echo "using the runner's Chrome: $(google-chrome --version)"
+          else
+            echo "runner Chrome failed; installing Playwright Chromium"; npx playwright install --with-deps chromium
+          fi
           (python3 -m http.server 8000 --directory site >/dev/null 2>&1 &)
           sleep 2
           node test/smoke.mjs http://localhost:8000/ | tee -a "$GITHUB_STEP_SUMMARY"
@@ -167,3 +160,8 @@ jobs:
           name: latest-json
           path: site/data/latest.json
           if-no-files-found: ignore
+      - name: Region problems (check goes red, as a failed region job did before)
+        if: steps.spots.outputs.failed != ''
+        run: |
+          echo "Region failures this run - ${{ steps.spots.outputs.failed }}" | tee -a "$GITHUB_STEP_SUMMARY"
+          exit 1
