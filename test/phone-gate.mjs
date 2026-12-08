@@ -30,7 +30,7 @@ const scene = () => p.evaluate(() => {
   const m = window.__bpMap, box = m.getContainer().getBoundingClientRect(), side = document.getElementById('side');
   let bottom = box.bottom; if (side && side.offsetParent !== null) { const r = side.getBoundingClientRect(); if (r.top > box.top + 60 && r.top < box.bottom) bottom = r.top; }
   const grab = (sel) => [...document.querySelectorAll(sel)].map((e) => { const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, ll = m.containerPointToLatLng([x - box.x, y - box.y]);
-    return { t: e.textContent.trim(), lat: ll.lat, lng: ll.lng, seen: x > box.x && x < box.right && y > box.y && y < bottom }; });
+    const sc = e.querySelector('[data-score]'); return { t: e.textContent.trim(), score: sc ? +sc.dataset.score : null, lat: ll.lat, lng: ll.lng, seen: x > box.x && x < box.right && y > box.y && y < bottom }; });
   const c = m.getCenter(), pxPerMi = Math.abs(m.latLngToContainerPoint([c.lat + 1 / 69.05, c.lng]).y - m.latLngToContainerPoint(c).y);
   return { pxPerMi, zoom: m.getZoom(), pins: grab('.spotpin'), fish: grab('.fishmark'), windbox: !!document.querySelector('#windbox:not([hidden])') };
 });
@@ -50,7 +50,9 @@ try {
   if (!s.pins.some((x) => x.t)) fails.push('no numbered pins at zoom 12');
   // Every numbered pin on screen should have a fish by it.
   const far = [];
-  for (const pin of s.pins.filter((x) => x.t && x.seen)) {
+  out.heatMin = await p.evaluate(() => +((document.getElementById('heatlo') || {}).textContent) || 70);
+  // Pins under the heat cutoff get no glow and no fish (a slow day leaves the map clear), so they are not checked.
+  for (const pin of s.pins.filter((x) => x.t && x.seen && (x.score == null || x.score >= out.heatMin))) {
     const d = Math.min(...s.fish.map((f) => miles(pin, f)), Infinity);
     if (d > GLOW_MI + 32 / s.pxPerMi) far.push(`#${pin.t} ${d === Infinity ? 'no fish' : d.toFixed(2) + ' mi'}`);
   }

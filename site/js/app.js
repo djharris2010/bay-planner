@@ -1118,8 +1118,8 @@
     renderWindBox(list);
     if (!MAP.hasLayer(LAY.heat)) return;
     var lo = heatMin();
-    // Only the numbered top 10 in view get a zone (DJ, Dec 8: loose zones with no pin read as noise). Every one of them
-    // shows where to fish; below the heat cutoff the glow is plain white with no structure outline.
+    // Only the numbered top 10 in view get a zone (DJ, Dec 8: loose zones with no pin read as noise), and only those
+    // scoring map.heatMin or more: below the cutoff a spot keeps its numbered pin but gets no glow and no fish.
     HOT = list.slice(0, TOP_N);
     // Each zone is the structure the spot was scored on (thin outline), and a glow along the stretch of it the wind
     // blows onto, where bait stacks (DJ, Dec 8: "potential fish location", colored on the same 70-90+ scale as the key).
@@ -1129,7 +1129,7 @@
     var vbNow = visibleBounds();
     HOT.forEach(function (r, i) {
       var a = SHOWN[r.spot.id] || r.spot, v = Math.round(r.score), hot = v >= lo, col = hot ? heatColor(v) : '#ffffff', sd = fishSide(r);
-      if (!hot && !sd) return;
+      if (!hot) return; // under the cutoff: no glow, no fish (DJ, Dec 8: a slow day leaves the map clear)
       var why = r.why.filter(function (w) { return !w.neg; }).slice(0, 2).map(function (w) { return '<li>' + esc(w.t) + '</li>'; }).join('');
       var pop = '<b>' + v + '</b> ' + esc(P.SPECIES[r.species || cfg.species].label.toLowerCase()) + ' &middot; ' + esc(r.spot.name.split(',')[0]) +
         '<br><b>' + (hot ? 'Why it is hot ' : 'Where to fish ') + esc(dayDate(state.day).label) + ' ' + WIN_LABEL[state.win] + ':</b><ul class="heatwhy">' + (sd ? '<li><b>' + esc(sd.why) + '</b></li>' : '') + why + '</ul>';
@@ -1202,7 +1202,7 @@
       // Zoomed out with heat zones on, the zones stand alone; numbered suggestion pins appear from PIN_ZOOM in (DJ, Dec 7).
       if (s.source === 'candidate' && s.id !== state.spot && MAP.hasLayer(LAY.heat) && MAP.getZoom() < PIN_ZOOM) return;
       var isSel = s.id === state.spot;
-      var html = '<span class="pin ' + sp + (s.source === 'candidate' ? ' cand' : '') + (rk && rk.i <= 3 ? ' top' : '') + (isSel ? ' sel' : '')+ '">' + (rk ? rk.i : '') + '</span>';
+      var html = '<span class="pin ' + sp + (s.source === 'candidate' ? ' cand' : '') + (rk && rk.i <= 3 ? ' top' : '') + (isSel ? ' sel' : '')+ '"' + (rk ? ' data-score="' + Math.round(rk.r.score) + '"' : '') + '>' + (rk ? rk.i : '') + '</span>';
       var at = SHOWN[s.id] || s;
       var m = L.marker([at.lat, at.lng], { icon: L.divIcon({ className: 'spotpin', html: html, iconSize: [30, 30] }), zIndexOffset: isSel ? 1000 : rk ? 500 - rk.i : 0, opacity: rk ? 1 : 0.6 })
         .bindTooltip(esc(s.name) + (rk ? ' &middot; ' + Math.round(rk.r.score) : ''), { direction: 'top', offset: [0, -12] });
