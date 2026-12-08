@@ -943,8 +943,65 @@
     return { ageDays: Math.round(age * 10) / 10, illum: Math.round(illum * 100) / 100, name };
   }
 
+  /* Where to fish on a spot's saved outline (DJ, Dec 8). Pure geometry in miles, no map or zoom involved.
+   * pin {lat, lng}; shape = { pts, closed, in } or { lines }; opts: brightDeg (compass direction the lit face looks
+   * toward), dimDeg (optional second face, drawn dim), maxMi (0.3: nothing farther from the pin is lit, so the fish
+   * always sits by its number).
+   *  - Patch outlines (reef, grass) carry in: 'R' = interior on the right walking the points. A segment faces a
+   *    direction when its outward normal is within 70 degrees of it.
+   *  - Open lines (channel edges, banks, jetties) have no inside: a point counts when it lies within 70 degrees of
+   *    the direction as seen from the pin.
+   * The run nearest the pin wins. Returns { bright, dim, fish, onEdge }: runs are [[lat, lng], ...] or null; fish is
+   * the middle of the bright run, or a point 150 ft off the pin toward brightDeg when no stretch qualifies. */
+  function zoneGlow(pin, shape, opts) {
+    const o = opts || {}, maxMi = (o.maxMi || 0.3) * 0.98, kx = 69.17 * Math.cos(rad(pin.lat)), ky = 69.05;
+    const toXY = (q) => [(q[1] - pin.lng) * kx, (q[0] - pin.lat) * ky], toLL = (p) => [pin.lat + p[1] / ky, pin.lng + p[0] / kx];
+    const gap = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
+    const lenOf = (r) => { let n = 0; for (let i = 1; i < r.length; i++) n += Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1]); return n; };
+    const nearOf = (r) => { let d = Infinity; for (let i = 1; i < r.length; i++) d = Math.min(d, segDist(r[i - 1], r[i])); return d; };
+    function segDist(a, b) { const ex = b[0] - a[0], ey = b[1] - a[1], L = ex * ex + ey * ey, t = L ? Math.max(0, Math.min(1, -(a[0] * ex + a[1] * ey) / L)) : 0; return Math.hypot(a[0] + ex * t, a[1] + ey * t); }
+    // Cut a segment to the part inside the maxMi circle around the pin (null when it lies outside).
+    function clip(a, b) {
+      const ex = b[0] - a[0], ey = b[1] - a[1], A = ex * ex + ey * ey; if (!A) return Math.hypot(a[0], a[1]) <= maxMi ? [a, b] : null;
+      const B = 2 * (a[0] * ex + a[1] * ey), C = a[0] * a[0] + a[1] * a[1] - maxMi * maxMi, D = B * B - 4 * A * C; if (D < 0) return null;
+      const q = Math.sqrt(D), t0 = Math.max(0, (-B - q) / (2 * A)), t1 = Math.min(1, (-B + q) / (2 * A)); if (t1 <= t0) return null;
+      return [[a[0] + ex * t0, a[1] + ey * t0], [a[0] + ex * t1, a[1] + ey * t1]];
+    }
+    let deg0 = 0; const bearing = (x, y) => (Math.atan2(x, y) * 180 / Math.PI + 360) % 360;
+    const parts = !shape ? [] : (shape.lines || (shape.pts && shape.pts.length > 1 ? [shape.pts] : [])).map((l) => l.map(toXY));
+    const patch = !!(shape && shape.in === 'R' && !shape.lines);
+    function runsFacing() {
+      const runs = [];
+      parts.forEach((px) => {
+        let run = null;
+        for (let i = 1; i < px.length; i++) {
+          const a = px[i - 1], b = px[i], ex = b[0] - a[0], ey = b[1] - a[1];
+          let ok;
+          if (patch) ok = gap(bearing(-ey, ex), deg0) <= 70; // outward normal = left of travel (inside is on the right)
+          else { const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; ok = Math.hypot(mx, my) < 0.01 || gap(bearing(mx, my), deg0) <= 70; }
+          const c = ok ? clip(a, b) : null;
+          if (c) { if (run && Math.hypot(run[run.length - 1][0] - c[0][0], run[run.length - 1][1] - c[0][1]) < 1e-9) run.push(c[1]); else { if (run) runs.push(run); run = [c[0], c[1]]; } }
+          else if (run) { runs.push(run); run = null; }
+        }
+        if (run) runs.push(run);
+      });
+      return runs.filter((r) => lenOf(r) >= 0.01);
+    }
+    function pick(d) {
+      if (d == null) return null; deg0 = d;
+      let best = null, bd = Infinity, bl = 0;
+      runsFacing().forEach((r) => { const n = nearOf(r), l = lenOf(r); if (n < bd - 0.01 || (Math.abs(n - bd) <= 0.01 && l > bl)) { best = r; bd = n; bl = l; } });
+      return best;
+    }
+    const bright = pick(o.brightDeg), dim = o.dimDeg != null ? pick(o.dimDeg) : null;
+    let fish;
+    if (bright) { const half = lenOf(bright) / 2; let n = 0; fish = bright[0]; for (let i = 1; i < bright.length; i++) { const d = Math.hypot(bright[i][0] - bright[i - 1][0], bright[i][1] - bright[i - 1][1]); if (n + d >= half) { const f = d ? (half - n) / d : 0; fish = [bright[i - 1][0] + (bright[i][0] - bright[i - 1][0]) * f, bright[i - 1][1] + (bright[i][1] - bright[i - 1][1]) * f]; break; } n += d; } }
+    else { const r = rad(o.brightDeg || 0), off = o.brightDeg != null ? 0.03 : 0; fish = [Math.sin(r) * off, Math.cos(r) * off]; }
+    return { bright: bright ? bright.map(toLL) : null, dim: dim ? dim.map(toLL) : null, fish: toLL(fish), onEdge: !!bright };
+  }
+
   return {
-    fetchByDir, frontChecks, sunTimes, moonPhase, moonAltitude, NIGHT, baitNote, gigNight, research, adjustFactor, catchResult, catchCsv, speciesFit, fitsSpecies, FIT_MIN, seasonNote,
+    fetchByDir, zoneGlow, frontChecks, sunTimes, moonPhase, moonAltitude, NIGHT, baitNote, gigNight, research, adjustFactor, catchResult, catchCsv, speciesFit, fitsSpecies, FIT_MIN, seasonNote,
     DEFAULT_CONFIG, FACTOR_LABELS, TYPE_LABEL, WINDOWS, SPECIES, SPECIES_LIST,
     detectFronts, tideAt, tideDay, buildDays, boatStatus, typeBias,
     scoreSpot, rankSpots, dirName, vecMeanDeg, angDiff

@@ -341,6 +341,7 @@ details.afd li { margin-bottom: 4px; }
 .fishmark, .fishglow { background: none; border: none; }
 .fishmark svg, .fishglow svg { display: block; overflow: visible; }
 .fishmark svg { filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
+.fishmark .fishrank { position: absolute; left: -8px; top: -8px; min-width: 12px; height: 12px; padding: 0 2px; border-radius: 6px; background: #0b171c; color: #fff; font: 700 8px/12px system-ui, sans-serif; text-align: center; box-shadow: 0 0 0 1px #fff; }
 .leaflet-top .leaflet-control.windbox { margin: 54px 0 0 12px; }
 .windbox { padding: 6px 9px; border-radius: 8px; background: rgba(11,23,28,.85); color: #e4eef1; font-size: 11px; line-height: 1.25; box-shadow: 0 1px 4px rgba(0,0,0,.4); max-width: 165px; pointer-events: auto; }
 .windbox[hidden] { display: none; }
