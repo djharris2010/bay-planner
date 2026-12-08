@@ -845,7 +845,6 @@
       species: f.species, count: count, kept: kept, biggestIn: f.biggestIn !== '' && f.biggestIn != null && +f.biggestIn > 0 ? +f.biggestIn : null,
       lure: String(f.lure || '').trim(), notes: String(f.notes || '').trim(),
       // Reefs only (DJ, Dec 8): which face you fished, stored so results can later shift the bright/dim glow.
-      side: f.side === 'windward' || f.side === 'lee' ? f.side : null,
       fishedAt: when.toISOString(), at: new Date().toISOString(),
       result: P.catchResult(count)
     };
@@ -1271,7 +1270,6 @@
     }).join(''));
     var now = new Date(Date.now() - new Date().getTimezoneOffset() * 60000); form.elements.when.value = now.toISOString().slice(0, 16);
     if (!target.bare) form.querySelector('[data-savewrap]').hidden = true;
-    var sideWrap = form.querySelector('[data-sidewrap]'); if (sideWrap) sideWrap.hidden = target.type !== 'shell_edge';
     var zn = zoneById[target.area] ? zoneById[target.area].name : '';
     var sub = target.bare ? lat.toFixed(4) + ', ' + lng.toFixed(4) + (zn ? ' · ' + zn : '') + (near && nd <= 1 ? ' · ' + (Math.round(nd * 10) / 10) + ' mi from ' + near.name.split(',').slice(0, 2).join(',') : '')
       : target.name + (zn ? ' · ' + zn : '');
@@ -1297,7 +1295,7 @@
     form.querySelector('[data-cancel]').addEventListener('click', function () { pop.close(); });
     form.addEventListener('submit', function (ev) {
       ev.preventDefault(); var f = form.elements;
-      var e = catchEntry(target, { species: (form.querySelector('[name="species"]:checked') || {}).value || def, when: f.when.value, count: f.count.value, kept: f.kept.value, biggestIn: f.biggestIn.value, lure: f.lure.value, notes: f.notes.value, side: (form.querySelector('[name="side"]:checked') || {}).value || null });
+      var e = catchEntry(target, { species: (form.querySelector('[name="species"]:checked') || {}).value || def, when: f.when.value, count: f.count.value, kept: f.kept.value, biggestIn: f.biggestIn.value, lure: f.lure.value, notes: f.notes.value });
       if (target.bare) e.pin = true;
       log.push(e); writeLS(LS.log, log); pop.close(); render();
       if (target.bare && f.savePin.checked) openPinForm({ lat: lat, lng: lng }, function (s) {
