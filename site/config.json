@@ -535,7 +535,9 @@
     ]
   },
   "alert": {
-    "_readme": "High-score spot alert (collector/alert.mjs): opens a GitHub issue assigned to the owner, max one a day. Off until DJ sets the threshold.",
-    "enabled": false
+    "_readme": "High-score spot alert (collector/alert.mjs): opens a GitHub issue assigned to the owner, max one a day, when a suggested trout or red spot scores minScore+ on a go-wind day in the next `days` days. DJ turned it on Dec 8 and picked 90 (80 would fire most go-wind days).",
+    "enabled": true,
+    "minScore": 90,
+    "days": 5
   }
 }
