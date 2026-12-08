@@ -360,7 +360,12 @@
     if (!MAP) return SPOTS;
     var bb = MAP.getBounds();
     var showC = !LAY.cands || MAP.hasLayer(LAY.cands);
-    return SPOTS.filter(function (s) { return bb.contains([s.lat, s.lng]) && (showC || s.source !== 'candidate'); });
+    // A patch can be drawn at any of its stations (the side that scores best), so it counts if any of them is on screen;
+    // ranked() then keeps only results whose drawn pin is on screen (DJ, Dec 7: #1 was ranked but drawn off-screen).
+    return SPOTS.filter(function (s) {
+      if (!showC && s.source === 'candidate') return false;
+      return bb.contains([s.lat, s.lng]) || (s.stations || []).some(function (t) { return bb.contains([t.lat, t.lng]); });
+    });
   }
 
   // Learning: trip-log results plus your verdicts on suggestions (thumbs up counts like a fish, thumbs down like nothing),
@@ -412,6 +417,8 @@
         var r = scoreBest(s, c, cfg, P.typeBias(L, cfg.species)); r.species = cfg.species; out.push(r);
       }
     });
+    // Rank only what is drawn on screen: the pin sits at the chosen station, not always at the patch's main point.
+    if (MAP) { var vb = MAP.getBounds(); out = out.filter(function (r) { return vb.contains([r.spot.lat, r.spot.lng]); }); }
     out.forEach(function (r) { SHOWN[r.spot.id] = r.spot; });
     return spread(out.sort(function (x, y) { return y.score - x.score; }));
   }
