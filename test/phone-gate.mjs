@@ -35,6 +35,11 @@ const scene = () => p.evaluate(() => {
   return { pxPerMi, zoom: m.getZoom(), pins: grab('.spotpin'), fish: grab('.fishmark'), windbox: !!document.querySelector('#windbox:not([hidden])') };
 });
 const miles = (a, b2) => Math.hypot((a.lat - b2.lat) * 69.05, (a.lng - b2.lng) * 69.17 * Math.cos(a.lat * Math.PI / 180));
+// Put a point in the middle of the part of the map the bottom panel does not cover, as a pinch on it would
+// (the map's own center sits at the panel's top edge on a phone).
+const centerOn = async (la, ln, z) => { await p.evaluate(([la2, ln2, z2]) => { const m = window.__bpMap, box = m.getContainer().getBoundingClientRect(), side = document.getElementById('side'); let bottom = box.bottom;
+  if (side && side.offsetParent !== null) { const r = side.getBoundingClientRect(); if (r.top > box.top + 60 && r.top < box.bottom) bottom = r.top; }
+  m.setView([la2, ln2], z2, { animate: false }); m.panBy([0, (box.height - (bottom - box.top)) / 2], { animate: false }); }, [la, ln, z]); await settle(); };
 const flag = (msg) => (strict ? fails : warns).push(msg);
 try {
   await p.goto(url, { waitUntil: 'load', timeout: 60000 });
@@ -45,7 +50,7 @@ try {
   await shot('1-open');
   // Zoom in until the numbered pins show.
   // Zoom in on the top-ranked spot of the opening view (the middle of a zone can be marsh with no spots).
-  await p.evaluate(() => { const m = window.__bpMap, t = (window.__bpTop || [])[0]; if (t) m.setView([t.lat, t.lng], 12); else m.setZoom(Math.max(12, m.getZoom())); }); await settle();
+  await p.evaluate(() => { const m = window.__bpMap, t = (window.__bpTop || [])[0]; if (!t) m.setZoom(Math.max(12, m.getZoom())); return t || null; }).then((t) => t && centerOn(t.lat, t.lng, 12)); await settle();
   // Look at the best day and window of the next three days, so the screenshots show the glow when there is one.
   const combos = await p.evaluate(() => { const o = []; [...document.querySelectorAll('#days [data-d]')].slice(0, 3).forEach((d) => [...document.querySelectorAll('#win button[data-w]')].filter((w) => w.dataset.w !== 'night').forEach((w) => o.push([d.dataset.d, w.dataset.w]))); return o; });
   const pickCombo = async ([d, w]) => { await p.evaluate(([d2, w2]) => { const a = document.querySelector('#days [data-d="' + d2 + '"]'), b2 = document.querySelector('#win button[data-w="' + w2 + '"]'); if (a) a.click(); if (b2 && b2.offsetParent !== null) b2.click(); }, [d, w]); await settle(500);
@@ -69,14 +74,11 @@ try {
   // Zoom in on the #1 spot, then on its fish: the zone must stay on the visible map.
   const one = s.pins.find((x) => x.t === '1');
   if (one) {
-    await p.evaluate(([la, ln]) => window.__bpMap.setView([la, ln], 14), [one.lat, one.lng]); await settle();
+    await centerOn(one.lat, one.lng, 14);
     s = await scene(); await shot('3-spot1-zoom14');
     const pin1 = s.pins.find((x) => x.t === '1') || one, f1 = s.fish.slice().sort((x, y) => miles(pin1, x) - miles(pin1, y))[0];
     if (f1) {
-      // Put the fish in the middle of the part of the map the bottom panel does not cover, as a pinch on it would.
-      await p.evaluate(([la, ln]) => { const m = window.__bpMap, box = m.getContainer().getBoundingClientRect(), side = document.getElementById('side'); let bottom = box.bottom;
-        if (side && side.offsetParent !== null) { const r = side.getBoundingClientRect(); if (r.top > box.top + 60 && r.top < box.bottom) bottom = r.top; }
-        m.setView([la, ln], 16, { animate: false }); m.panBy([0, (box.height - (bottom - box.top)) / 2], { animate: false }); }, [f1.lat, f1.lng]); await settle();
+      await centerOn(f1.lat, f1.lng, 16);
       s = await scene(); await shot('4-fish1-zoom16');
       out.zoom16 = { pinsSeen: s.pins.filter((x) => x.t && x.seen).length, fishSeen: s.fish.filter((x) => x.seen).length };
       if (!s.fish.some((x) => x.seen)) flag('zoomed in on the #1 fish and the zone vanished');
