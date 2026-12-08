@@ -39,7 +39,7 @@ export function slimForecast({ config, data, candidates = [], shoreLines = null,
       days: []
     };
     if (d.hourly) {
-      const built = P.buildDays({ hourly: d.hourly, tides: d.tides || [], waterF: d.waterF || [null] },
+      const built = P.buildDays({ hourly: d.hourly, past: d.past || [], tides: d.tides || [], waterF: d.waterF || [null] },
         { boat, fishingWindow: config.fishingWindow, startDate: data.startDate, center: a.center, utcOffsetH: off, zone: a.id, riverHigh: (data.rivers || []).some((r) => (r.zones || []).includes(a.id) && r.pct != null && r.pct >= 90), flounderRun: d.flounderRun || null });
       const zoneSpots = prep ? prep.spots.filter((s) => s.area === a.id) : [];
       built.days.forEach((day, di) => {

@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import {
   flowStats, currentEvents, dailyMeans, flounderRunStart,
   localDate, localMidnightMs, nearestStations, nwsToHourly, coopsHilo, projectWater, round1, round2, parseRamps,
-  waterLevelOffset, pressureToHourly, frontLines, applyTideOffset, localStampToH
+  waterLevelOffset, pressureToHourly, openMeteoRows, frontLines, applyTideOffset, localStampToH
 } from './lib.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -24,7 +24,7 @@ const NWS = 'https://api.weather.gov';
 const COOPS = 'https://api.tidesandcurrents.noaa.gov/api/prod/datagetter';
 const MDAPI = 'https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json';
 const OPEN_METEO = 'https://api.open-meteo.com/v1/forecast';
-const N_DAYS = 7, N_HOURS = N_DAYS * 24;
+const N_DAYS = 7, N_HOURS = N_DAYS * 24, PAST_HOURS = 96;
 const ymd = (ms, tz) => localDate(ms, tz).replaceAll('-', '');
 
 async function getJson(url, { tries = 3, headers = {} } = {}) {
@@ -268,6 +268,36 @@ async function main() {
   } catch (e) {
     out.networkOk.openMeteo = false;
     console.warn(`pressure: ${e.message}`);
+  }
+
+  // Past 4 days (Open-Meteo model analysis, same call style as pressure): lets the engine see a front that passed
+  // yesterday or overnight (review, Dec 8). Also fills today's hours before the NWS forecast starts, which NWS leaves
+  // blank and fillGaps would otherwise copy from the first forecast hour (hiding an overnight wind shift).
+  try {
+    const nowH = Math.floor((now - startMs) / 3600000);
+    const q = new URLSearchParams({
+      latitude: config.areas.map((a) => a.forecastPoint[0]).join(','), longitude: config.areas.map((a) => a.forecastPoint[1]).join(','),
+      hourly: 'temperature_2m,wind_speed_10m,wind_direction_10m,cloud_cover,pressure_msl', temperature_unit: 'fahrenheit', wind_speed_unit: 'mph',
+      timeformat: 'unixtime', past_days: '5', forecast_days: '1'
+    });
+    const j = await getJson(`${OPEN_METEO}?${q}`);
+    const list = Array.isArray(j) ? j : [j];
+    let n = 0;
+    config.areas.forEach((area, i) => {
+      const a = out.areas[area.id];
+      if (!a.hourly || !list[i]) return;
+      const rows = openMeteoRows(list[i], startMs, PAST_HOURS, nowH + 1);
+      const past = [];
+      for (let h = -PAST_HOURS; h < 0; h++) past.push(rows.get(h) || null);
+      if (past.some((r) => r == null)) { a.problems.push('Past hours: gaps in Open-Meteo history, fronts before today not checked'); return; }
+      a.past = past;
+      a.hourly.forEach((r, h) => { if (!r.known && rows.has(h)) Object.assign(r, rows.get(h), { h }); });
+      a.sources.past = { name: 'Open-Meteo past hours (model analysis), 96 h before today', url: 'https://open-meteo.com/' };
+      n++;
+    });
+    console.log(`past hours: ${n} areas`);
+  } catch (e) {
+    console.warn(`past hours: ${e.message}`);
   }
 
   // Forecaster discussion (front check), one per NWS office whose grid the areas use (HGX for this coast).
