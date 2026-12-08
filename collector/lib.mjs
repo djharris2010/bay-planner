@@ -738,3 +738,19 @@ export function localStampAgeH(stamp, nowMs, timeZone = 'America/Chicago') {
   const nowWall = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute), at = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
   return (nowWall - at) / 3600000;
 }
+
+/** Hand drops after a photo check (config.spotDrops, DJ Dec 8: false narrows). Removes a spot whose id is listed, or a
+ * spot of the same kind (cand-<kind>- prefix) within nearFt of a listed point, so a rebuild that nudges the pin does
+ * not bring it back. Returns the ids dropped; edits doc.candidates in place. */
+export function applySpotDrops(doc, drops) {
+  const list = (drops && drops.spots) || [], nearFt = (drops && drops.nearFt) || 300, out = [];
+  if (!doc || !Array.isArray(doc.candidates) || !list.length) return out;
+  const kind = (id) => (String(id).match(/^cand-([a-z]+)-/) || [])[1] || null;
+  const ft = (a, b) => { const dy = (a.lat - b.lat) * 364000, dx = (a.lng - b.lng) * 364000 * Math.cos((a.lat * Math.PI) / 180); return Math.hypot(dx, dy); };
+  doc.candidates = doc.candidates.filter((c) => {
+    const hit = list.find((d) => d.id === c.id || (kind(d.id) && kind(d.id) === kind(c.id) && isFinite(c.lat) && isFinite(d.lat) && ft(c, d) <= nearFt));
+    if (hit) out.push(c.id);
+    return !hit;
+  });
+  return out;
+}

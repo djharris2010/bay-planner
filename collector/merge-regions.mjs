@@ -7,7 +7,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { regionsOf, mergeCandidateDocs, mergeShorelineDocs } from './lib.mjs';
+import { regionsOf, mergeCandidateDocs, mergeShorelineDocs, applySpotDrops } from './lib.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -34,6 +34,9 @@ async function main() {
     const doc = mergeCandidateDocs(cands);
     for (const m of missing.filter((x) => / spots$/.test(x))) doc.problems.push(`Region ${m.replace(/ spots$/, '')}: no spot output this run (kept out until its job succeeds)`);
     if (missing.some((x) => / spots$/.test(x))) doc.partial = true;
+    // Hand drops after a photo check (config.spotDrops, DJ Dec 8): applied here so no finder rebuild is needed.
+    const dropped = applySpotDrops(doc, cfg.spotDrops);
+    console.log(`merge: dropped by hand (config.spotDrops): ${dropped.length} of ${((cfg.spotDrops || {}).spots || []).length} listed${dropped.length ? ': ' + dropped.join(', ') : ''}`);
     const p = resolve(ROOT, 'site/data/candidates.json');
     await mkdir(dirname(p), { recursive: true }); await writeFile(p, JSON.stringify(doc));
     console.log(`merge: spots ${Object.entries(doc.regions).map(([k, v]) => `${k} ${v.spots}${v.partial ? ' (partial)' : ''}`).join(', ')}; total ${doc.candidates.length}`);

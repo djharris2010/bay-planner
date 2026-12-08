@@ -85,6 +85,7 @@ This is the one rules page. Every thread reads it before building, and any PR th
 | Pins sit at least 35 ft off the bank. Cuts under 100 ft are skipped. | Design |
 | Industrial channels stay out. Channel edges whose names match the industrial list (Bayport, Barbour, Exxon, Turning Basin and the others in `finderFilters.channel.excludeNamePatterns`) are dropped, and so is the Houston Ship Channel above Morgans Point. | DJ's pick (Dec 8, "Keep them out"; replaces the Dec 7 "allowed on edges" pick, which was never built) |
 | No spot list change merges without DJ seeing the add and drop list. | Standing rule |
+| Spots that fail a photo check are dropped by hand: `config.spotDrops` lists each one by id, point and reason. It is applied when the regions are joined, so no rebuild is needed. A spot of the same kind within 300 ft of a listed point is dropped too, so a rebuild cannot bring it back. Deleting an entry restores that spot. First use (Dec 8): 15 false narrows. 12 sit in open water, on a pier or bridge, or on an open beach (DJ found one in Christmas Bay: a canal between two awash spoil berms that OSM draws as islands), and 3 more were flagged by Fable (Kemah marina, West Bay residential canals, state park marsh terraces). | DJ's pick (Dec 8, option A) |
 
 ### Score and species
 | Rule | Backing |
