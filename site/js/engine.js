@@ -160,6 +160,9 @@
     clarity: 'Water clarity', forage: 'Bait habitat', front: 'Front timing', access: 'Access'
   };
 
+  // Fish the wind (DJ, Dec 8): shelter counts from 15 mph, full at 20. Flounder mild preference below that (0.3, a pick).
+  const SHELTER_FROM_MPH = 15, SHELTER_FULL_MPH = 20, FLOUNDER_MILD_SHELTER = 0.3;
+
   /* ---------- Window building ---------- */
   const WINDOWS = { dawn: [6, 9], midday: [10, 13], afternoon: [14, 17], evening: [17, 20] };
   const HOUR_FIRST = 6, HOUR_LAST = 20; // hourly bite curve range (local hours), same span as the time-of-day windows
@@ -294,7 +297,9 @@
         frontToday: frontDay,
         tide: td,
         // DJ, Dec 5: boat status uses the AVERAGE sustained wind across the fishing window, not the peak hour or gusts.
-        boat: boatStatus(mean(spd), opts && opts.boat ? opts.boat : DEFAULT_CONFIG.boat)
+        boat: boatStatus(mean(spd), opts && opts.boat ? opts.boat : DEFAULT_CONFIG.boat),
+        // Borderline tag (DJ, Dec 8): 0-3 mph over either limit. A tag only; the go/caution/stay limits do not move.
+        boatBorderline: boatBorderline(mean(spd), opts && opts.boat ? opts.boat : DEFAULT_CONFIG.boat)
       };
       days.push(day);
     }
@@ -357,6 +362,13 @@
     return 'stable';
   }
 
+  // Borderline (DJ, Dec 8): NWS wind ran ~3 mph high in the Dec 4-7 check, so a forecast just over a limit may really
+  // be under it. Tag only the 3 mph just above each limit (15-18 and 20-23 by default); the limits do not move.
+  const BORDERLINE_MPH = 3;
+  function boatBorderline(windMph, boat) {
+    const band = boat.borderlineMph != null ? boat.borderlineMph : BORDERLINE_MPH;
+    return windMph != null && [boat.greenMph, boat.amberMph].some((lim) => windMph >= lim && windMph <= lim + band);
+  }
   function boatStatus(windMph, boat) {
     if (windMph <= boat.greenMph) return 'go';
     if (windMph <= boat.amberMph) return 'caution';
@@ -525,7 +537,13 @@
       ff = clamp(spot.fetchMi / 4);
     }
     const sp = speciesOf(cfg);
-    const exposure = onshore * clamp(c.windMph / 22) * (0.4 + 0.6 * ff) * sp.exposureMult;
+    // Fish the wind (DJ, Dec 8; TPWD wind test, analysis/windtest): at 8-15 mph nets on wind-blown and sheltered shores
+    // caught the same, so shelter is neutral below 15 mph and ramps in from 15 to full at 20 (boat: good to 15, home
+    // above 20). No wind-side bonus (nets showed none). Flounder keep a mild shelter preference from 8 mph (they were
+    // the one species with fewer fish on the wind-blown shore, 0.74x): up to 30% of the full penalty by 15 mph.
+    let windF = clamp((c.windMph - SHELTER_FROM_MPH) / (SHELTER_FULL_MPH - SHELTER_FROM_MPH));
+    if (((cfg && cfg.species) || 'redfish') === 'flounder') windF = Math.max(windF, FLOUNDER_MILD_SHELTER * clamp((c.windMph - 8) / (SHELTER_FROM_MPH - 8)));
+    const exposure = onshore * windF * (0.4 + 0.6 * ff) * sp.exposureMult;
     f.shelter = 1 - exposure;
     x.onshore = onshore;
 
@@ -834,10 +852,10 @@
     const faces = dirName(spot.orientationDeg);
     if (x.upwindMi != null) {
       const up = x.upwindMi >= 15 ? '15+' : x.upwindMi < 0.1 ? 'under 0.1' : x.upwindMi.toFixed(1);
-      if (c.windMph >= 8 && f.shelter >= 0.75) out.push({ k: 'shelter', t: `Sheltered from the ${wind} wind: ${up} mi of open water upwind (measured from the shoreline).` });
+      if (c.windMph >= SHELTER_FROM_MPH && f.shelter >= 0.75) out.push({ k: 'shelter', t: `Sheltered from the ${wind} wind: ${up} mi of open water upwind (measured from the shoreline).` });
       if (f.shelter < 0.45) out.push({ k: 'shelter', t: `Exposed: ${up} mi of open water upwind of the ${wind} wind.`, neg: true });
     } else {
-      if (c.windMph >= 8 && f.shelter >= 0.75) out.push({ k: 'shelter', t: `Sheltered from the ${wind} wind; its open water faces ${faces}.` });
+      if (c.windMph >= SHELTER_FROM_MPH && f.shelter >= 0.75) out.push({ k: 'shelter', t: `Sheltered from the ${wind} wind; its open water faces ${faces}.` });
       if (f.shelter < 0.45) out.push({ k: 'shelter', t: `Exposed. Open water faces ${faces}, into the ${wind} wind.`, neg: true });
     }
     const spn = speciesOf(cfg);
@@ -960,7 +978,7 @@
   return {
     fetchByDir, frontChecks, sunTimes, moonPhase, moonAltitude, NIGHT, baitNote, gigNight, research, adjustFactor, catchResult, catchCsv, sideVsWind, speciesFit, fitsSpecies, FIT_MIN, seasonNote,
     DEFAULT_CONFIG, FACTOR_LABELS, TYPE_LABEL, WINDOWS, SPECIES, SPECIES_LIST,
-    detectFronts, tideAt, tideDay, buildDays, boatStatus, typeBias,
+    detectFronts, tideAt, tideDay, buildDays, boatStatus, boatBorderline, typeBias,
     scoreSpot, rankSpots, dirName, vecMeanDeg, angDiff
   };
 });
