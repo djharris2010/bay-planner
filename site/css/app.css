@@ -386,3 +386,23 @@ details.afd li { margin-bottom: 4px; }
 .leaflet-bar.locate button[data-state="on"] { color: #fff; background: #2f8bff; }
 .leaflet-bar.locate button[data-state="denied"] { color: #c0392b; }
 @keyframes locwait { from { opacity: 1; } to { opacity: .35; } }
+
+/* Compact header on a phone (DJ, Dec 8, H1): title, zone and Sign in on one row, conditions as small chips, a slim
+   best-bite line. Same information as before; the data time shows on this row only when the data is stale. */
+@media (max-width: 860px) {
+  .topbar { padding: 5px 10px 5px; gap: 4px; }
+  .tb-row { flex-wrap: nowrap; gap: 8px; }
+  .tb-row h1 { font-size: 14px; white-space: nowrap; }
+  .tb-row #zone { flex: 1 1 0; min-width: 0; padding: 4px 6px; font-size: 14px; }
+  .tb-row .sub { white-space: nowrap; font-size: 11px; }
+  .tb-row .sub:not(:has(.stale)) { display: none; }
+  .cond { gap: 3px 4px; font-size: 12px; }
+  .cond .zname { display: none; }
+  .cond > span { padding: 1px 7px; border-radius: 99px; background: var(--bg); white-space: nowrap; }
+  .cond > .badge { order: -1; font-size: 12px; padding: 1px 8px; }
+  .cond small { font-size: 10px; }
+  .bestbite { margin-top: 0; padding: 2px 8px; gap: 6px; border-left-width: 3px; }
+  .bestbite .best-k { font-size: 10px; }
+  .bestbite b { font-size: 14px; }
+  .bestbite .best-at { font-size: 12px; }
+}
