@@ -428,7 +428,7 @@ export function gulfField(idx, opts = {}) {
 }
 
 export function flowOut(idx, lat, lng, opts = {}) {
-  const o = { localMi: 0.5, aimMi: 0.25, minRunM: 100, fineM: 12, maxFine: 60000, ...opts };
+  const o = { localMi: 0.5, aimMi: 0.25, minRunM: 100, gulfEndM: 500, fineM: 12, maxFine: 60000, ...opts };
   const { kx, ky, cast } = rayIndex(idx), F = gulfField(idx, o.field), MI = 1609.34, C = o.fineM;
   const p0 = [lng * kx, lat * ky], ck = (i, j) => i * 1000003 + j;
   // Fine flood from the pin through the water, remembering each cell's way back.
@@ -456,7 +456,8 @@ export function flowOut(idx, lat, lng, opts = {}) {
   const mi = (m) => Math.round((m / MI) * 100) / 100;
   if (!best) return { deg: null, why: 'the water here does not reach the Gulf on the outline' };
   const gulfM = isFinite(here) ? here : best.g + best.c.d;
-  if (gulfM < o.minRunM * 2) return { deg: null, why: 'the pin is at the Gulf end already', gulfMi: mi(gulfM) };
+  // Within gulfEndM of the Gulf's edge the field only measures to a 1 km block's center, not a direction: no side.
+  if (gulfM < o.gulfEndM) return { deg: null, why: 'the pin is at the Gulf end already', gulfMi: mi(gulfM) };
   // The way out has to gain on the Gulf: at least half of what was walked, over minRunM or more.
   if (best.c.d < o.minRunM || gulfM - best.g < 0.5 * best.c.d) return { deg: null, why: 'no clear way out from the pin', gulfMi: mi(gulfM) };
   let c = best.c; while (c.from && c.from.d >= o.aimMi * MI) c = c.from;

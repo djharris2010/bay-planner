@@ -25,7 +25,7 @@ test('gulfField: the bay gets a distance to the Gulf by water, through the pass'
 });
 
 test('flowOut: at the pass the out end is the Gulf side, wherever the open water lies', () => {
-  const f = flowOut(idx, ...Q(0.05, 0.03));
+  const f = flowOut(idx, ...Q(0.02, 0.45)); // just inside the pass
   assert.ok(f.deg != null && diff(f.deg, 180) <= 35, JSON.stringify(f));
 });
 
@@ -38,4 +38,8 @@ test('flowOut: at a narrows inside the bay the out end points along the water to
 test('flowOut: water that never reaches the Gulf claims no side', () => {
   const pond = buildWaterIndex({ coast: coast.concat([[Q(-10, 1), Q(-9, 1), Q(-9, 2), Q(-10, 2), Q(-10, 1)]]), lakes: [] });
   assert.equal(flowOut(pond, ...Q(-9.5, 1.5)).deg, null);
+});
+
+test('flowOut: a pin right at the Gulf end claims no side (the field has no direction there)', () => {
+  assert.equal(flowOut(idx, ...Q(0.05, 0.03)).deg, null);
 });
