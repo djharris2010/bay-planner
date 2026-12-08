@@ -313,8 +313,20 @@ function rayIndex(idx) {
   const count = new Map(); for (const s of idx.segs) { const k = key(s.a, s.b); count.set(k, (count.get(k) || 0) + 1); }
   const G = 150, grid = new Map(), segs = [];
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  // A lake ring's edge with water on both sides is not a bank either: OSM closes a tidal lake's polygon with a line
+  // across its mouth, which would wall the lake off from the bay (The Narrows on West Bay read 19 mi from the Gulf).
+  // Water on the far side = inside another lake ring, or on the water side of a coastline within ~1 mi.
+  const wet = (la, ln) => { if (inLake(idx, la, ln)) return true; const c = nearest(idx, la, ln, ['coast']); return !!c && c.side > 0; };
+  let mouths = 0;
   for (const s of idx.segs) {
     if (count.get(key(s.a, s.b)) > 1) continue;
+    if (s.kind === 'lake' && s.ring >= 0) {
+      const ex = (s.b[1] - s.a[1]) * kx, ey = (s.b[0] - s.a[0]) * ky, L = Math.hypot(ex, ey);
+      if (L > 0) {
+        const my = (s.a[0] + s.b[0]) / 2, mx = (s.a[1] + s.b[1]) / 2, ox = (-ey / L) * 8, oy = (ex / L) * 8; // 8 m to each side
+        if (wet(my + oy / ky, mx + ox / kx) && wet(my - oy / ky, mx - ox / kx)) { mouths++; continue; }
+      }
+    }
     const g = [s.a[1] * kx, s.a[0] * ky, s.b[1] * kx, s.b[0] * ky]; segs.push(g);
     x0 = Math.min(x0, g[0], g[2]); x1 = Math.max(x1, g[0], g[2]); y0 = Math.min(y0, g[1], g[3]); y1 = Math.max(y1, g[1], g[3]);
   }
@@ -345,7 +357,7 @@ function rayIndex(idx) {
     }
     return cap;
   };
-  return (idx._ray = { kx, ky, cast, box: [x0, y0, x1, y1] });
+  return (idx._ray = { kx, ky, cast, box: [x0, y0, x1, y1], mouths });
 }
 
 const N8 = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]]

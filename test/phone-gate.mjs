@@ -99,7 +99,7 @@ try {
     await centerOn(+la, +ln, +z || 13);
     await p.evaluate(([la2, ln2]) => { window.__gateRing && window.__gateRing.remove(); window.__gateRing = L.circleMarker([la2, ln2], { radius: 22, color: '#ff2d95', weight: 4, fill: false }).addTo(window.__bpMap); }, [+la, +ln]);
     await shot('view-' + name); }
-  // GATE_FLOW="<id regex>" (review only): each matching spot that saved a flow direction, with a ring on the pin and
+  // GATE_FLOW="<id regex>" (CI runs it on the passes): each matching spot, with a ring on the pin and
   // a line from it toward the out end (the dot), so the direction can be checked against the imagery.
   if (process.env.GATE_FLOW) {
     const all = await p.evaluate(() => fetch('data/candidates.json').then((r) => r.json()).then((j) => j.candidates || []));
