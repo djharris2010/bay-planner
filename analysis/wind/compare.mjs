@@ -29,6 +29,8 @@ function scoreBest(E, s, c, conf, fetchFor) {
   return best;
 }
 const days = [];
+const latestDate = Object.keys(byDate).sort().pop();
+const isoAdd = (iso, n) => { const t = new Date(iso + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 for (const [date, data] of Object.entries(byDate).sort()) {
   const prep = prepareSpots({ config, data, candidates, shoreLines });
   const zones = [];
@@ -36,20 +38,26 @@ for (const [date, data] of Object.entries(byDate).sort()) {
     const d = data.areas[a.id]; if (!d || !d.hourly) continue;
     const built = NEW.buildDays({ hourly: d.hourly, tides: d.tides || [], waterF: d.waterF || [null] },
       { boat: prep.boat, fishingWindow: config.fishingWindow, startDate: data.startDate, center: a.center, utcOffsetH: prep.off, zone: a.id, riverHigh: false, flounderRun: d.flounderRun || null });
-    if (built.days[0]) zones.push({ a, day: built.days[0] });
+    built.days.forEach((day, di) => { (zones[di] = zones[di] || []).push({ a, day }); });
   }
-  if (!zones.length) continue;
-  const wind = zones.reduce((s, z) => s + z.day.summary.windAvgMph, 0) / zones.length;
-  const front = zones.some((z) => z.day.summary.frontToday);
-  days.push({ date, data, prep, zones, wind, front, dir: NEW.dirName(zones[0].day.summary.windFromDeg), gen: data.generatedAt });
+  zones.forEach((zs, di) => {
+    if (!zs || !zs.length || (di > 0 && date !== latestDate)) return; // archived day 0s, plus the newest copy's forecast days
+    const wind = zs.reduce((s, z) => s + z.day.summary.windAvgMph, 0) / zs.length;
+    const front = zs.some((z) => z.day.summary.frontToday);
+    const d = isoAdd(date, di);
+    if (di > 0 && days.some((x) => x.date === d)) return;
+    days.push({ date: d, lead: di, data, prep, zones: zs, wind, front, dir: NEW.dirName(zs[0].day.summary.windFromDeg), gen: data.generatedAt });
+  });
 }
-const lines = ['# Fish the wind: top 10 before vs after', '', 'Archived days available: ' + days.map((d) => `${d.date} ${d.wind.toFixed(1)} mph ${d.dir}${d.front ? ' FRONT' : ''}`).join('; '), ''];
-const pick = (f) => days.filter(f).sort((a, b) => a.date.localeCompare(b.date)).pop();
-const chosen = [
-  ['Calm', pick((d) => d.wind < 8 && !d.front) || days.slice().sort((a, b) => a.wind - b.wind)[0]],
-  ['10-15 mph', pick((d) => d.wind >= 10 && d.wind <= 15 && !d.front) || days.slice().sort((a, b) => Math.abs(a.wind - 12.5) - Math.abs(b.wind - 12.5))[0]],
-  ['Front day', pick((d) => d.front)]
-];
+const lines = ['# Fish the wind: top 10 before vs after', '', 'Days available (lead 0 = archived, else forecast from the newest copy): ' + days.map((d) => `${d.date} L${d.lead} ${d.wind.toFixed(1)} mph ${d.dir}${d.front ? ' FRONT' : ''}`).join('; '), ''];
+// Archived (lead 0) first; a forecast day only when no archived day fits. Calmest, closest to 12.5 mph, a front day.
+const pref = (list, key) => list.slice().sort((a, b) => (a.lead > 0) - (b.lead > 0) || key(a) - key(b));
+const used = new Set();
+const take = (d) => { if (d) used.add(d.date); return d; };
+const calm = take(pref(days.filter((d) => !d.front && d.wind < 8), (d) => d.wind)[0] || pref(days.filter((d) => !d.front), (d) => d.wind)[0]);
+const front = take(pref(days.filter((d) => d.front && !used.has(d.date)), (d) => d.lead)[0]);
+const mid = take(pref(days.filter((d) => !used.has(d.date) && !d.front), (d) => Math.abs(d.wind - 12.5))[0]);
+const chosen = [['Calm', calm], ['10-15 mph', mid], ['Front day', front]];
 const json = {};
 for (const [label, D] of chosen) {
   if (!D) { lines.push(`## ${label}: no archived day found`, ''); continue; }
@@ -70,7 +78,7 @@ for (const [label, D] of chosen) {
     const o = rank(OLD), n = rank(NEW);
     const oPos = new Map(o.map((r, i) => [r.id, i + 1])), nPos = new Map(n.map((r, i) => [r.id, i + 1]));
     const kept = n.slice(0, 10).filter((r) => oPos.get(r.id) <= 10).length;
-    lines.push(`## ${label}: ${D.date} (${D.wind.toFixed(1)} mph avg 06-17, ${D.dir}${D.front ? ', front' : ''}), ${species}`, '', `Top 10 kept: ${kept}/10`, '',
+    lines.push(`## ${label}: ${D.date}${D.lead ? ' (forecast, ' + D.lead + ' d ahead)' : ' (archived)'} (${D.wind.toFixed(1)} mph avg 06-17, ${D.dir}${D.front ? ', front' : ''}), ${species}`, '', `Top 10 kept: ${kept}/10`, '',
       '| # | Before | score | After | score | was # | wind side |', '|---|---|---|---|---|---|---|');
     for (let i = 0; i < 10; i++) {
       const b = o[i], a = n[i];
