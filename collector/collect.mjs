@@ -13,7 +13,7 @@ const P = createRequire(import.meta.url)('../site/js/engine.js');
 import {
   flowStats, currentEvents, dailyMeans, flounderRunStart,
   localDate, localMidnightMs, nearestStations, milesBetween, nwsToHourly, coopsHilo, projectWater, round1, round2, parseRamps,
-  waterLevelOffset, pressureToHourly, openMeteoRows, pickSpotGauges, crossesLand, frontLines, applyTideOffset, localStampToH
+  waterLevelOffset, pressureToHourly, openMeteoRows, pickSpotGauges, crossesLand, salinity24h, frontLines, applyTideOffset, localStampToH
 } from './lib.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -300,6 +300,24 @@ async function main() {
     console.log(`past hours: ${n} areas`);
   } catch (e) {
     console.warn(`past hours: ${e.message}`);
+  }
+
+  // Live salinity (DJ, Dec 8, option 2): only zones with their own NOAA salinity gauge (config liveSalinity.stations).
+  // 24 h mean; stale (> maxAgeH) or out-of-range readings are ignored and the zone keeps its TPWD monthly normal.
+  const ls = config.liveSalinity || {};
+  for (const [zid, sid] of Object.entries(ls.stations || {})) {
+    const a = out.areas[zid]; if (!a) continue;
+    try {
+      const j = await getJson(`${COOPS}?product=salinity&date=recent&units=english&time_zone=gmt&format=json&application=bay_planner&station=${sid}`, { tries: 2 });
+      if (j.error) throw new Error(j.error.message);
+      const r = salinity24h(j.data, now, { maxAgeH: ls.maxAgeH ?? 12, minN: ls.minN ?? 6 }); // stamps in UTC (time_zone=gmt)
+      if (!r) { a.problems.push(`Salinity (${sid}): no fresh 24 h reading, monthly normal used`); continue; }
+      const meta = a.nearbyStations.find((s) => s.id === String(sid)) || {};
+      a.salinity = { name: 'NOAA CO-OPS salinity, 24 h mean', station: String(sid), stationName: meta.name || null, ...r };
+      console.log(`salinity ${zid}: ${r.ppt} ppt (24 h mean of ${r.n}) @ ${sid}, latest ${r.latestT}`);
+    } catch (e) {
+      a.problems.push(`Salinity (${sid}): ${e.message}`);
+    }
   }
 
   // Tide gauge per spot (DJ, Dec 8): spots inside a lake or behind a pass read the gauge on their own water.
