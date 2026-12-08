@@ -35,3 +35,10 @@ test('measured: wind, tide and water summaries', () => {
   assert.equal(tideSummary(lv([0.5, 0.6])), null);
   assert.equal(waterSummary(lv([60, 62, ''])).f, 61);
 });
+
+test('side fished vs the wind', async () => {
+  const P = (await import('../site/js/engine.js')).default;
+  assert.equal(P.sideVsWind('SE', 135, 12), 'windward'); assert.equal(P.sideVsWind('NW', 135, 12), 'lee');
+  assert.equal(P.sideVsWind('NE', 135, 12), 'crosswind'); assert.equal(P.sideVsWind('SE', 135, 2), null, 'calm');
+  assert.equal(P.sideVsWind(null, 135, 12), null);
+});

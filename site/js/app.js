@@ -835,6 +835,7 @@
     // What the page's own rule said at the time (fish the wind: 8 mph or more, the side the wind blows onto), so the log
     // can later show whether the suggested side or another one produced. The measured wind comes in later (hourly run).
     if (snap && snap.windMph >= 8 && snap.windFromDeg != null) e.sideSuggested = P.dirName((snap.windFromDeg + 180) % 360);
+    if (snap && e.sideFished) e.sideVsWind = P.sideVsWind(e.sideFished, snap.windFromDeg, snap.windMph); // forecast wind; measured.mjs adds the gauge one
     return e;
   }
   function conditionsAt(s, when, species) {
@@ -872,7 +873,7 @@
       var what = e.stoppedNoFish ? 'Stopped, no fish (' + sp.toLowerCase() + ')' : e.count != null ? (e.count ? e.count + ' ' + sp.toLowerCase() + (e.kept ? ' (' + e.kept + ' kept)' : '') + (e.biggestIn ? ', biggest ' + e.biggestIn + ' in' : '') : 'Skunked, ' + sp.toLowerCase())
         : sp + ', ' + ['nothing', 'fish', 'good day'][e.result || 0];
       return '<li><span class="num">' + esc(hhmm(e.fishedAt || e.at)) + '</span> ' + esc(e.spotName || e.spotId || '') + ': ' + esc(what) + (e.lure ? ' on ' + esc(e.lure) : '') +
-        (e.hoursFished ? ' <span class="muted">' + e.hoursFished + ' h' + (e.sideFished ? ', ' + esc(e.sideFished) + ' side' : '') + '</span>' : '') +
+        (e.hoursFished ? ' <span class="muted">' + e.hoursFished + ' h' + (e.sideFished ? ', ' + esc(e.sideFished) + ' side' + ((mc && mc.sideVsWind) || e.sideVsWind ? ' (' + esc((mc && mc.sideVsWind) || e.sideVsWind) + ')' : '') : '') + '</span>' : '') +
         (measuredText(mc) ? ' <span class="muted meas">(measured: ' + esc(measuredText(mc)) + (c && c.score != null ? '; score ' + c.score : '') + ')</span>'
           : c ? ' <span class="muted">(forecast: ' + c.windMph + ' mph, ' + esc(c.tideStage || '') + ' tide' + (c.waterF != null ? ', ' + c.waterF + ' F' : '') + (c.score != null ? ', score ' + c.score : '') + (Date.parse(e.fishedAt || e.at) < Date.now() - 3600000 ? '; gauge readings pending' : '') + ')</span>' : '') +
         (e.notes ? ' <span class="muted">' + esc(e.notes) + '</span>' : '') +

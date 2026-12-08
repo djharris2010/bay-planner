@@ -11,6 +11,8 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+const P = createRequire(import.meta.url)('../site/js/engine.js');
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const COOPS = 'https://api.tidesandcurrents.noaa.gov/api/prod/datagetter';
@@ -97,7 +99,8 @@ export async function measure(d, area) {
   const water = await firstWith(st.filter((s) => s.waterTempListed), 'water_temperature', w, waterSummary);
   const tide = await firstWith(st.filter((s) => s.waterLevel), 'water_level', w, tideSummary);
   const missing = [!wind && 'wind', !water && 'waterTemp', !tide && 'tide'].filter(Boolean);
-  return { at: new Date().toISOString(), from: new Date(w.start).toISOString(), hours: w.hours, wind, water, tide, missing, source: 'NOAA CO-OPS gauges' };
+  const sideVsWind = wind ? P.sideVsWind(d.sideFished, wind.fromDeg, wind.mph) : null; // windward / lee / crosswind by the measured wind
+  return { at: new Date().toISOString(), from: new Date(w.start).toISOString(), hours: w.hours, wind, water, tide, sideVsWind, missing, source: 'NOAA CO-OPS gauges' };
 }
 
 async function main() {
