@@ -1092,12 +1092,19 @@
   //    onto (DJ's rule, not yet proven in the net data). 4) lighter wind: the patch's best-scoring side.
   function fishSide(r) {
     var at = SHOWN[r.spot.id] || r.spot, c = cond(r.spot.area) || {};
-    if ((r.spot.type === 'drain_mouth' || r.spot.type === 'cut') && at.orientationDeg != null && (c.tideStage === 'falling' || c.tideStage === 'rising')) {
-      var out = c.tideStage === 'falling', tdeg = out ? at.orientationDeg : (at.orientationDeg + 180) % 360, mouth = r.spot.type === 'drain_mouth';
+    var moving = c.tideStage === 'falling' || c.tideStage === 'rising';
+    if (r.spot.type === 'drain_mouth' && at.orientationDeg != null && moving) {
+      var out = c.tideStage === 'falling', tdeg = out ? at.orientationDeg : (at.orientationDeg + 180) % 360;
       return { deg: tdeg, tide: true, why: out
-        ? 'Tide side: the open-water (' + P.dirName(tdeg) + ') side, where the falling tide carries bait out of the ' + (mouth ? 'drain' : 'cut') + '. The tide decides here, not the wind.'
-        : 'Tide side: the inside (' + P.dirName(tdeg) + ') end, where the rising tide pushes bait in through the ' + (mouth ? 'mouth' : 'cut') + '. The tide decides here, not the wind.' };
+        ? 'Tide side: the open-water (' + P.dirName(tdeg) + ') side, where the falling tide carries bait out of the drain. The tide decides here, not the wind.'
+        : 'Tide side: the inside (' + P.dirName(tdeg) + ') end, where the rising tide pushes bait in through the mouth. The tide decides here, not the wind.' };
     }
+    // Passes and narrows: the tide decides too, but the finder saves no flow direction for them (orientationDeg is only
+    // the most open water, which is the bay side at some passes and the Gulf side at others). So no side is claimed:
+    // the glow sits on the pin and the text says which end the current sets up. Dredged channel edges are not funnels;
+    // they follow the wind rules below like any bank.
+    if (/^cand-(pass|narrows)/.test(r.spot.id) && moving)
+      return { deg: null, tide: true, why: 'The tide decides here, not the wind: fish the down-current end, ' + (c.tideStage === 'falling' ? 'the side the falling tide runs out toward.' : 'the side the rising tide runs in toward.') };
     if (c.windMph >= 8 && c.windFromDeg != null) {
       var onto = (c.windFromDeg + 180) % 360;
       var w = Math.round(c.windMph), from = P.dirName(c.windFromDeg), to = P.dirName(onto), reef = r.spot.type === 'shell_edge';
@@ -1135,11 +1142,11 @@
     var glowW = zm >= 13 ? 30 : zm >= 11 ? 22 : 14, core = zm >= 11 ? 5 : 3, thin = zm >= 11 ? 2 : 1.5;
     var vbNow = visibleBounds();
     HOT.forEach(function (r, i) {
-      var a = SHOWN[r.spot.id] || r.spot, v = Math.round(r.score), hot = v >= lo, col = hot ? heatColor(v) : '#ffffff', sd = fishSide(r);
+      var a = SHOWN[r.spot.id] || r.spot, v = Math.round(r.score), hot = v >= lo, col = hot ? heatColor(v) : '#ffffff', sdAll = fishSide(r), sd = sdAll && sdAll.deg != null ? sdAll : null;
       if (!hot) return; // under the cutoff: no glow, no fish (DJ, Dec 8: a slow day leaves the map clear)
       var why = r.why.filter(function (w) { return !w.neg; }).slice(0, 2).map(function (w) { return '<li>' + esc(w.t) + '</li>'; }).join('');
       var pop = '<b>' + v + '</b> ' + esc(P.SPECIES[r.species || cfg.species].label.toLowerCase()) + ' &middot; ' + esc(r.spot.name.split(',')[0]) +
-        '<br><b>' + (hot ? 'Why it is hot ' : 'Where to fish ') + esc(dayDate(state.day).label) + ' ' + WIN_LABEL[state.win] + ':</b><ul class="heatwhy">' + (sd ? '<li><b>' + esc(sd.why) + '</b></li>' : '') + why + '</ul>';
+        '<br><b>' + (hot ? 'Why it is hot ' : 'Where to fish ') + esc(dayDate(state.day).label) + ' ' + WIN_LABEL[state.win] + ':</b><ul class="heatwhy">' + (sdAll ? '<li><b>' + esc(sdAll.why) + '</b></li>' : '') + why + '</ul>';
       var tip = v + ' &middot; ' + esc(r.spot.name.split(',')[0]), shapes = [], sh = r.spot.shape;
       var parts = sh && hot ? (sh.lines || (sh.pts && sh.pts.length > 1 ? [sh.pts] : [])) : [];
       var from = MAP.project([a.lat, a.lng], zm), g = r.zone || zoneOf2(r), mid = L.latLng(g.fish[0], g.fish[1]);
@@ -1173,7 +1180,7 @@
   // goes (P.zoneGlow; always within GLOW_MI of the pin).
   function zoneOf2(r) {
     var a = SHOWN[r.spot.id] || r.spot, sd = fishSide(r);
-    return P.zoneGlow({ lat: a.lat, lng: a.lng }, r.spot.shape, { brightDeg: sd ? sd.deg : null, dimDeg: sd && sd.dimDeg != null ? sd.dimDeg : null, maxMi: GLOW_MI });
+    return P.zoneGlow({ lat: a.lat, lng: a.lng }, r.spot.shape, { brightDeg: sd && sd.deg != null ? sd.deg : null, dimDeg: sd && sd.dimDeg != null ? sd.dimDeg : null, maxMi: GLOW_MI });
   }
 
   // Wind box, top corner of the map (DJ, Dec 8): the wind that sets the fish side in view, plus the score scale.
