@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const P = createRequire(import.meta.url)('../site/js/engine.js');
-export const ALERT_MIN = 80;          // default; DJ picked 80 (Dec 8). config alert.minScore wins
+export const ALERT_MIN = 90;          // default; DJ picked 90 (Dec 7). config alert.minScore wins
 export const ALERT_SPECIES = ['trout', 'redfish']; // DJ: trout first, then reds
 export const ALERT_DAYS = 5;          // default: the page's 5-day plan. config alert.days wins
 export const LABEL = 'spot-alert';
@@ -73,7 +73,8 @@ export function findHits({ config, data, candidates, shoreLines, nowLocalH = 0, 
       { boat, fishingWindow: config.fishingWindow, startDate: data.startDate, center: a.center, utcOffsetH: off, zone: a.id, riverHigh: (data.rivers || []).some((r) => (r.zones || []).includes(a.id) && r.pct != null && r.pct >= 90), flounderRun: d.flounderRun || null });
     const zoneSpots = spots.filter((s) => s.area === a.id);
     built.days.slice(0, days).forEach((day, di) => {
-      if (day.summary.boat !== 'go') return;
+      // Go days, plus borderline days just over the go limit (DJ, Dec 8: NWS wind ran ~3 mph high, 15-18 may be fishable).
+      if (!goOrBorderline(day.summary)) return;
       for (const [win, [, endH]] of Object.entries(P.WINDOWS)) {
         if (di === 0 && endH < nowLocalH) continue;
         const c = day.windows[win];
@@ -81,13 +82,15 @@ export function findHits({ config, data, candidates, shoreLines, nowLocalH = 0, 
         for (const s of zoneSpots) for (const sp of ALERT_SPECIES) {
           if (!P.fitsSpecies(s, sp, c.waterF)) continue;
           const r = scoreBest(s, c, { ...cfg, species: sp }, fetchFor, s.passMi);
-          if (r.score >= min) hits.push({ id: s.id, name: s.name, zone: a.name, species: sp, day: di, date: c.month ? isoDay(data.startDate, di) : null, window: win, score: Math.round(r.score), windMph: Math.round(day.summary.windAvgMph), type: s.type });
+          if (r.score >= min) hits.push({ id: s.id, name: s.name, zone: a.name, species: sp, day: di, date: c.month ? isoDay(data.startDate, di) : null, window: win, score: Math.round(r.score), windMph: Math.round(day.summary.windAvgMph), type: s.type, borderline: day.summary.boat !== 'go', early: di >= EARLY_LOOK_FROM_DAY });
         }
       }
     });
   }
   return hits.sort((x, y) => y.score - x.score || x.day - y.day);
 }
+export function goOrBorderline(summary) { return summary.boat === 'go' || (summary.boat === 'caution' && !!summary.boatBorderline); }
+export const EARLY_LOOK_FROM_DAY = 3; // day index 3-4 = days 4-5 of the plan (DJ, Dec 8: keep them, label as an early look)
 export function alertMin(config) { const v = config && config.alert && config.alert.minScore; return Number.isFinite(v) ? v : ALERT_MIN; }
 export function alertDays(config) { const v = config && config.alert && config.alert.days; return Number.isFinite(v) ? v : ALERT_DAYS; }
 function miles(a, b) {
@@ -122,11 +125,13 @@ export function alertText(hits, siteUrl, n = 5, min = ALERT_MIN) {
   if (!top.length) return null;
   const t = top[0];
   const short = (nm) => nm.split(', ').slice(0, 2).join(', ');
-  const title = `Bay Planner: ${t.score} at ${short(t.name)}, ${dayLabel(t.date)} ${WIN_LABEL[t.window]} (${P.SPECIES[t.species].label.toLowerCase()})`;
+  const title = `Bay Planner: ${t.score} at ${short(t.name)}, ${dayLabel(t.date)}${t.early ? ' (early look)' : ''} ${WIN_LABEL[t.window]} (${P.SPECIES[t.species].label.toLowerCase()})`;
   const body = [
-    `Suggested spots scoring ${min}+ on a day with average 06:00-17:00 wind within your go limit:`, '',
+    `Suggested spots scoring ${min}+ on a day with average 06:00-17:00 wind within your go limit, or just over it (borderline):`, '',
     '| Score | Spot | Zone | Day | Window | Species | Avg wind |', '|---|---|---|---|---|---|---|',
-    ...top.map((h) => `| ${h.score} | ${h.name} | ${h.zone} | ${dayLabel(h.date)} | ${WIN_LABEL[h.window]} | ${P.SPECIES[h.species].label} | ${h.windMph} mph |`),
+    ...top.map((h) => `| ${h.score} | ${h.name} | ${h.zone} | ${dayLabel(h.date)}${h.early ? ' (early look)' : ''} | ${WIN_LABEL[h.window]} | ${P.SPECIES[h.species].label} | ${h.windMph} mph${h.borderline ? ' (borderline)' : ''} |`),
+    ...(top.some((h) => h.early) ? ['', 'Early look: days 4-5 of the plan; the forecast is still firming up.'] : []),
+    ...(top.some((h) => h.borderline) ? ['', 'Borderline: the forecast wind is just over your go limit; NWS ran about 3 mph high in our December check.'] : []),
     '', `${hits.length} spot-window hits in all. Open the planner: ${siteUrl}`, '',
     'Suggested spots are unverified. One alert per day at most; this issue closes itself when the next alert opens.'
   ].join('\n');

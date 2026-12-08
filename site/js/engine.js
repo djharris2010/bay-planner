@@ -26,11 +26,11 @@
     species: 'redfish',
     // Fish behavior only (DJ, Dec 5 2026): access / run distance (was 6) is not scored; the rest are re-normalized as before.
     weights: { depth: 18, shelter: 20, tide: 18, species: 14, thermal: 10, clarity: 10, forage: 8, front: 10 },
-    // Placeholder thresholds. Set your own from experience with the boat; these are not safety guidance.
-    boat: { greenMph: 12, amberMph: 18 },
+    // DJ's limits (good to 15, home above 20), same as site/config.json boat. Fallback only; config wins.
+    boat: { greenMph: 15, amberMph: 20 },
     // Deep-side depth (ft) the model prefers, by water temperature (F).
     depthTargets: [[52, 6.5], [58, 5.5], [65, 4.5], [999, 3.5]],
-    year: 2026
+    year: new Date().getFullYear()   // data age is counted from the current year (was hard-coded 2026)
   };
 
   /* Species profiles, revised Dec 4 2026 after reading TPWD species pages and Texas Saltwater Fishing Magazine articles.
@@ -369,7 +369,7 @@
   const BORDERLINE_MPH = 3;
   function boatBorderline(windMph, boat) {
     const band = boat.borderlineMph != null ? boat.borderlineMph : BORDERLINE_MPH;
-    return windMph != null && [boat.greenMph, boat.amberMph].some((lim) => windMph >= lim && windMph <= lim + band);
+    return windMph != null && [boat.greenMph, boat.amberMph].some((lim) => windMph > lim && windMph <= lim + band);
   }
   function boatStatus(windMph, boat) {
     if (windMph <= boat.greenMph) return 'go';
@@ -837,11 +837,17 @@
     const rs = rs0;
     const mult = 1; // no multiplier on the total any more; rules and your results move their factor instead
     const score = clamp(raw / 100) * 100;
-    const age = Math.max(0, cfg.year - spot.vintage);
+    // Data age in years. Survey layers carry their year; rebuilt-weekly sources ("weekly", "current") are age 0.
+    // (344 of 499 spots carried those words, so this was NaN and every one of them showed Low.)
+    const vint = Number(spot.vintage);
+    const age = Number.isFinite(vint) && vint > 1900 ? Math.max(0, (cfg.year || new Date().getFullYear()) - vint) : 0;
     const conf = clamp(1 - 0.08 * cond.horizonDays - 0.07 * age) * (cond.night ? 0.6 : 1); // night model is new
+    // Found spots nobody has checked (status "unverified") top out at Medium (Fable review, Dec 8): only claim what the data backs.
+    let confidence = conf >= 0.75 ? 'High' : conf >= 0.55 ? 'Medium' : 'Low';
+    if (confidence === 'High' && spot.status === 'unverified') confidence = 'Medium';
     return {
       spot, score, raw, mult, parts,
-      confidence: conf >= 0.75 ? 'High' : conf >= 0.55 ? 'Medium' : 'Low',
+      confidence,
       confidenceValue: conf, dataAgeYears: age,
       why: explain(spot, cond, f, x, cfg).concat(rs.notes), researchMult: rs.mult,
       warn: warnings(spot, cond, x, cfg)

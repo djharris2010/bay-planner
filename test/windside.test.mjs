@@ -32,10 +32,10 @@ test('flounder: mild shelter preference from 8 mph, 30% of the full penalty at 1
   assert.ok(at(lee, 12, 'flounder').parts.shelter.value > at(windward, 12, 'flounder').parts.shelter.value);
 });
 
-test('boat borderline: tag only 15-18 and 20-23 mph, calls unchanged', () => {
+test('boat borderline: tag only just over 15 (to 18) and just over 20 (to 23); exactly at the limit is not borderline, calls unchanged', () => {
   const b = { greenMph: 15, amberMph: 20 };
-  for (const w of [13, 14.9, 18.1, 19.9, 23.1, 30]) assert.equal(P.boatBorderline(w, b), false, String(w));
-  for (const w of [15, 16.5, 18, 20, 22, 23]) assert.equal(P.boatBorderline(w, b), true, String(w));
+  for (const w of [13, 15, 18.1, 20, 23.1, 30]) assert.equal(P.boatBorderline(w, b), false, String(w));
+  for (const w of [15.1, 16.5, 18, 20.1, 22, 23]) assert.equal(P.boatBorderline(w, b), true, String(w));
   assert.equal(P.boatStatus(14, b), 'go');
   assert.equal(P.boatStatus(16, b), 'caution');
 });
