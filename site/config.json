@@ -626,6 +626,10 @@
     "minScore": 90,
     "days": 5
   },
+  "waterTemp": {
+    "_readme": "A gauge water temperature reading older than maxAgeH hours is skipped (a stuck gauge keeps answering with its last value); the next nearby gauge is tried, and with none the zone has no live water temperature that run.",
+    "maxAgeH": 12
+  },
   "liveSalinity": {
     "_readme": "DJ picked Dec 8 (option 2, two zones only): these zones read their own NOAA CO-OPS salinity gauge (24 h mean) and fade to the TPWD monthly normal over the 5-day plan. Readings older than maxAgeH or outside 0-40 ppt are ignored. Every other zone keeps its monthly normal; no estimates.",
     "stations": { "upper_gb": "8770613", "lower_gb": "8771013" },
