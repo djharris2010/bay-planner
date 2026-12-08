@@ -353,7 +353,7 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
     } catch (e) { problems.push(`Named passes: ${e.message}`); }
     // Narrows (DJ, Dec 7, option C: the Taylor Lake inlet at NASA Pkwy was missed): pinch points found from the water
     // outline itself, so lake inlets and cuts between islands show up without an OSM tag. Scored as a cut with full
-    // current, like a pass. Capped at 2 per 5-mile cell (most open on both ends first); skipped near a pass, in the
+    // current, like a pass. Capped at 1 per 5-mile cell (most open on both ends first); skipped near a pass, in the
     // Houston Ship Channel box, in the open Gulf, or over 20 mi from a zone center.
     if (WATER) try {
       const t0 = Date.now(), NF = (cfg.finderFilters && cfg.finderFilters.narrows) || {};

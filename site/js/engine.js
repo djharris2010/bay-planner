@@ -28,8 +28,6 @@
     weights: { depth: 18, shelter: 20, tide: 18, species: 14, thermal: 10, clarity: 10, forage: 8, front: 10 },
     // DJ's limits (good to 15, home above 20), same as site/config.json boat. Fallback only; config wins.
     boat: { greenMph: 15, amberMph: 20 },
-    // Deep-side depth (ft) the model prefers, by water temperature (F).
-    depthTargets: [[52, 6.5], [58, 5.5], [65, 4.5], [999, 3.5]],
     year: new Date().getFullYear()   // data age is counted from the current year (was hard-coded 2026)
   };
 
