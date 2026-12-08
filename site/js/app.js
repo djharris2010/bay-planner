@@ -191,7 +191,7 @@
     var off = DATA.startDate ? utcOffsetH() : -6;
     CONFIG.areas.forEach(function (a) {
       var d = DATA.areas && DATA.areas[a.id];
-      built[a.id] = d && d.hourly ? P.buildDays({ hourly: d.hourly, tides: d.tides || [], waterF: d.waterF || [null] }, {
+      built[a.id] = d && d.hourly ? P.buildDays({ hourly: d.hourly, past: d.past || [], tides: d.tides || [], waterF: d.waterF || [null] }, {
         boat: cfg.boat, fishingWindow: CONFIG.fishingWindow,
         startDate: DATA.startDate, center: a.center, utcOffsetH: off, zone: a.id, riverHigh: (DATA.rivers || []).some(function (r) { return (r.zones || []).indexOf(a.id) >= 0 && r.pct != null && r.pct >= 90; }), flounderRun: d.flounderRun || null
       }) : null;
@@ -259,7 +259,7 @@
     if (open.length && open.indexOf(state.win) < 0) state.win = open[0];
     btns.forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.w === state.win); });
   }
-  function fmtH(h) { var hh = Math.floor(h % 24), mm = Math.round((h % 1) * 60); if (mm === 60) { hh += 1; mm = 0; } return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm; }
+  function fmtH(h) { h = ((h % 24) + 24) % 24; var hh = Math.floor(h), mm = Math.round((h % 1) * 60); if (mm === 60) { hh += 1; mm = 0; } return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm; }
   function tideTag(t, small) {
     if (!t) return '';
     var body = small ? t.movingHrs + ' h moving &middot; ' + t.rangeFt.toFixed(1) + ' ft' : t.changes + ' tide changes &middot; ' + t.movingHrs + ' h moving &middot; ' + t.rangeFt.toFixed(1) + ' ft range';
@@ -426,7 +426,7 @@
   function frontLine(a, b) {
     var day = state.day, out = '';
     var fs = b.fronts.filter(function (h) { return h >= day * 24 - 12 && h < day * 24 + 36; });
-    var checks = P.frontChecks(a.hourly || [], fs);
+    var checks = P.frontChecks(a.hourly || [], fs, a.past || []);
     checks.forEach(function (k) {
       var d = Math.floor(k.h / 24), dd = dayDate(d);
       out += '<span class="front-tag">Front ~' + dd.label + ' ' + fmtH(k.h) + '</span><span class="notice">Computed from the wind shift and temperature drop. ' +

@@ -206,7 +206,10 @@
 
   function buildDays(forecast, opts) {
     const { hourly, tides, waterF } = forecast;
-    const fronts = detectFronts(hourly);
+    // forecast.past: up to 96 hours BEFORE local midnight of day 0 (oldest first, same row shape), so a front that
+    // passed yesterday or overnight is still seen. Those fronts get negative hours (-5 = 19:00 yesterday).
+    const past = Array.isArray(forecast.past) ? forecast.past : [];
+    const fronts = detectFronts(past.concat(hourly)).map((f) => f - past.length);
     const fishWin = (opts && opts.fishingWindow) || [6, 17];
     const nDays = Math.floor(hourly.length / 24);
     const o = opts || {};
@@ -939,10 +942,12 @@
   /* ---------- Pressure check on detected fronts (display only) ----------
    * For each front hour, the pressure change from 6 h before to 12 h after (hPa). A real cold front usually
    * shows a trough then a sharp rise; null when pressure is missing. */
-  function frontChecks(hourly, fronts) {
+  function frontChecks(hourly, fronts, past) {
+    const p = Array.isArray(past) ? past : [], all = p.concat(hourly || []);
     return (fronts || []).map((h) => {
-      const before = hourly.slice(Math.max(0, h - 6), h + 1).map((x) => x.pressure).filter((v) => v != null);
-      const after = hourly.slice(h, h + 13).map((x) => x.pressure).filter((v) => v != null);
+      const i = h + p.length; // fronts before day 0 have negative hours
+      const before = all.slice(Math.max(0, i - 6), i + 1).map((x) => x.pressure).filter((v) => v != null);
+      const after = all.slice(Math.max(0, i), i + 13).map((x) => x.pressure).filter((v) => v != null);
       if (!before.length || !after.length) return { h, riseHpa: null, confirmed: null };
       const rise = Math.max(...after) - Math.min(...before);
       return { h, riseHpa: Math.round(rise * 10) / 10, confirmed: rise >= 3 };

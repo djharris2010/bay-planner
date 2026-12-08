@@ -235,6 +235,25 @@ export function pressureToHourly(om, startMs, nHours) {
   return out;
 }
 
+/* ---------- Open-Meteo past hours (front detection) ----------
+ * om: one location's response with hourly time (unix s), temperature_2m (F), wind_speed_10m (mph), wind_direction_10m,
+ * cloud_cover (%), pressure_msl. Returns rows on the engine's hour grid, keyed by hour from startMs (negative = before
+ * local midnight of day 0), for hours >= -hoursBack and < untilH. */
+export function openMeteoRows(om, startMs, hoursBack, untilH) {
+  const rows = new Map();
+  const H = om && om.hourly;
+  if (!H || !H.time) return rows;
+  H.time.forEach((ts, i) => {
+    const h = Math.round((ts * 1000 - startMs) / 3600000);
+    if (h < -hoursBack || h >= untilH) return;
+    const w = H.wind_speed_10m && H.wind_speed_10m[i], dir = H.wind_direction_10m && H.wind_direction_10m[i], t = H.temperature_2m && H.temperature_2m[i];
+    if (w == null || dir == null || t == null) return;
+    const c = H.cloud_cover && H.cloud_cover[i], p = H.pressure_msl && H.pressure_msl[i];
+    rows.set(h, { h, windMph: round1(w), gustMph: null, windFrom: round1(dir), airF: round1(t), cloud: c == null ? 0.5 : round2(c / 100), pressure: p == null ? null : round1(p), known: true, past: true });
+  });
+  return rows;
+}
+
 /* ---------- NWS Area Forecast Discussion: lines about fronts ---------- */
 export function frontLines(text, max = 4) {
   if (!text) return [];
