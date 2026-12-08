@@ -13,7 +13,7 @@ import { readFile, writeFile, mkdir, stat, copyFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell, regionConfig, dropGuard, noGoIndex, inNoGo } from './lib.mjs';
+import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell, regionConfig, dropGuard } from './lib.mjs';
 import { overpass, fallbacks } from './overpass.mjs';
 import { buildWaterIndex, fixPin, checkPoint, channelLip, passEdge, inLake, findNarrows, BANK_FT, MAX_MOVE_FT } from './water.mjs';
 import { DEM_SOURCE, BLUETOPO_SOURCE, ringPoints, depthsFromRing, datumStations, nearestDatum, sampleNavd, bluetopoSample, surveyLabel } from './dem.mjs';
@@ -231,24 +231,14 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
     }
     // Channels close to land first (cuts, pass channels, ICW along the marsh), then spread out and capped per zone.
     verts.sort((a, b) => a.shoreMi - b.shoreMi);
+    const kept = [], perZone = {};
     const CF = (cfg.finderFilters && cfg.finderFilters.channel) || {};
-    // Industrial channels (DJ, Dec 7, reversed the earlier skip): edges and spoil banks are allowed; only no-go areas are
-    // dropped: within noGoMi of OSM industrial or port land, docks or quays, turning basins / oil docks / mooring basins
-    // by name, and the Houston Ship Channel above Morgans Point. If the OSM no-go pull fails, the old name list is used.
-    // No-go areas (OSM industrial/port land, docks, quays) are pulled only around the channel pins we'd keep, in small
-    // boxes: a region-wide pull kept timing out (Dec 7). Pick, check the new pins, re-pick until every kept pin was checked.
-    const depthCache = new Map();
-    const depthMemo = async (lat, lng) => { const k = lat + ',' + lng; if (!depthCache.has(k)) depthCache.set(k, await depthAt(enc, lat, lng)); return depthCache.get(k); };
-    const NOGO_Q = (bb) => `way["landuse"~"^(industrial|port)$"](${bb});way["industrial"="port"](${bb});way["waterway"="dock"](${bb});way["man_made"="quay"](${bb});`;
-    let ng = null, checked = new Set(), els = [], seen = new Set(), picked = null, nogoErr = null;
-    const t0 = Date.now(), PAD = 0.012; // ~0.8 mi box around each vertex, so 0.25 mi checks and big polygons are covered
-    const pick = async (ng) => {
-    const excl = ((ng ? CF.excludeNamePatterns : CF.fallbackExcludeNamePatterns || CF.excludeNamePatterns) || []).map((t) => t.toLowerCase()), hsc = CF.shipChannelAboveMorgansPoint;
-    const fstat = { industrial: 0, nogo: 0, narrow: 0 }, kept = [], perZone = {}, picks = [];
+    const excl = (CF.excludeNamePatterns || []).map((t) => t.toLowerCase()), hsc = CF.shipChannelAboveMorgansPoint;
+    const fstat = { industrial: 0, narrow: 0 };
     for (const v of verts) {
+      // Option 2 (DJ, Dec 7): no industrial channels, no Houston Ship Channel above Morgans Point.
       if (v.name && excl.some((t) => v.name.toLowerCase().indexOf(t) >= 0)) { fstat.industrial++; continue; }
       if (hsc && v.lat > hsc.aboveLat && v.lng < hsc.westOfLng) { fstat.industrial++; continue; }
-      if (inNoGo(ng, v.lat, v.lng, CF.noGoMi || 0.25)) { fstat.nogo++; continue; }
       // Pin on the lip just outside the cut; skip cuts narrower than minCutWidthFt (DJ: 100 ft).
       let lip = channelLip(v.ring, v.i, CF.lipOffsetFt || 30);
       if (!lip) continue;
@@ -261,39 +251,17 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
       const area = zoneOf(cfg, v.lat, v.lng);
       if ((perZone[cellOf(v.lat, v.lng)] || 0) >= STRUCT_PER_CELL || !thinBySpacing(kept, v, SPACING_MI) || milesBetween([v.lat, v.lng], cfg.areas.find((a) => a.id === area).center) > 20) continue;
       const f16 = shore ? P.fetchByDir(v.lat, v.lng, shore, 15) : null; if (inGulf(f16)) continue;
-      const d = enc.length ? await depthMemo(v.lat, v.lng) : null;
+      const d = enc.length ? await depthAt(enc, v.lat, v.lng) : null;
       const deepFt = round1(Math.max(v.dM, d ? d.nearDeepM : 0) * M_TO_FT), shallowFt = d ? round1(d.nearShallowM * M_TO_FT) : null;
       if (shallowFt == null || deepFt - shallowFt < MIN_DROP_FT) continue;
       perZone[cellOf(v.lat, v.lng)] = (perZone[cellOf(v.lat, v.lng)] || 0) + 1; kept.push(v);
       const b = bottomFor(v.lat, v.lng);
-      picks.push({ vlat: v.lat, vlng: v.lng, kind: 'channel', lat: v.pin.lat, lng: v.pin.lng, area, f16, label: v.name ? `Channel edge, ${v.name}` : 'Channel edge', type: 'cut', bottom: b ? b.bottom : 'mixed',
+      out.push({ kind: 'channel', lat: v.pin.lat, lng: v.pin.lng, area, f16, label: v.name ? `Channel edge, ${v.name}` : 'Channel edge', type: 'cut', bottom: b ? b.bottom : 'mixed',
         depthShallowFt: shallowFt, depthDeepFt: deepFt, depthKnown: true, depthQuality: 'chart', vintage: 'current', chartFt: [round1(d.atM[0] * M_TO_FT), round1(d.atM[1] * M_TO_FT)],
         basis: `Dredged channel ${round1(v.dM * M_TO_FT)} ft beside charted flats from ${shallowFt} ft (${round1(deepFt - shallowFt)} ft drop); pin ${CF.lipOffsetFt || 30} ft ${v.pin.inside ? 'inside the edge of the narrow cut' : 'outside the cut, on the lip'} (cut ${isFinite(v.pin.widthFt) ? Math.round(v.pin.widthFt) + ' ft' : 'wide'} across); ` + (b ? `chart bottom ${b.natsur} ${round1(b.mi)} mi away` : 'no charted bottom within 1 mi'),
         sources: [{ layer: 'NOAA ENC Dredged_Area', date: 'current' }, { layer: `NOAA ENC ${d.chart} Depth_Area`, date: 'current' }].concat(b ? [{ layer: 'NOAA ENC seabed soundings', date: 'current' }] : []) });
     }
-    return { picks, fstat };
-    };
-    for (let round = 0; round < 5; round++) {
-      picked = await pick(ng);
-      const todo = picked.picks.filter((c) => !checked.has(c.vlat + ',' + c.vlng));
-      if (!todo.length || nogoErr) break;
-      try {
-        for (let i = 0; i < todo.length; i += 10) {
-          if (Date.now() - t0 > 240000) throw new Error('no-go pull over its 4-min budget');
-          const q = todo.slice(i, i + 10).map((c) => NOGO_Q(`${c.vlat - PAD},${c.vlng - PAD},${c.vlat + PAD},${c.vlng + PAD}`)).join('');
-          const j = await overpass(`[out:json][timeout:90];(${q});out tags geom;`, 'nogo', { rounds: 2 });
-          for (const el of j.elements || []) { const k = el.type + el.id; if (!seen.has(k)) { seen.add(k); els.push(el); } }
-        }
-        todo.forEach((c) => checked.add(c.vlat + ',' + c.vlng));
-        ng = noGoIndex(els);
-      } catch (e) { nogoErr = e; ng = null; }
-    }
-    if (nogoErr) { problems.push(`Channel no-go areas: ${nogoErr.message}; used the old industrial name list instead`); ng = null; picked = await pick(null); }
-    else sources.osm_nogo = { label: 'OpenStreetMap industrial and port land, docks and quays near channel pins (channel no-go areas)', url: 'https://www.openstreetmap.org', features: ng ? ng.n : 0, year: 'weekly' };
-    for (const c of picked.picks) { delete c.vlat; delete c.vlng; out.push(c); }
-    const fstat = picked.fstat;
-    if (process.env.CI) console.log('CHANNELS_KEPT ' + JSON.stringify(out.filter((c) => c.kind === 'channel').map((c) => [c.label, +c.lat.toFixed(4), +c.lng.toFixed(4)])));
-    console.log(`channel edges: ${fstat.industrial} skipped by name or Morgans Point, ${fstat.nogo} within ${CF.noGoMi || 0.25} mi of industrial/port land or docks (${ng ? ng.n + ' OSM features' : 'OSM no-go pull failed'}), ${fstat.narrow} in cuts under ${CF.minCutWidthFt || 100} ft wide skipped`);
+    console.log(`channel edges: ${fstat.industrial} industrial vertices skipped, ${fstat.narrow} in cuts under ${CF.minCutWidthFt || 100} ft wide skipped`);
   } catch (e) { problems.push(`Channel edges: ${e.message}`); }
 
   // Drain mouths and passes from OSM

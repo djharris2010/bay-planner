@@ -14,29 +14,27 @@ const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.p
 export const fallbacks = [];
 const savedPath = (dir, q, tag) => join(dir, `${tag.replace(/[^a-z0-9]+/gi, '-')}-${createHash('sha1').update(q).digest('hex').slice(0, 10)}.json`);
 
-async function fetchOverpass(q, tag, rounds = 4) {
+async function fetchOverpass(q, tag) {
   let last;
-  for (let round = 0; round < rounds; round++) {
+  for (let round = 0; round < 4; round++) {
     for (const url of OVERPASS) {
       try {
         const r = await fetch(url, { method: 'POST', body: new URLSearchParams({ data: q }), headers: { 'User-Agent': 'bay-planner (https://github.com/djharris2010/bay-planner)' } });
         if (!r.ok) throw new Error(`HTTP ${r.status} from ${new URL(url).host}`);
-        let j;
-        if (typeof r.text !== 'function') j = await r.json();
-        else { const txt = await r.text(); try { j = JSON.parse(txt); } catch { throw new Error(`not JSON from ${new URL(url).host}: ${txt.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160)}`); } }
+        const j = await r.json();
         // Overpass reports a server-side timeout or memory abort as a "remark" with HTTP 200 and partial elements.
         if (j && typeof j.remark === 'string' && /runtime error|timed out|out of memory/i.test(j.remark)) throw new Error(`Overpass ${j.remark.slice(0, 120)}`);
         return j;
       } catch (e) { last = e; console.warn(`${tag}: ${e.message}`); }
     }
-    if (round < rounds - 1) await new Promise((res) => setTimeout(res, 15000 * (round + 1)));
+    if (round < 3) await new Promise((res) => setTimeout(res, 15000 * (round + 1)));
   }
   throw last;
 }
 
-export async function overpass(q, tag = 'overpass', { cacheDir = process.env.OSM_CACHE_DIR, rounds = 4 } = {}) {
+export async function overpass(q, tag = 'overpass', { cacheDir = process.env.OSM_CACHE_DIR } = {}) {
   try {
-    const j = await fetchOverpass(q, tag, rounds);
+    const j = await fetchOverpass(q, tag);
     if (cacheDir) {
       try { await mkdir(cacheDir, { recursive: true }); await writeFile(savedPath(cacheDir, q, tag), JSON.stringify({ saved: new Date().toISOString(), tag, data: j })); }
       catch (e) { console.warn(`${tag}: could not save last good copy (${e.message})`); }

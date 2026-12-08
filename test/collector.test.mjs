@@ -314,17 +314,6 @@ test('reefs: one point per site inside the region, fields picked by name', async
   assert.equal(p[0].name, 'Dollar Reef'); assert.equal(p[0].kind, 'Limestone'); assert.equal(p[0].year, null); assert.equal(p[0].ring.length, 4);
 });
 
-test('channel no-go: near or inside industrial land is out, open bay is in', async () => {
-  const { noGoIndex, inNoGo } = await import('../collector/lib.mjs');
-  // A square of industrial land about 0.7 mi on a side, edge vertices only at the corners.
-  const sq = [[29.37, -94.90], [29.37, -94.89], [29.38, -94.89], [29.38, -94.90], [29.37, -94.90]].map(([lat, lon]) => ({ lat, lon }));
-  const ng = noGoIndex([{ type: 'way', tags: { landuse: 'industrial' }, geometry: sq }]);
-  assert.equal(inNoGo(ng, 29.375, -94.895), true);           // inside
-  assert.equal(inNoGo(ng, 29.375, -94.8865), true);          // ~0.15 mi east of the east edge, mid-side
-  assert.equal(inNoGo(ng, 29.375, -94.88), false);           // ~0.6 mi east
-  assert.equal(inNoGo(null, 29.375, -94.895), false);
-});
-
 import { applyTideOffset } from '../collector/lib.mjs';
 test('tide offset is full up to the measurement, then fades to zero over the fade window', () => {
   const t = applyTideOffset([{ h: 2, type: 'L', ft: -0.2 }, { h: 10, type: 'H', ft: 1.0 }, { h: 34, type: 'L', ft: -0.3 }, { h: 70, type: 'H', ft: 1.1 }], 0.6, 10, 48);

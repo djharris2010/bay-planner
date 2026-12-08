@@ -273,19 +273,12 @@
     ]
   },
   "finderFilters": {
-    "_readme": "Spot finder filters (DJ, Dec 7). Channel edges: pins go on the lip ~30 ft outside the dredged cut; cuts narrower than minCutWidthFt are skipped (DJ: 100 ft); industrial channel edges and spoil banks are allowed (DJ, Dec 7, reversed the earlier skip); pins within noGoMi of OSM industrial or port land, docks or quays are dropped, as are channels named in excludeNamePatterns (turning basins, oil docks, mooring basins) and the Houston Ship Channel above Morgans Point (north of aboveLat and west of westOfLng). If the OSM no-go pull fails, fallbackExcludeNamePatterns (the old industrial list) is used. Drains: unnamed ones are kept only when they open onto at least minOpenWaterMi of water or onto a tidal back lake. Passes: pin is passEdgeFt off the nearer bank toward the pass center. Offsets and the Morgans Point box are judgment calls.",
+    "_readme": "Spot finder filters (DJ, Dec 7). Channel edges: pins go on the lip ~30 ft outside the dredged cut; cuts narrower than minCutWidthFt are skipped (DJ: 100 ft); industrial channels are dropped by name pattern, and the Houston Ship Channel above Morgans Point (north of aboveLat and west of westOfLng) is dropped. Drains: unnamed ones are kept only when they open onto at least minOpenWaterMi of water or onto a tidal back lake. Passes: pin is passEdgeFt off the nearer bank toward the pass center. Offsets and the Morgans Point box are judgment calls.",
     "channel": {
       "lipOffsetFt": 30,
       "insideBelowWidthFt": 300,
       "minCutWidthFt": 100,
-      "noGoMi": 0.25,
       "excludeNamePatterns": [
-        "Turning Basin",
-        "Oil Dock",
-        "Todd Shipyard",
-        "Mooring Basin"
-      ],
-      "fallbackExcludeNamePatterns": [
         "Turning Basin",
         "Barbour",
         "Bayport",
@@ -294,8 +287,7 @@
         "Alcoa",
         "West Wye",
         "Brazosport",
-        "Oil Dock",
-        "Mooring Basin"
+        "Oil Dock"
       ],
       "shipChannelAboveMorgansPoint": {
         "aboveLat": 29.685,
