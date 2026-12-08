@@ -1528,7 +1528,26 @@
     });
     $('addpin').addEventListener('click', function () { if (state.placing) setPlacing(false); else openWhere(); });
     $('pincancel').addEventListener('click', function () { setPlacing(false); });
-    $('grab').addEventListener('click', function () { $('side').classList.toggle('open'); });
+    // Bottom panel on a phone (DJ, Dec 8): closed shows the handle and the day row only. A tap on the handle or a
+    // swipe up on the closed panel opens it; a swipe down on the handle closes it. The closed height is handed to the
+    // stylesheet (--sideh) so the map's bottom buttons sit on top of the panel, and the map is told its size changed.
+    var side = $('side');
+    function sideFit() {
+      if (!side.classList.contains('open') && getComputedStyle(side).position === 'absolute') side.parentNode.style.setProperty('--sideh', side.offsetHeight + 'px');
+      if (MAP) MAP.invalidateSize();
+    }
+    function sideSet(open) { side.classList.toggle('open', open); sideFit(); }
+    $('grab').addEventListener('click', function () { sideSet(!side.classList.contains('open')); });
+    var sy = null, sx = null, onGrab = false;
+    side.addEventListener('touchstart', function (e) { sy = e.touches[0].clientY; sx = e.touches[0].clientX; onGrab = !!e.target.closest('#grab'); }, { passive: true });
+    side.addEventListener('touchend', function (e) {
+      if (sy == null) return; var dy = e.changedTouches[0].clientY - sy, dx = e.changedTouches[0].clientX - sx; sy = null;
+      if (Math.abs(dy) < 40 || Math.abs(dy) < Math.abs(dx) * 1.5) return; // a sideways swipe scrolls the day row
+      if (dy < 0 && !side.classList.contains('open')) sideSet(true);
+      else if (dy > 0 && onGrab && side.classList.contains('open')) sideSet(false);
+    }, { passive: true });
+    if (window.ResizeObserver) new ResizeObserver(sideFit).observe(side);
+    sideFit();
     $('water').addEventListener('change', function () {
       var v = +$('water').value; if (!(v >= 40 && v <= 90)) return;
       var d = areaData(state.zone); if (!d) return;
