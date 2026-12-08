@@ -69,7 +69,8 @@ try {
       s = await scene(); await shot('4-fish1-zoom16');
       out.zoom16 = { pinsSeen: s.pins.filter((x) => x.t && x.seen).length, fishSeen: s.fish.filter((x) => x.seen).length };
       if (!s.fish.some((x) => x.seen)) flag('zoomed in on the #1 fish and the zone vanished');
-    } else flag('#1 has no fish at zoom 14');
+    } else if (pin1.score == null || pin1.score >= out.heatMin) flag('#1 has no fish at zoom 14');
+    else out.note = '#1 scores ' + pin1.score + ', under the cutoff: no glow expected';
   }
 } catch (e) { errors.push('gate: ' + e.message); }
 if (errors.length) fails.push('errors');
