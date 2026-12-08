@@ -8,10 +8,12 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+const P = createRequire(import.meta.url)('../site/js/engine.js');
 import {
   flowStats, currentEvents, dailyMeans, flounderRunStart,
-  localDate, localMidnightMs, nearestStations, nwsToHourly, coopsHilo, projectWater, round1, round2, parseRamps,
-  waterLevelOffset, pressureToHourly, openMeteoRows, frontLines, applyTideOffset, localStampToH
+  localDate, localMidnightMs, nearestStations, milesBetween, nwsToHourly, coopsHilo, projectWater, round1, round2, parseRamps,
+  waterLevelOffset, pressureToHourly, openMeteoRows, pickSpotGauges, crossesLand, frontLines, applyTideOffset, localStampToH
 } from './lib.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -298,6 +300,51 @@ async function main() {
     console.log(`past hours: ${n} areas`);
   } catch (e) {
     console.warn(`past hours: ${e.message}`);
+  }
+
+  // Tide gauge per spot (DJ, Dec 8): spots inside a lake or behind a pass read the gauge on their own water.
+  // Predictions for each extra gauge, with the zone's measured water-level offset applied the same way as the zone's tides.
+  out.tideGauges = {}; out.spotTide = {};
+  try {
+    const tg = config.tideGauges || {};
+    const readSpots = async (f, key) => { try { return JSON.parse(await readFile(resolve(ROOT, f), 'utf8'))[key] || []; } catch { return []; } };
+    // zone = nearest area center, the same rule as the page (app.js zoneOf) and the alert
+    const zoneOf = (s) => { let best = null, bd = Infinity; for (const z of config.areas) { const d = milesBetween([s.lat, s.lng], z.center); if (d < bd) { bd = d; best = z.id; } } return best; };
+    const spots = [...await readSpots('site/data/candidates.json', 'candidates'), ...await readSpots('site/data/spots.json', 'spots')]
+      .filter((s) => typeof s.lat === 'number' && typeof s.lng === 'number').map((s) => ({ ...s, area: zoneOf(s) }));
+    const zoneGauge = {};
+    Object.values(out.areas).forEach((a) => { if (a.sources.tides && a.tides && a.tides.length) zoneGauge[a.id] = a.sources.tides.station; });
+    let lines = null; try { lines = JSON.parse(await readFile(resolve(ROOT, 'site/data/shoreline.json'), 'utf8')).lines; } catch { console.warn('tide gauge per spot: no shoreline, straight-line nearest gauge'); }
+    // Enclosed = the engine's back-lake test: open water under 1.5 mi in all 16 directions.
+    // A spot whose saved fetch (finder, fetchMi) already shows 1.5+ mi of open water is never flagged: a bay-shore
+    // drain mouth measured from just inside the mouth must not read as a back lake (review, Dec 8).
+    const enclosed = (sp) => { if (Number(sp.fetchMi) >= 1.5) return false; const f = P.fetchByDir(sp.lat, sp.lng, lines, 15); return f.length === 16 && Math.max(...f) <= 1.5; };
+    const picks = pickSpotGauges(spots, zoneGauge, tideStations, { maxMi: tg.maxMi ?? 8, exclude: tg.exclude || [], lines, enclosed: lines ? enclosed : null });
+    // Check print: every spot within 3 mi of the Clear Lake gauge (DJ's example) and where its line to the gauge hits land.
+    const cl = tideStations.find((s) => String(s.id) === '8770933');
+    if (cl && lines) for (const sp of spots) { const mi = milesBetween([sp.lat, sp.lng], [cl.lat, cl.lng]); if (mi <= 3) { const x = crossesLand([sp.lat, sp.lng], [cl.lat, cl.lng], lines, { detail: true }); console.log(`  clear-lake check: ${sp.id} ${round1(mi)} mi -> ${picks[sp.id] ? picks[sp.id].id + (picks[sp.id].backWater ? ' (back water)' : '') : 'zone gauge'}; line ${x ? 'hits land ' + x.atMi + ' of ' + x.ofMi + ' mi at ' + x.lat.toFixed(4) + ',' + x.lng.toFixed(4) : 'clear'}`); } }
+    const fadeH = config.tideOffset && Number.isFinite(config.tideOffset.fadeHours) ? config.tideOffset.fadeHours : 48;
+    const raw = {};
+    for (const gid of [...new Set(Object.values(picks).filter((p) => p.id !== p.zoneId).map((p) => p.id))]) {
+      try { raw[gid] = await tidesFor(gid, startDate); } catch (e) { console.warn(`tide gauge ${gid}: ${e.message}`); }
+    }
+    let n = 0;
+    for (const [sid, p] of Object.entries(picks)) {
+      const sp = spots.find((s) => s.id === sid), a = out.areas[sp.area], same = p.id === p.zoneId, key = same ? sp.area : sp.area + '@' + p.id;
+      if (!same && (!raw[p.id] || !raw[p.id].length)) continue;
+      if (!same && !out.tideGauges[key]) {
+        // offset from the zone's water-level gauge (wind setup is bay-wide); table only when the zone has none
+        const st = tideStations.find((s) => String(s.id) === p.id) || {};
+        const tides = a.tideOffset ? applyTideOffset(raw[p.id], a.tideOffset.ft, a.tideOffset.atH, fadeH) : raw[p.id];
+        out.tideGauges[key] = { id: p.id, zone: sp.area, name: st.name || p.name || null, lat: st.lat ?? null, lng: st.lng ?? null, subordinate: st.type === 'S', tides, offsetFrom: a.tideOffset ? a.tideOffset.station : null };
+      }
+      out.spotTide[sid] = { key, zone: sp.area, id: p.id, name: p.name, miles: p.miles, zoneId: p.zoneId, zoneMiles: p.zoneMiles, backWater: !!p.backWater };
+      if (!same) n++;
+    }
+    const nb = Object.values(out.spotTide).filter((t) => t.backWater).length;
+    console.log(`tide gauge per spot: ${n} of ${spots.length} spots use a gauge other than their zone's (${Object.keys(out.tideGauges).length} zone-gauge pairs); ${nb} back-water spots with no gauge of their own`);
+  } catch (e) {
+    console.warn(`tide gauge per spot: ${e.message}`);
   }
 
   // Forecaster discussion (front check), one per NWS office whose grid the areas use (HGX for this coast).
