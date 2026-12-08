@@ -45,6 +45,13 @@ try {
   await shot('1-open');
   // Zoom in until the numbered pins show.
   await p.evaluate(() => { const m = window.__bpMap; m.setZoom(Math.max(12, m.getZoom())); }); await settle();
+  // Look at the best day and window of the next three days, so the screenshots show the glow when there is one.
+  const combos = await p.evaluate(() => { const o = []; [...document.querySelectorAll('#days [data-d]')].slice(0, 3).forEach((d) => [...document.querySelectorAll('#win button[data-w]')].filter((w) => w.dataset.w !== 'night').forEach((w) => o.push([d.dataset.d, w.dataset.w]))); return o; });
+  const pickCombo = async ([d, w]) => { await p.evaluate(([d2, w2]) => { const a = document.querySelector('#days [data-d="' + d2 + '"]'), b2 = document.querySelector('#win button[data-w="' + w2 + '"]'); if (a) a.click(); if (b2 && b2.offsetParent !== null) b2.click(); }, [d, w]); await settle(500);
+    return p.evaluate(() => Math.max(0, ...[...document.querySelectorAll('.spotpin [data-score]')].map((e) => +e.dataset.score))); };
+  let bestC = null, bestV = -1;
+  for (const c of combos) { const v = await pickCombo(c); if (v > bestV) { bestV = v; bestC = c; } }
+  if (bestC) { await pickCombo(bestC); out.view = { day: +bestC[0], window: bestC[1], topScore: bestV }; }
   let s = await scene();
   out.zoom12 = { pins: s.pins.filter((x) => x.t).length, fish: s.fish.length, windbox: s.windbox };
   if (!s.pins.some((x) => x.t)) fails.push('no numbered pins at zoom 12');
