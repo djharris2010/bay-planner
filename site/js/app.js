@@ -382,10 +382,10 @@
       (s.tide ? tideTag(s.tide, false) : '') + waterLevelLine(a) + riverLine(state.zone) + currentLine(state.zone) +
       (turns ? '<span class="notice num">Tides (' + esc(t ? t.stationName : '') + ', ft MLLW' + offNote + '): ' + turns + '</span>' : '<span class="notice">Tide not loaded for this zone, so tide is left out of the score.</span>') +
       skyLine(z, c) + frontLine(a, b) + gigLine(a, z);
-    // Bottom of the page (DJ, Dec 8): what the NWS forecasters wrote about fronts sits under a closed "Notes" line,
-    // and the go/stay line is a one-line footer. The fixed bait and species paragraphs are no longer shown.
+    // Bottom of the page (DJ, Dec 8): what the NWS forecasters wrote about fronts sits under a closed "Notes" line.
+    // No fixed text on the page (DJ: "if it's stagnant text, it needs to go"): the bait, species and go/stay
+    // paragraphs are no longer shown. Labels, units and live data stay.
     if ($('notesbody')) { var afdH = afdBlock(a); $('notesbody').innerHTML = afdH; $('notes').hidden = !afdH; }
-    if ($('gostay')) $('gostay').innerHTML = 'Go/stay: the <a href="https://forecast.weather.gov/shmrn.php?mz=' + z.marineZone.toLowerCase() + '" target="_blank" rel="noopener">NWS marine forecast ' + esc(z.marineZone) + '</a> wins over this page.';
     $('water').value = c && c.waterF != null ? Math.round(c.waterF) : '';
     $('waterlbl').textContent = 'Water temp (F), ' + z.name;
   }
@@ -435,7 +435,7 @@
     var g = P.gigNight(hrs, m.illum, off); if (!g) return '';
     var why = [(g.dark ? '' : 'moon ') + Math.round(g.illum * 100) + '% lit', (g.calm ? '' : 'wind ') + Math.round(g.windMph) + ' mph'];
     if (g.level != null) why.push(g.level ? 'water near the table' : 'water running high');
-    return '<span class="notice"><b>Gig night 20-23:</b> ' + (g.ok ? 'good, dark and calm' : 'poor') + ' (' + why.join(', ') + '). Flounder are easiest to see on dark, calm nights with the water not blown in.' +
+    return '<span class="notice"><b>Gig night 20-23:</b> ' + (g.ok ? 'good, dark and calm' : 'poor') + ' (' + why.join(', ') + ').' +
       (function () { var d = new Date(dayMs(state.day)); return P.seasonNote('flounder', d.getUTCMonth() + 1, d.getUTCDate(), state.zone) ? (/^sabine_/.test(state.zone || '') ? ' Closed season on at least one side of the state line (Louisiana Oct 15 to Nov 30, Texas Nov 1 to Dec 14).' : ' Closed season: none can be kept, so no gigging.') : ''; })() + '</span>';
   }
   // Front check: the computed front (wind shift + temperature drop) and the pressure jump behind it. What the NWS
@@ -446,7 +446,7 @@
     var checks = P.frontChecks(a.hourly || [], fs, a.past || []);
     checks.forEach(function (k) {
       var d = Math.floor(k.h / 24), dd = dayDate(d);
-      out += '<span class="front-tag">Front ~' + dd.label + ' ' + fmtH(k.h) + '</span><span class="notice">Computed from the wind shift and temperature drop. ' +
+      out += '<span class="front-tag">Front ~' + dd.label + ' ' + fmtH(k.h) + '</span><span class="notice">' +
         (k.confirmed == null ? 'No pressure data to check it.' : k.confirmed ? 'Pressure jumps ' + (k.riseHpa * 0.02953).toFixed(2) + ' inHg behind it, which backs it up.' : 'Pressure only moves ' + (k.riseHpa * 0.02953).toFixed(2) + ' inHg, so it may be weak.') + '</span>';
     });
     return out;
@@ -825,7 +825,7 @@
         (s.source === 'candidate' && s.depthNote ? (function () { var low = depthLowNote(s.area); return '<br><span class="meta depth-tag' + (s.depthMeasured && !low ? ' measured' : '') + '">Depth ' + esc(s.depthNote) + (s.depthSurvey && s.depthSurvey.uncM != null ? ' (&plusmn;' + (s.depthSurvey.uncM * 3.28084).toFixed(1) + ' ft)' : '') + (low ? '. Low confidence: ' + esc(low) : '') + '</span>'; })() : '') +
         (s.source === 'candidate' ? (open && s.basis ? '<br><span class="meta">Why here: ' + esc(s.basis) + '</span>' : '') +
           (open && s.sources ? '<br><span class="meta">Sources: ' + s.sources.map(function (x) { return esc(x.layer) + (x.date ? ' (' + esc(x.date) + ')' : ''); }).join('; ') + '</span>' : '') : '') +
-        (s.stations && s.stations.length > 1 ? '<br><span class="meta">Best side for this window: <b>' + esc(s.side || '') + ' edge</b> (' + s.stations.length + ' sides mapped; the pin moves when wind, water temp or front timing favors another side)</span>' : '') +
+        (s.stations && s.stations.length > 1 ? '<br><span class="meta">Best side for this window: <b>' + esc(s.side || '') + ' edge</b></span>' : '') +
         (nr ? '<br><span class="meta">Nearest public ramp: ' + esc(nr.ramp.name) + ' (' + nr.miles.toFixed(1) + ' mi straight line)</span>' : '') +
         (s.source === 'mine' && !(s.species && s.species.length) ? '<br><span class="alt">Species not set. Open this spot and tap Edit spot and species.</span>' : '') +
         (r.fits && r.fits.length > 1 && !(s.source === 'mine' && !(s.species && s.species.length)) ? '<br><span class="alt">' + (s.species && s.species.length ? 'Also holds ' : 'Also fits ') + r.fits.filter(function (k) { return k !== r.species; }).map(function (k) { return P.SPECIES[k].label.toLowerCase(); }).join(', ') + '.</span>' : '') + '</span>' +

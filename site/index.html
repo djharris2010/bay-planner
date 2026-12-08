@@ -90,7 +90,6 @@
           <button class="act alt-act" id="acctout" type="button" hidden>Sign out</button>
         </div>
       </div>
-      <p class="notice">Spots you drop are saved in this browser. Export the file and send it to Claude to make them permanent (or commit it as <code>site/data/spots.json</code>).</p>
       <div class="row">
         <button class="act" id="export" type="button">Export spots</button>
         <label class="act alt-act" for="import">Import spots</label><input id="import" type="file" accept="application/json" hidden>
@@ -110,7 +109,6 @@
 
     <details class="more-panel">
       <summary>Catch log</summary>
-      <p class="notice">Log each trip, skunks included. The ranking learns from it a little at a time (at most 15% per spot type). The conditions at the spot are saved with each entry. Stored in this browser, and on your account when signed in.</p>
       <p class="notice">To log a catch: tap <b>+ Log a catch</b> on the map, or <b>+ Log a catch here</b> on a spot card.</p>
       <div class="row"><button class="act alt-act" id="lcsv" type="button">Export CSV</button></div>
       <ol class="catches" id="lcatches"></ol>
@@ -122,9 +120,6 @@
       <div class="honest" id="pills"></div>
       <div id="stations"></div>
     </details>
-
-    <p class="notice">Advisory only. The NWS marine forecast wins on go/stay. Spots are not promises; unmarked pipelines, shell and shallows are real hazards. Check TPWD regulations before keeping fish.</p>
-    <p class="notice" id="gostay"></p>
   </aside>
 </main>
 
