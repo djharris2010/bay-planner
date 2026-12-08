@@ -42,7 +42,16 @@ async function main() {
       let tidal = { lines: [], names: [], rings: [] }, tidalFailed = false;
       try {
         const wq = `[out:json][timeout:180];(way["natural"="water"](${s},${w},${n},${e});relation["natural"="water"](${s},${w},${n},${e}););out geom;`;
-        tidal = tidalWaterLines((await overpass(wq, 'tidal water')).elements, lines);
+        const wels = (await overpass(wq, 'tidal water')).elements;
+        tidal = tidalWaterLines(wels, lines);
+        if (REGION === 'sabine') { // TEMP DIAG (PR 63)
+          const { shoreIndex, distToShoreMi } = await import('./lib.mjs');
+          const ci = shoreIndex(lines);
+          console.log('DIAG coast: ' + JSON.stringify(lines.map((l) => [l.length, l[0], l[l.length - 1]])));
+          const rows = wels.map((el) => { const parts = el.type === 'way' ? [el.geometry || []] : (el.members || []).filter((m) => m.geometry).map((m) => m.geometry); const pts = parts.flat(); let dmin = Infinity; for (let k = 0; k < pts.length; k += Math.max(1, Math.floor(pts.length / 200))) dmin = Math.min(dmin, distToShoreMi(ci, pts[k].lat, pts[k].lon)); return [el.type, el.id, (el.tags || {}).name || '-', (el.tags || {}).water || '-', parts.length, pts.length, dmin === Infinity ? 'far' : dmin.toFixed(2)]; }).filter((r) => r[5] > 40).sort((x, y) => y[5] - x[5]).slice(0, 60);
+          console.log('DIAG water: ' + JSON.stringify(rows));
+          console.log('DIAG kept: ' + JSON.stringify(tidal.names) + ' rings ' + tidal.rings.length);
+        }
         console.log(`shoreline: ${tidal.lines.length} tidal back-lake edges added (${tidal.names.slice(0, 40).join(', ')})`);
       } catch (err) { tidalFailed = true; console.warn(`shoreline: tidal water fetch failed (${err.message}); coastline only`); }
       // Incomplete or stale this run (back lakes missing, or a last good copy was used): keep last week's shoreline if

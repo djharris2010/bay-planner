@@ -64,7 +64,7 @@ jobs:
           key: pip-rasterio-v1
       - name: Shoreline + spot generator, every region (always rebuilt on a PR, drop guard off)
         id: spots
-        run: node collector/spots-all.mjs --force --no-guard
+        run: rm -f .cache/sabine/shoreline*.json; node collector/spots-all.mjs --force --no-guard  # TEMP rm (PR 63 diag)
       - name: Save this PR's OpenStreetMap answers (PR-scoped; only when they changed)
         id: ckey
         if: always()
