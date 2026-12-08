@@ -21,7 +21,9 @@ async function fetchOverpass(q, tag, rounds = 4) {
       try {
         const r = await fetch(url, { method: 'POST', body: new URLSearchParams({ data: q }), headers: { 'User-Agent': 'bay-planner (https://github.com/djharris2010/bay-planner)' } });
         if (!r.ok) throw new Error(`HTTP ${r.status} from ${new URL(url).host}`);
-        const j = await r.json();
+        let j;
+        if (typeof r.text !== 'function') j = await r.json();
+        else { const txt = await r.text(); try { j = JSON.parse(txt); } catch { throw new Error(`not JSON from ${new URL(url).host}: ${txt.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160)}`); } }
         // Overpass reports a server-side timeout or memory abort as a "remark" with HTTP 200 and partial elements.
         if (j && typeof j.remark === 'string' && /runtime error|timed out|out of memory/i.test(j.remark)) throw new Error(`Overpass ${j.remark.slice(0, 120)}`);
         return j;

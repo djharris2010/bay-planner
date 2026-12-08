@@ -239,7 +239,7 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
     // boxes: a region-wide pull kept timing out (Dec 7). Pick, check the new pins, re-pick until every kept pin was checked.
     const depthCache = new Map();
     const depthMemo = async (lat, lng) => { const k = lat + ',' + lng; if (!depthCache.has(k)) depthCache.set(k, await depthAt(enc, lat, lng)); return depthCache.get(k); };
-    const NOGO_Q = (bb) => `way["landuse"~"^(industrial|port)$"](${bb});relation["landuse"~"^(industrial|port)$"](${bb});way["industrial"="port"](${bb});way["waterway"="dock"](${bb});way["man_made"="quay"](${bb});`;
+    const NOGO_Q = (bb) => `way["landuse"~"^(industrial|port)$"](${bb});way["industrial"="port"](${bb});way["waterway"="dock"](${bb});way["man_made"="quay"](${bb});`;
     let ng = null, checked = new Set(), els = [], seen = new Set(), picked = null, nogoErr = null;
     const t0 = Date.now(), PAD = 0.012; // ~0.8 mi box around each vertex, so 0.25 mi checks and big polygons are covered
     const pick = async (ng) => {
@@ -278,10 +278,10 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
       const todo = picked.picks.filter((c) => !checked.has(c.vlat + ',' + c.vlng));
       if (!todo.length || nogoErr) break;
       try {
-        for (let i = 0; i < todo.length; i += 25) {
+        for (let i = 0; i < todo.length; i += 10) {
           if (Date.now() - t0 > 240000) throw new Error('no-go pull over its 4-min budget');
-          const q = todo.slice(i, i + 25).map((c) => NOGO_Q(`${c.vlat - PAD},${c.vlng - PAD},${c.vlat + PAD},${c.vlng + PAD}`)).join('');
-          const j = await overpass(`[out:json][timeout:60];(${q});out tags geom;`, 'nogo', { rounds: 2 });
+          const q = todo.slice(i, i + 10).map((c) => NOGO_Q(`${c.vlat - PAD},${c.vlng - PAD},${c.vlat + PAD},${c.vlng + PAD}`)).join('');
+          const j = await overpass(`[out:json][timeout:90];(${q});out tags geom;`, 'nogo', { rounds: 2 });
           for (const el of j.elements || []) { const k = el.type + el.id; if (!seen.has(k)) { seen.add(k); els.push(el); } }
         }
         todo.forEach((c) => checked.add(c.vlat + ',' + c.vlng));
