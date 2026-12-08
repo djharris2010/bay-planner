@@ -119,7 +119,7 @@
     var who = st.email ? esc(st.email) : 'your account';
     var hb = $('acctbtn'); hb.classList.toggle('on', on);
     hb.textContent = on ? (st.email ? st.email.split('@')[0] : 'Signed in') + ' \u2713' : 'Sign in';
-    $('acctmsg').innerHTML = st.state === 'signedout' ? (st.error ? esc(st.error) + ' ' : '') + 'Sign in to keep your spots, thumbs and results on every device. Without signing in, everything stays in this browser.'
+    $('acctmsg').innerHTML = st.state === 'signedout' ? (st.error ? esc(st.error) : '')
       : st.state === 'syncing' ? 'Signed in as ' + who + '. Syncing...'
       : st.state === 'synced' ? 'Signed in as ' + who + '. Synced ' + esc(hhmm(st.at)) + (st.pushed ? ' (' + st.pushed + ' sent)' : '') + '.'
       : st.state === 'error' ? 'Signed in as ' + who + '. Not synced: ' + esc(st.error || 'unknown error') + '. Changes stay in this browser until it works.' : '';
@@ -165,7 +165,7 @@
     var ids = {}; fileSpots.forEach(function (s) { ids[s.id] = true; });
     var mineSpots = mine.filter(function (s) { return hasLL(s) && !ids[s.id]; }).map(function (s) { return Object.assign({}, s, { source: 'mine' }); });
     mineSpots.forEach(function (s) { ids[s.id] = true; });
-    // Generated candidates (spec step 5): shown as suggestions; a thumbs-down hides one.
+    // Spots the finder generated; a thumbs-down hides one (thumbs never change a score).
     var cands = (CANDS_FILE.candidates || []).filter(function (s) { return hasLL(s) && !ids[s.id] && verdictOf(s.id) !== 'down'; })
       .map(function (s) { return Object.assign({ origin: 'candidate', status: 'unverified' }, s, { source: 'candidate' }); });
     SPOTS = fileSpots.concat(mineSpots, cands).map(function (s) { s.area = zoneOf(s.lat, s.lng); s.passMi = passMiOf(s); var fb = fetchFor(s); if (fb) s.fetchByDir = fb; return s; });
@@ -352,7 +352,7 @@
   }
   function renderDays() {
     var b = built[state.zone];
-    if (!b) { $('days').innerHTML = ''; $('daynote').textContent = ''; return; }
+    if (!b) { $('days').innerHTML = ''; return; }
     var rain = (areaData(state.zone) || {}).rain || [], ds = dayScores(state.zone);
     $('days').innerHTML = b.days.map(function (d, i) {
       var s = d.summary, m = dayDate(i), r = rain[i] || {};
@@ -365,7 +365,6 @@
         (i >= FIRM_FROM && i < PLAN_DAYS ? '<span class="firm-tag" title="Wind forecasts firm up over the next day or two; tides are exact.">Firming up</span>' : '') +
         (s.frontToday ? '<span class="front-tag">Front passes</span>' : '') + tideTag(s.tide, true) + '</button>';
     }).join('');
-    $('daynote').textContent = 'Big number = day score for this zone (0-10, best hour of its top 5 spots). Days 1-5 are the plan (4-5 still firming up); 6-7 are dimmed outlook. Highlighted days have two highs and two lows.';
   }
 
   function renderSummary() {
@@ -481,17 +480,9 @@
     });
   }
 
-  // Learning: trip-log results plus your verdicts on suggestions (thumbs up counts like a fish, thumbs down like nothing),
-  // per spot type and species. typeBias turns that into a 0.85-1.15 multiplier.
-  function learnLog() {
-    var extra = [];
-    Object.keys(feedback).forEach(function (id) {
-      var s = SPOTS.filter(function (x) { return x.id === id; })[0] || (CANDS_FILE.candidates || []).filter(function (x) { return x.id === id; })[0];
-      if (!s) return;
-      feedback[id].forEach(function (e) { if (e.verdict) extra.push({ spotType: s.type, species: e.species === 'both' ? null : e.species, result: e.verdict === 'up' ? 1 : 0 }); });
-    });
-    return log.concat(extra);
-  }
+  // Learning: only fished-it results and logged catches teach the score (DJ, Dec 8). Thumbs only hide or keep a pin.
+  // typeBias turns the log into a 0.85-1.15 multiplier per spot type and species.
+  function learnLog() { return log; }
   // Species a spot ranks for: your picks on your spots (main species first), habitat fit on suggestions,
   // every species on an older spot of yours saved before species picks existed.
   function speciesFor(s, waterF) {
@@ -811,12 +802,12 @@
 
   function renderSpots(list) {
     if (!SPOTS.length) {
-      $('spots').innerHTML = '<p class="empty">No spots yet. Tap <b>+ Drop a spot</b>, then tap the map where you fish. Each spot is ranked for the day, time and species you pick, using the conditions of the zone it sits in.</p>';
+      $('spots').innerHTML = '';
       return;
     }
     if (!list.length) {
       var sp = cfg.species === 'both' ? null : P.SPECIES[cfg.species];
-      $('spots').innerHTML = '<p class="empty">No spots in this map view' + (sp ? ' fit ' + esc(sp.label.toLowerCase()) + '. Spots come from mapped reefs, grass, channel edges, drain mouths and passes' : '') + '. Zoom out, pan, or pick another species.</p>';
+      $('spots').innerHTML = '<p class="empty">0 ' + (sp ? esc(sp.label.toLowerCase()) + ' ' : '') + 'spots in this map view.</p>';
       return;
     }
     $('spots').innerHTML = list.slice(0, TOP_N).map(function (r, i) {
@@ -844,7 +835,7 @@
     }).join('');
   }
 
-  // Feedback on any suggestion: a quick verdict, or a result after fishing it. Results also feed the trip-log learning.
+  // Feedback on any suggestion: a thumbs verdict (hides or keeps the pin only), or a result after fishing it (teaches the score).
   function fbControls(s) {
     var v = verdictOf(s.id), n = (feedback[s.id] || []).filter(function (e) { return e.result != null; }).length;
     var b = function (attr, label, on) { return '<span role="button" tabindex="0" class="fb' + (on ? ' on' : '') + '" ' + attr + '>' + label + '</span>'; };
@@ -915,11 +906,10 @@
     if (snap && e.sideFished) e.sideVsWind = P.sideVsWind(e.sideFished, snap.windFromDeg, snap.windMph); // forecast wind; measured.mjs adds the gauge one
     return e;
   }
-  // Rule names saved on catches: wind-blown (8-15 mph, side the wind blows onto), windward-reef (reef face into the
-  // wind, lee face dim backup), sheltered (above 15 mph), tide (drain mouths; passes/narrows name no compass side),
-  // patch-side (the reef/grass side the score picked). Since the 8-15 mph wind side was retired (DJ, Dec 8), new
-  // catches no longer get wind-blown or windward-reef; passes and narrows with a saved flow direction name a side.
-  function sideRule(sd) { return sd.tide ? 'tide' : sd.sheltered ? 'sheltered' : sd.windward ? 'windward-reef' : sd.patch ? 'patch-side' : 'wind-blown'; }
+  // Rule names saved on catches: sheltered (above 15 mph), tide (drain mouths, and passes/narrows with a saved flow
+  // direction), patch-side (the reef/grass side the score picked). Older catches may carry the retired wind-blown or
+  // windward-reef names.
+  function sideRule(sd) { return sd.tide ? 'tide' : sd.sheltered ? 'sheltered' : 'patch-side'; }
   function sideRecord(sd, fished) {
     var o = { sideRule: sideRule(sd), sideSuggested: sd.deg != null ? P.dirName(sd.deg) : null, sideSuggestedDeg: sd.deg != null ? Math.round(sd.deg) : null,
       sideBackup: sd.dimDeg != null ? P.dirName(sd.dimDeg) : null };
@@ -962,7 +952,7 @@
   function renderLog() {
     var m = log.filter(function (e) { return cfg.species === 'both' || !e.species || e.species === cfg.species; });
     var hits = m.filter(function (e) { return e.result >= 1; }).length, fish = m.reduce(function (n, e) { return n + (e.count || 0); }, 0);
-    $('lsum').textContent = m.length ? m.length + ' trips logged, ' + hits + ' with fish' + (fish ? ', ' + fish + ' fish' : '') + '.' : 'No trips logged yet. Rankings use the model alone.';
+    $('lsum').textContent = m.length ? m.length + ' trips logged, ' + hits + ' with fish' + (fish ? ', ' + fish + ' fish' : '') + '.' : '';
     var rows = log.slice().sort(function (a, b) { return String(b.fishedAt || b.at).localeCompare(String(a.fishedAt || a.at)); }).slice(0, 15);
     $('lcatches').innerHTML = rows.map(function (e) {
       var c = e.conditions, mc = e.measured, sp = P.SPECIES[e.species] ? P.SPECIES[e.species].label : (e.species || 'Any');
@@ -1134,7 +1124,7 @@
     });
     RAMPS.forEach(function (r) {
       L.marker([r.lat, r.lng], { icon: L.divIcon({ className: 'launchpin', html: '<span>&#9650;</span>', iconSize: [16, 16] }) })
-        .bindPopup('<b>' + esc(r.name) + '</b>' + (r.note ? '<br>' + esc(r.note) : '') + (r.address ? '<br>' + esc(r.address) : '') + '<br><i>Public access (TPWD list). Confirm it is a usable ramp and open.</i>')
+        .bindPopup('<b>' + esc(r.name) + '</b>' + (r.note ? '<br>' + esc(r.note) : '') + (r.address ? '<br>' + esc(r.address) : ''))
         .addTo(LAY.ramps);
     });
     // Ramps only when zoomed in (DJ, Dec 7): zoomed out they outnumbered the fishing pins.
@@ -1212,7 +1202,7 @@
     return null;
   }
   var HOT = []; // hot results this render
-  // Fish marker: a small white fish, drawn on the glow where bait stacks.
+  // Fish marker: a small white fish, drawn on the glow on the side the rules pick.
   var FISH_SVG = '<svg width="22" height="14" viewBox="-11 -7 22 14" aria-hidden="true"><path d="M-9 0 C-4 -6.5 3 -6.5 6 0 C3 6.5 -4 6.5 -9 0Z M6 0 L10.5 -5 L10.5 5Z" fill="#fff" stroke="#0b171c" stroke-width="1.2" stroke-linejoin="round"/><circle cx="-4.5" cy="-1.2" r="1.2" fill="#0b171c"/></svg>';
   function renderHeat(list) {
     if (!MAP || !LAY.heat) return;
@@ -1228,8 +1218,8 @@
     // For the browser check that a catch saves the same side the glow shows (test/sync-browser.mjs).
     window.__bpSides = { day: state.day, win: state.win, sides: {}, at: P.WINDOWS[state.win] ? new Date(dayMs(state.day) + (P.WINDOWS[state.win][0] + 1 - utcOffsetH()) * 3600000).toISOString() : null };
     HOT.forEach(function (r) { var sd = fishSide(r); if (sd) window.__bpSides.sides[r.spot.id] = sideRecord(sd); });
-    // Each zone is the structure the spot was scored on (thin outline), and a glow along the stretch of it the wind
-    // blows onto, where bait stacks (DJ, Dec 8: "potential fish location", colored on the same 70-90+ scale as the key).
+    // Each zone is the structure the spot was scored on (thin outline), and a glow along the stretch on the side
+    // fishSide picks (DJ, Dec 8: "potential fish location", colored on the same 70-90+ scale as the key).
     // A fish marks the middle of the glow. No usable outline: an oval glow just off the pin on that side.
     var zm = MAP.getZoom();
     var glowW = zm >= 13 ? 30 : zm >= 11 ? 22 : 14, core = zm >= 11 ? 5 : 3, thin = zm >= 11 ? 2 : 1.5;

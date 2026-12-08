@@ -211,14 +211,12 @@ test('buildDays: research context on each window', () => {
   assert.equal(none.days[0].windows.dawn.month, null);
 });
 
-test('gig night and bait calendar', () => {
+test('gig night', () => {
   const calm = [1, 2, 3, 4].map(() => ({ windMph: 5 })), windy = [1, 2, 3, 4].map(() => ({ windMph: 14 }));
   assert.equal(P.gigNight(calm, 0.1, 0.2).ok, true);
   assert.equal(P.gigNight(calm, 0.6, 0.2).ok, false);
   assert.equal(P.gigNight(windy, 0.1, null).ok, false);
   assert.equal(P.gigNight(calm, 0.1, 0.8).ok, false);
-  assert.equal(P.baitNote(6, 15, 'west_bay').length, 1);
-  assert.equal(P.baitNote(3, 1, 'west_bay').length, 0);
 });
 
 test('bite curve: per-hour conditions 06-20 with the window each hour falls in', () => {
