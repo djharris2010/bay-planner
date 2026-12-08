@@ -602,5 +602,6 @@ export function openBayWithin(lat, lng, lines, { mi = 1, fetchMi = 0.5, dirs = 4
     }
     frontier = next;
   }
-  return null;
+  // Ran out of search budget with water still to walk: unknown, so keep the spot (never drop on a budget limit).
+  return frontier.length ? mi : null;
 }

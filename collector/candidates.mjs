@@ -282,7 +282,6 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
     try {
       const j = await overpass(`[out:json][timeout:180];way["waterway"~"^(river|stream|canal|tidal_channel)$"](${s},${w},${n},${e});out tags geom;`, 'drains');
       const mouths = waterwayMouths(j.elements, idx, 0.1).sort((a, b) => (b.name ? 1 : 0) - (a.name ? 1 : 0) || (a.kind === 'canal') - (b.kind === 'canal'));
-      const dstat = { unnamed: 0 }, DRAIN_MIN_OPEN_MI = ((cfg.finderFilters && cfg.finderFilters.drain) || {}).minOpenWaterMi || 0.3;
       sources.osm_waterways = { label: 'OpenStreetMap waterways (mouths at the bay shoreline)', url: 'https://www.openstreetmap.org', features: mouths.length, year: 'weekly' };
       const kept = [], perZone = {};
       for (const m of mouths) {
@@ -293,8 +292,11 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
         if (f0[mx] < 0.2) continue; // inland pond or ditch end
         const lat = m.lat + (0.05 / 69) * Math.cos(r), lng = m.lng + (0.05 / (69 * Math.cos((m.lat * Math.PI) / 180))) * Math.sin(r);
         const f16 = P.fetchByDir(lat, lng, shore, 15); if (inGulf(f16)) continue;
-        // Option 3, softer version (DJ, Dec 7): unnamed drains only when they open onto real water or a tidal back lake.
-        if (!m.name && Math.max(...f16) < DRAIN_MIN_OPEN_MI && !(WATER && inLake(WATER, lat, lng))) { dstat.unnamed++; continue; }
+        // One open-water rule for every drain, named or not (DJ, Dec 8): bay water within OPEN_BAY.mi, tested below.
+        // It replaces the old 0.3 mi test for unnamed drains and wins over "named drains are always kept".
+        // Unnamed ones that fail are skipped here so they do not use up a grid cell's slots; named ones are tested and
+        // reported in the drop list where the spots are thinned.
+        if (!m.name && openBayWithin(lat, lng, shore, { ...OPEN_BAY, isBay: WATER ? (la, ln) => inLake(WATER, la, ln) : null }) == null) continue;
         perZone[cellOf(m.lat, m.lng)] = (perZone[cellOf(m.lat, m.lng)] || 0) + 1; kept.push(m);
         const d = enc.length ? await depthAt(enc, lat, lng) : null, b = bottomFor(lat, lng);
         // Heat-zone shape (DJ, Dec 7): the last 0.3 mi of the bayou or creek, plus the banks right at its mouth.
@@ -305,7 +307,6 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
           basis: `${m.name || 'Unnamed ' + m.kind.replace('_', ' ')} (OSM ${m.kind}) reaches the bay here; ` + (d ? `NOAA chart band ${ftR(d.atM)} ft` : 'no chart depth (placeholder 1-3 ft)') + '; ' + (b ? `chart bottom ${b.natsur} ${round1(b.mi)} mi away` : 'no charted bottom within 1 mi'),
           sources: [{ layer: 'OpenStreetMap waterways', date: 'weekly' }].concat(d ? [{ layer: `NOAA ENC ${d.chart} Depth_Area`, date: 'current' }] : []).concat(b ? [{ layer: 'NOAA ENC seabed soundings', date: 'current' }] : []) });
       }
-      console.log(`drains: ${dstat.unnamed} unnamed drains on small water skipped`);
     } catch (e) { problems.push(`Drain mouths: ${e.message}`); }
     // One pass candidate at a point. srcLayer/srcNote say where the point came from (OSM strait or DJ's hand list).
     const passes = [];
