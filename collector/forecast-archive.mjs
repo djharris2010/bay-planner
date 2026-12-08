@@ -9,7 +9,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { prepareSpots, scoreBest, ALERT_SPECIES } from './alert.mjs';
+import { prepareSpots, scoreBest, zoneBuilds, ALERT_SPECIES } from './alert.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const P = createRequire(import.meta.url)('../site/js/engine.js');
@@ -39,8 +39,7 @@ export function slimForecast({ config, data, candidates = [], shoreLines = null,
       days: []
     };
     if (d.hourly) {
-      const built = P.buildDays({ hourly: d.hourly, tides: d.tides || [], waterF: d.waterF || [null] },
-        { boat, fishingWindow: config.fishingWindow, startDate: data.startDate, center: a.center, utcOffsetH: off, zone: a.id, riverHigh: (data.rivers || []).some((r) => (r.zones || []).includes(a.id) && r.pct != null && r.pct >= 90), flounderRun: d.flounderRun || null });
+      const zb = zoneBuilds({ config, data, a, off, boat }), built = zb.zone;
       const zoneSpots = prep ? prep.spots.filter((s) => s.area === a.id) : [];
       built.days.forEach((day, di) => {
         const row = { d: di, windAvg: r1(day.summary.windAvgMph), boat: day.summary.boat, hiF: day.summary.hiF, loF: day.summary.loF };
@@ -49,7 +48,7 @@ export function slimForecast({ config, data, candidates = [], shoreLines = null,
           for (const s of zoneSpots) {
             let top = null;
             for (const win of Object.keys(P.WINDOWS)) {
-              const c = day.windows[win];
+              const c = zb.dayFor(s, di).windows[win];
               if (!c || c.waterF == null) continue;
               for (const sp of ALERT_SPECIES) {
                 if (!P.fitsSpecies(s, sp, c.waterF)) continue;

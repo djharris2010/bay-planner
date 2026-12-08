@@ -235,6 +235,25 @@ export function pressureToHourly(om, startMs, nHours) {
   return out;
 }
 
+/* ---------- Open-Meteo past hours (front detection) ----------
+ * om: one location's response with hourly time (unix s), temperature_2m (F), wind_speed_10m (mph), wind_direction_10m,
+ * cloud_cover (%), pressure_msl. Returns rows on the engine's hour grid, keyed by hour from startMs (negative = before
+ * local midnight of day 0), for hours >= -hoursBack and < untilH. */
+export function openMeteoRows(om, startMs, hoursBack, untilH) {
+  const rows = new Map();
+  const H = om && om.hourly;
+  if (!H || !H.time) return rows;
+  H.time.forEach((ts, i) => {
+    const h = Math.round((ts * 1000 - startMs) / 3600000);
+    if (h < -hoursBack || h >= untilH) return;
+    const w = H.wind_speed_10m && H.wind_speed_10m[i], dir = H.wind_direction_10m && H.wind_direction_10m[i], t = H.temperature_2m && H.temperature_2m[i];
+    if (w == null || dir == null || t == null) return;
+    const c = H.cloud_cover && H.cloud_cover[i], p = H.pressure_msl && H.pressure_msl[i];
+    rows.set(h, { h, windMph: round1(w), gustMph: null, windFrom: round1(dir), airF: round1(t), cloud: c == null ? 0.5 : round2(c / 100), pressure: p == null ? null : round1(p), known: true, past: true });
+  });
+  return rows;
+}
+
 /* ---------- NWS Area Forecast Discussion: lines about fronts ---------- */
 export function frontLines(text, max = 4) {
   if (!text) return [];
@@ -616,4 +635,70 @@ export function openBayWithin(lat, lng, lines, { mi = 1, fetchMi = 0.5, dirs = 4
   }
   // Ran out of search budget with water still to walk: unknown, so keep the spot (never drop on a budget limit).
   return frontier.length ? mi : null;
+}
+
+/* ---------- Tide gauge per spot (DJ, Dec 8) ----------
+ * Each spot reads the tide at the nearest NOAA prediction gauge it can see over open water, so the pick follows which
+ * side of a restriction the pin is on: pins inside Clear Lake get Clear Lake 8770933, a bay-shore pin at Seabrook does
+ * not (the line to that gauge crosses land). Gulf-side gauges are never picked (config exclude list plus names that
+ * say Gulf or Pleasure Pier). A spot that sees no gauge over water (a back lake or bayou with no gauge of its own) keeps
+ * its zone's gauge (never one across land); if its water is enclosed (options.enclosed) it is flagged backWater: its times likely run early.
+ * spots: [{id, area, lat, lng}]; zoneGauge: {area: stationId}; stations: CO-OPS tidepredictions [{id, name, lat, lng}];
+ * lines: shoreline polylines [[lat, lng], ...]. Returns {spotId: {id, name, miles, zoneId, zoneMiles, backWater}} for
+ * spots whose gauge differs from their zone's or that are backWater. */
+export function crossesLand(a, b, lines, { skipAMi = 0.05, skipBMi = 0.5, detail = false } = {}) {
+  const lat0 = (a[0] + b[0]) / 2, kx = 69.17 * Math.cos((lat0 * Math.PI) / 180), ky = 69.05;
+  const P = (p) => [(p[1] - a[1]) * kx, (p[0] - a[0]) * ky];
+  const [bx, by] = P(b), len = Math.hypot(bx, by);
+  if (len === 0) return false;
+  const minX = Math.min(0, bx), maxX = Math.max(0, bx), minY = Math.min(0, by), maxY = Math.max(0, by);
+  for (const l of lines || []) {
+    if (l._bb === undefined) { let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (const q of l) { x0 = Math.min(x0, q[1]); x1 = Math.max(x1, q[1]); y0 = Math.min(y0, q[0]); y1 = Math.max(y1, q[0]); } Object.defineProperty(l, '_bb', { value: [x0, x1, y0, y1] }); }
+    const [lx0, lx1, ly0, ly1] = l._bb;
+    if (lx1 < Math.min(a[1], b[1]) || lx0 > Math.max(a[1], b[1]) || ly1 < Math.min(a[0], b[0]) || ly0 > Math.max(a[0], b[0])) continue;
+    for (let i = 0; i < l.length - 1; i++) {
+      const [cx, cy] = P(l[i]), [dx, dy] = P(l[i + 1]);
+      if (Math.max(cx, dx) < minX || Math.min(cx, dx) > maxX || Math.max(cy, dy) < minY || Math.min(cy, dy) > maxY) continue;
+      const den = bx * (dy - cy) - by * (dx - cx);
+      if (den === 0) continue;
+      const t = (cx * (dy - cy) - cy * (dx - cx)) / den, u = (cx * by - cy * bx) / den;
+      if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+      const along = t * len;
+      // pin sits just off the bank; gauges sit on piers, in marinas or up short canals off the water they measure
+      if (along < skipAMi || along > len - skipBMi) continue;
+      return detail ? { atMi: Math.round(along * 100) / 100, ofMi: Math.round(len * 100) / 100, lat: a[0] + (b[0] - a[0]) * t, lng: a[1] + (b[1] - a[1]) * t } : true;
+    }
+  }
+  return false;
+}
+export function pickSpotGauges(spots, zoneGauge, stations, { maxMi = 8, backNearMi = 3, exclude = [], excludeNames = /gulf|pleasure pier/i, lines = null, enclosed = null } = {}) {
+  const ex = new Set(exclude.map(String));
+  const ok = stations.filter((s) => !ex.has(String(s.id)) && !excludeNames.test(s.name || ''));
+  const byId = new Map(stations.map((s) => [String(s.id), s]));
+  const out = {};
+  for (const sp of spots) {
+    if (sp.lat == null || sp.lng == null) continue;
+    const zid = zoneGauge[sp.area];
+    if (!zid) continue;
+    const near = ok.map((s) => ({ s, mi: milesBetween([sp.lat, sp.lng], [s.lat, s.lng]) })).filter((x) => x.mi <= maxMi).sort((x, y) => x.mi - y.mi);
+    const best = lines ? near.find((x) => !crossesLand([sp.lat, sp.lng], [x.s.lat, x.s.lng], lines)) : near[0];
+    const z = byId.get(String(zid)), zoneMiles = z ? round1(milesBetween([sp.lat, sp.lng], [z.lat, z.lng])) : null;
+    if (!best) {
+      // No gauge seen over water: always the zone's gauge (never one across land; review, Dec 8). Flag "likely runs
+      // early" only for truly enclosed water (back lake or bayou: open water under 1.5 mi in every direction), not
+      // for open-bay pins that merely sit behind a reef, spoil island or point.
+      // An enclosed back lake or bayou reads the nearest gauge within backNearMi (3 mi): the water it drains into,
+      // e.g. Taylor Lake and Robinson Bayou pins read Clear Lake 8770933 (the only case where a gauge across a shoreline
+      // is used). Else its zone's gauge. Either way it carries the "likely runs early" flag.
+      if (lines && enclosed && enclosed(sp)) {
+        const nb = near.find((x) => x.mi <= backNearMi);
+        out[sp.id] = nb ? { id: String(nb.s.id), name: nb.s.name, miles: round1(nb.mi), zoneId: String(zid), zoneMiles, backWater: true }
+          : { id: String(zid), name: z ? z.name : null, miles: zoneMiles, zoneId: String(zid), zoneMiles, backWater: true };
+      }
+      continue;
+    }
+    if (String(best.s.id) === String(zid)) continue;
+    out[sp.id] = { id: String(best.s.id), name: best.s.name, miles: round1(best.mi), zoneId: String(zid), zoneMiles, backWater: false };
+  }
+  return out;
 }
