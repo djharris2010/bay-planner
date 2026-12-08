@@ -216,11 +216,12 @@
   }
 
   /* ---------- alerts: stale data, Esri fallback, Esri key expiry ---------- */
-  var ESRI_FAILED = false, STALE_H = 2.5, KEY_WARN_DAYS = 30;
+  var ESRI_FAILED = false, STALE_H = 2.5, STALE_NIGHT_H = 5.5, KEY_WARN_DAYS = 30; // refresh is every 4 h 21:00-06:00
+  function staleLimitH() { var h = Number(new Intl.DateTimeFormat('en-US', { timeZone: CONFIG.timeZone, hourCycle: 'h23', hour: 'numeric' }).format(new Date())); return h >= 21 || h < 6 ? STALE_NIGHT_H : STALE_H; }
   function renderAlerts() {
     var out = [], m = CONFIG.map || {};
     var age = DATA.generatedAt ? (Date.now() - Date.parse(DATA.generatedAt)) / 3600000 : null;
-    if (age != null && age > STALE_H) out.push('<b>Old data:</b> conditions were pulled ' + esc(hhmm(DATA.generatedAt)) + ', ' + (age < 48 ? Math.round(age) + ' hours' : Math.round(age / 24) + ' days') + ' ago' + (navigator.onLine === false ? ' (you are offline; this is the saved copy)' : ' (the hourly update has not landed)') + '. Wind, tide and front calls may be off.');
+    if (age != null && age > staleLimitH()) out.push('<b>Old data:</b> conditions were pulled ' + esc(hhmm(DATA.generatedAt)) + ', ' + (age < 48 ? Math.round(age) + ' hours' : Math.round(age / 24) + ' days') + ' ago' + (navigator.onLine === false ? ' (you are offline; this is the saved copy)' : ' (the hourly update has not landed)') + '. Wind, tide and front calls may be off.');
     if (ESRI_FAILED) out.push('<b>Esri imagery did not load,</b> so the map switched layers. The Esri key may have expired or hit its limit; check it in the ArcGIS dashboard.');
     if (m.esriApiKey && m.esriKeyExpires) {
       var days = Math.floor((Date.parse(m.esriKeyExpires + 'T00:00:00') - Date.now()) / 86400000);

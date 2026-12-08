@@ -4,14 +4,17 @@
 import { readFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 const url = process.argv[2];
-const STALE_H = 3, KEY_DAYS = 30;
+const STALE_H = 3, STALE_NIGHT_H = 5.5, KEY_DAYS = 30; // overnight runs are 4 h apart (pages.yml cron)
+// 21:00-06:00 Central the refresh runs every 4 hours, so allow the longer gap then.
+export const overnight = (now) => { const h = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hourCycle: 'h23', hour: 'numeric' }).format(new Date(now))); return h >= 21 || h < 6; };
 const repo = process.env.GITHUB_REPOSITORY;
 const gh = (args, input) => execFileSync('gh', args, { input, encoding: 'utf8' });
 
 export function problems(generatedAt, now, keyExpires) {
   const out = [];
   const age = generatedAt ? (now - Date.parse(generatedAt)) / 3600000 : Infinity;
-  if (!(age <= STALE_H)) out.push(`Live data is ${isFinite(age) ? age.toFixed(1) + ' hours' : 'missing or unreadable'} old (limit ${STALE_H} h). Check the latest "Collect and deploy" run.`);
+  const lim = overnight(now) ? STALE_NIGHT_H : STALE_H;
+  if (!(age <= lim)) out.push(`Live data is ${isFinite(age) ? age.toFixed(1) + ' hours' : 'missing or unreadable'} old (limit ${lim} h). Check the latest "Collect and deploy" run.`);
   if (keyExpires) {
     const days = Math.floor((Date.parse(keyExpires + 'T00:00:00Z') - now) / 86400000);
     if (days <= KEY_DAYS) out.push(`Esri API key ${days < 0 ? 'expired' : `expires in ${days} days`} (${keyExpires}). Make a new key and update map.esriApiKey and map.esriKeyExpires in site/config.json.`);
