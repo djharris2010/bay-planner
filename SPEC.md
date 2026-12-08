@@ -89,7 +89,7 @@ Blend where sources are interchangeable, take the authoritative source where one
 | Front timing | Computed wind shift and temp drop, backed by a 3 hPa pressure rise, plus front lines from the NWS HGX discussion | Same |
 | River inflow | USGS Water Data OGC API: flow, percentile, 7-day trend. Display only | Score weight, if the trip log supports it |
 | Pass currents | NOAA CO-OPS current predictions: Bolivar Roads, Galveston Causeway, Matagorda Entrance. None exist for San Luis Pass. Display only | Same |
-| Shoreline and fetch | OSM coastline plus tidal back lakes, weekly; 16 rays per spot | Same |
+| Shoreline and fetch | OSM coastline plus tidal back lakes, weekly; 16 rays per spot. Sabine: the coastline stops at the beach, so the lake, rivers and marsh join as whole water areas, up to 4 hops (config regions[].shoreline, PR 63) | Same |
 | Sun, moon | Computed (NOAA solar equations, mean synodic month). Display only | Solunar as a small GUESS weight |
 
 The marine text forecast for Galveston Bay is NWS zone GMZ335; Matagorda Bay is GMZ330. For go/stay decisions, NWS marine wind overrides consumer apps when they disagree. Whether San Luis Pass falls under GMZ335 is unverified.

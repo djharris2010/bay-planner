@@ -424,7 +424,10 @@ export function gridCell(lat, lng, mi) {
 // shoreline treats them as inland. Keep water areas of at least minAcres whose edge comes within nearMi of the coastline,
 // then (second hop) of an already kept lake, so a bayou chain off a back lake comes along. Inland ponds stay out.
 // elements: Overpass `out geom` ways and relations; coast: [[lat, lng], ...] lines. Returns { lines, names }.
-export function tidalWaterLines(elements, coast, { minAcres = 10, nearMi = 0.15, hops = 2 } = {}) {
+// wholeRelations (Sabine, PR 63): a multipolygon's outer members join or stay out together. Without it each member
+// is its own ring and needs its own hop, so a lake drawn in 21 pieces (Sabine Lake) only gets the pieces within two
+// hops of the coastline, and the rivers and bayous past its far shore never connect.
+export function tidalWaterLines(elements, coast, { minAcres = 10, nearMi = 0.15, hops = 2, wholeRelations = false } = {}) {
   const rings = [];
   for (const e of elements || []) {
     const name = (e.tags && e.tags.name) || null, wt = (e.tags && e.tags.water) || '';
@@ -432,7 +435,7 @@ export function tidalWaterLines(elements, coast, { minAcres = 10, nearMi = 0.15,
     // Judged by name for reservoirs: OSM tags tidal Moses Lake water=reservoir (it has a tide gate), so the tag alone can't decide.
     if (/^(basin|pond|wastewater|lagoon_treatment|reflecting_pool)$/.test(wt) || /reservoir|evaporation|treatment|detention/i.test(name || '') ) continue;
     if (e.type === 'way' && e.geometry && e.geometry.length > 3) rings.push({ name, pts: e.geometry.map((g) => [g.lat, g.lon]) });
-    if (e.type === 'relation') for (const m of e.members || []) if (m.role !== 'inner' && m.geometry && m.geometry.length > 1) rings.push({ name, pts: m.geometry.map((g) => [g.lat, g.lon]), part: true });
+    if (e.type === 'relation') for (const m of e.members || []) if (m.role !== 'inner' && m.geometry && m.geometry.length > 1) rings.push({ name, pts: m.geometry.map((g) => [g.lat, g.lon]), part: true, rel: e.id });
   }
   const big = rings.filter((r) => r.part || ringArea(r.pts) >= minAcres * 4046.86);
   let ref = shoreIndex(coast); const kept = new Set();
@@ -444,6 +447,7 @@ export function tidalWaterLines(elements, coast, { minAcres = 10, nearMi = 0.15,
       for (let k = 0; k < r.pts.length; k += step) if (distToShoreMi(ref, r.pts[k][0], r.pts[k][1]) <= nearMi) { add.push(i); break; }
     });
     if (!add.length) break;
+    if (wholeRelations) { const rels = new Set(add.map((i) => big[i].rel).filter((r) => r != null)); big.forEach((r, i) => { if (rels.has(r.rel) && !kept.has(i) && !add.includes(i)) add.push(i); }); }
     add.forEach((i) => kept.add(i));
     ref = shoreIndex(coast.concat([...kept].map((i) => big[i].pts)));
   }
@@ -462,7 +466,7 @@ export function regionConfig(cfg, id) {
   const regions = regionsOf(cfg), r = regions.find((x) => x.id === id);
   if (!r) throw new Error(`unknown region "${id}" (config.regions: ${regions.map((x) => x.id).join(', ')})`);
   const first = regions[0].id;
-  return { ...cfg, region: { ...cfg.region, id: r.id, name: r.name, bounds: r.bounds }, areas: cfg.areas.filter((a) => (a.region || first) === r.id), allAreas: cfg.areas };
+  return { ...cfg, region: { ...cfg.region, id: r.id, name: r.name, bounds: r.bounds, shoreline: r.shoreline || null }, areas: cfg.areas.filter((a) => (a.region || first) === r.id), allAreas: cfg.areas };
 }
 // Which region keeps a spot when region boxes overlap: the region of the nearest zone among the regions whose box holds
 // the spot (all regions when none does). The same answer whichever region built it, so no spot is kept twice or lost.

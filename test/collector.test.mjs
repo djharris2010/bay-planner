@@ -302,6 +302,19 @@ test('tidal back lakes: water areas touching the coastline join the shoreline, i
   assert.deepEqual(r.names.sort(), ['Clear Lake', 'Moses Lake', 'Taylor Lake']);
 });
 
+test('tidal water, wholeRelations (Sabine): a lake drawn in pieces joins whole, so rivers past its far shore connect', async () => {
+  const { tidalWaterLines } = await import('../collector/lib.mjs');
+  const coast = [[[29.70, -93.90], [29.70, -93.87], [29.70, -93.84]]];
+  const line = (pts) => pts.map(([lat, lon]) => ({ lat, lon }));
+  // Lake relation in 4 chained pieces running north from the coast; a river area touches only the last piece.
+  const lake = { type: 'relation', id: 1, tags: { name: 'Sabine Lake', water: 'lake' }, members: [0, 1, 2, 3].map((k) => ({ role: 'outer', geometry: line([[29.701 + k * 0.05, -93.87], [29.75 + k * 0.05, -93.87]]) })) };
+  const river = { type: 'relation', id: 2, tags: { water: 'river' }, members: [{ role: 'outer', geometry: line([[29.901, -93.87], [29.95, -93.87]]) }] };
+  assert.deepEqual(tidalWaterLines([lake, river], coast).rings.length, 2); // per piece: 2 hops reach pieces 1-2 only
+  assert.deepEqual(tidalWaterLines([lake, river], coast, { hops: 4, wholeRelations: true }).rings.length, 5);
+  const cfg = JSON.parse(readFileSync(new URL('../site/config.json', import.meta.url), 'utf8'));
+  assert.equal(cfg.regions.find((r) => r.id === 'sabine').shoreline.wholeRelations, true);
+});
+
 test('spot alert: threshold and lookahead from config (DJ, Dec 8: on at 90, 5 days)', async () => {
   const { alertMin, alertDays } = await import('../collector/alert.mjs');
   const cfg = JSON.parse(readFileSync(new URL('../site/config.json', import.meta.url), 'utf8'));

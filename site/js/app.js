@@ -124,6 +124,13 @@
       : st.state === 'error' ? 'Signed in as ' + who + '. Not synced: ' + esc(st.error || 'unknown error') + '. Changes stay in this browser until it works.' : '';
   }
 
+  // Regions whose depth sources disagree (config regions[].depthConfidence, Sabine: Fable review Dec 8) get a
+  // low-confidence note on every spot card's depth line. Zones that name no region belong to the first one.
+  function depthLowNote(areaId) {
+    var regs = CONFIG.regions || [], a = zoneById[areaId]; if (!a || !regs.length) return null;
+    var r = regs.filter(function (x) { return x.id === (a.region || regs[0].id); })[0];
+    return r && r.depthConfidence && r.depthConfidence.level === 'low' ? r.depthConfidence.note : null;
+  }
   // Zone list, grouped by region once there is more than one (coast expansion Phase 1). Zones that name no region
   // belong to the first one, as in collector/lib.mjs regionConfig.
   function zoneOptions() {
@@ -776,7 +783,7 @@
         '<span class="rank ' + r.species + '">' + (i + 1) + '</span>' +
         '<span><h3>' + esc(s.name) + '</h3><span class="meta">' + (cfg.species === 'both' ? '<b>' + P.SPECIES[r.species].label + '</b> &middot; ' : '') + esc(zoneById[s.area].name) + ' &middot; ' + P.TYPE_LABEL[s.type] + ' &middot; ' + s.depthShallowFt + '-' + s.depthDeepFt + ' ft</span>' +
         (function () { var dt = new Date(dayMs(state.day)), sn = P.seasonNote(r.species, dt.getUTCMonth() + 1, dt.getUTCDate(), r.spot.area); return sn ? '<br><span class="meta season-tag">' + esc(sn) + '</span>' : ''; })() +
-        (s.source === 'candidate' && s.depthNote ? '<br><span class="meta depth-tag' + (s.depthMeasured ? ' measured' : '') + '">Depth ' + esc(s.depthNote) + (s.depthSurvey && s.depthSurvey.uncM != null ? ' (&plusmn;' + (s.depthSurvey.uncM * 3.28084).toFixed(1) + ' ft)' : '') + '</span>' : '') +
+        (s.source === 'candidate' && s.depthNote ? (function () { var low = depthLowNote(s.area); return '<br><span class="meta depth-tag' + (s.depthMeasured && !low ? ' measured' : '') + '">Depth ' + esc(s.depthNote) + (s.depthSurvey && s.depthSurvey.uncM != null ? ' (&plusmn;' + (s.depthSurvey.uncM * 3.28084).toFixed(1) + ' ft)' : '') + (low ? '. Low confidence: ' + esc(low) : '') + '</span>'; })() : '') +
         (s.source === 'candidate' ? '<br><span class="meta cand-tag">Suggested, unverified' + (open && s.basis ? ': ' + esc(s.basis) : '') + '</span>' +
           (open && s.sources ? '<br><span class="meta">Sources: ' + s.sources.map(function (x) { return esc(x.layer) + (x.date ? ' (' + esc(x.date) + ')' : ''); }).join('; ') + '</span>' : '') : '') +
         (s.stations && s.stations.length > 1 ? '<br><span class="meta">Best side for this window: <b>' + esc(s.side || '') + ' edge</b> (' + s.stations.length + ' sides mapped; the pin moves when wind, water temp or front timing favors another side)</span>' : '') +
