@@ -7,7 +7,7 @@ const cands = JSON.parse(readFileSync(process.argv[3] || 'site/data/candidates.j
 const byId = new Map(cands.map((c) => [c.id, c]));
 const zoneName = (id) => (data.areas[id] && data.areas[id].name) || id;
 const zoneGauge = (id) => { const t = data.areas[id] && data.areas[id].sources && data.areas[id].sources.tides; return t ? `${t.stationName || ''} ${t.station}`.trim() : '?'; };
-const rows = Object.entries(data.spotTide || {}).map(([id, t]) => ({ id, t, s: byId.get(id) || { name: id, area: (data.tideGauges[t.key] || {}).zone } }));
+const rows = Object.entries(data.spotTide || {}).map(([id, t]) => ({ id, t, s: { ...(byId.get(id) || { name: id }), area: t.zone } }));
 const changed = rows.filter((r) => r.t.id !== r.t.zoneId), back = rows.filter((r) => r.t.backWater);
 const L = [`## Tide gauge per spot`, '', `${changed.length} of ${cands.length} spots read a gauge other than their zone's; ${back.length} back-water spots have no gauge of their own (flagged "likely runs early").`, ''];
 const byType = {}; back.forEach((r) => { byType[r.s.type || '?'] = (byType[r.s.type || '?'] || 0) + 1; });

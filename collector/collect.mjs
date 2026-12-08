@@ -12,7 +12,7 @@ import { createRequire } from 'node:module';
 const P = createRequire(import.meta.url)('../site/js/engine.js');
 import {
   flowStats, currentEvents, dailyMeans, flounderRunStart,
-  localDate, localMidnightMs, nearestStations, nwsToHourly, coopsHilo, projectWater, round1, round2, parseRamps,
+  localDate, localMidnightMs, nearestStations, milesBetween, nwsToHourly, coopsHilo, projectWater, round1, round2, parseRamps,
   waterLevelOffset, pressureToHourly, openMeteoRows, pickSpotGauges, frontLines, applyTideOffset, localStampToH
 } from './lib.mjs';
 
@@ -308,7 +308,10 @@ async function main() {
   try {
     const tg = config.tideGauges || {};
     const readSpots = async (f, key) => { try { return JSON.parse(await readFile(resolve(ROOT, f), 'utf8'))[key] || []; } catch { return []; } };
-    const spots = [...await readSpots('site/data/candidates.json', 'candidates'), ...await readSpots('site/data/spots.json', 'spots')];
+    // zone = nearest area center, the same rule as the page (app.js zoneOf) and the alert
+    const zoneOf = (s) => { let best = null, bd = Infinity; for (const z of config.areas) { const d = milesBetween([s.lat, s.lng], z.center); if (d < bd) { bd = d; best = z.id; } } return best; };
+    const spots = [...await readSpots('site/data/candidates.json', 'candidates'), ...await readSpots('site/data/spots.json', 'spots')]
+      .filter((s) => typeof s.lat === 'number' && typeof s.lng === 'number').map((s) => ({ ...s, area: zoneOf(s) }));
     const zoneGauge = {};
     Object.values(out.areas).forEach((a) => { if (a.sources.tides && a.tides && a.tides.length) zoneGauge[a.id] = a.sources.tides.station; });
     let lines = null; try { lines = JSON.parse(await readFile(resolve(ROOT, 'site/data/shoreline.json'), 'utf8')).lines; } catch { console.warn('tide gauge per spot: no shoreline, straight-line nearest gauge'); }
@@ -330,7 +333,7 @@ async function main() {
         const tides = a.tideOffset ? applyTideOffset(raw[p.id], a.tideOffset.ft, a.tideOffset.atH, fadeH) : raw[p.id];
         out.tideGauges[key] = { id: p.id, zone: sp.area, name: st.name || p.name || null, lat: st.lat ?? null, lng: st.lng ?? null, subordinate: st.type === 'S', tides, offsetFrom: a.tideOffset ? a.tideOffset.station : null };
       }
-      out.spotTide[sid] = { key, id: p.id, name: p.name, miles: p.miles, zoneId: p.zoneId, zoneMiles: p.zoneMiles, backWater: !!p.backWater };
+      out.spotTide[sid] = { key, zone: sp.area, id: p.id, name: p.name, miles: p.miles, zoneId: p.zoneId, zoneMiles: p.zoneMiles, backWater: !!p.backWater };
       if (!same) n++;
     }
     const nb = Object.values(out.spotTide).filter((t) => t.backWater).length;
