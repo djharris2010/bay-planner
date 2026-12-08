@@ -33,7 +33,7 @@ jobs:
       pages: write
       id-token: write
     env:
-      CANDIDATES_VERSION: v19t  # bump to force a full spot rebuild of every region (was the candidates-vNN cache key)
+      CANDIDATES_VERSION: v19   # bump to force a full spot rebuild of every region (was the candidates-vNN cache key)
       SHORELINE_VERSION: v5     # bump to force a shoreline refetch (was the shoreline-vN cache key)
       FINDER_VERSION: v18       # a bump turns off the drop guard once; left at v18 for the Phase 1 rebuild (candidates v19) so an OSM outage on deploy cannot blank the upper region
     steps:
@@ -54,10 +54,10 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: .cache
-          key: bp-cache-v1-none
-          restore-keys: bp-cache-v1-
+          key: bp-cache-v2-none
+          restore-keys: bp-cache-v2-
       # One-time carry-over from the old per-region caches (Dec 8), so the switch costs no rebuild and keeps the last
-      # good OSM answers. Only runs while no bp-cache-v1 exists; safe to delete after Dec 21.
+      # good OSM answers. Only runs while no bp-cache-v2 exists; safe to delete after Dec 21.
       - if: steps.restore.outputs.cache-matched-key == ''
         uses: actions/cache/restore@v4
         with:
@@ -98,6 +98,13 @@ jobs:
           path: .cache/mid/osm
           key: osm-v1-mid-none
           restore-keys: osm-v1-mid-
+      - name: Stamp the carried-over files with the versions their old cache keys named
+        if: steps.restore.outputs.cache-matched-key == ''
+        run: |
+          for d in .cache/*/; do
+            [ -f "$d/candidates.json" ] && [ ! -f "$d/candidates.version" ] && echo "$CANDIDATES_VERSION" > "$d/candidates.version"
+            [ -f "$d/shoreline.json" ] && [ ! -f "$d/shoreline.version" ] && echo "$SHORELINE_VERSION" > "$d/shoreline.version"
+          done; ls .cache/*/*.version 2>/dev/null || true
       - name: Python package cache (rasterio, used only on a spot rebuild)
         uses: actions/cache/restore@v4
         with:
@@ -109,7 +116,7 @@ jobs:
       - name: Cache key for the weekly files (changes only when a file changed)
         id: ckey
         if: always()
-        run: echo "k=bp-cache-v1-$(find .cache -type f -printf '%P %s %T@\n' | sort | sha256sum | cut -c1-20)" >> "$GITHUB_OUTPUT"
+        run: echo "k=bp-cache-v2-$(find .cache -type f -printf '%P %s %T@\n' | sort | sha256sum | cut -c1-20)" >> "$GITHUB_OUTPUT"
       - name: Save the weekly files (only when they changed)
         if: always() && steps.ckey.outputs.k != steps.restore.outputs.cache-matched-key
         continue-on-error: true
