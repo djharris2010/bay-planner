@@ -600,7 +600,7 @@
     ]
   },
   "rivers": {
-    "_note": "USGS stream gauges (discharge, ft3/s) nearest each river mouth that report live. Zones = where that river's water reaches. Display only, except in the Sabine zones, where a gauge at or above its 90th percentile of the past year sets the fresh-water flag (rule SB1, research pt 5), The Mission and Aransas gauges on Copano are display only: rule AR5 waits for DJ's pick of a flow floor, because these small, flashy rivers pass a 90th-percentile test on small rises.",
+    "_note": "USGS stream gauges (discharge, ft3/s) nearest each river mouth that report live. Zones = where that river's water reaches. Display only, except where a gauge sets the fresh-water flag. Sabine and Neches: at or above the 90th percentile of the past year (rule SB1, research pt 5). Mission River (rule AR5): small, flashy rivers pass a percentile test on small rises, so the flag uses the state's large seasonal pulse trigger (TCEQ environmental flow standards, 30 TAC 298.380(c)(16); seasons Jan-Mar, Apr-Jun, Jul-Sep, Oct-Dec per 298.355) in highCfs, and holds for that pulse's duration (highHoldDays) after the last daily mean at or above it. Aransas River has no state standard (not a 298.380 measurement point), so flag false = display only.",
     "gauges": [
       {
         "id": "08067000",
@@ -675,7 +675,9 @@
         "name": "Mission Rv at Refugio",
         "zones": [
           "copano"
-        ]
+        ],
+        "highCfs": [450, 1560, 420, 410],
+        "highHoldDays": [15, 18, 12, 14]
       },
       {
         "id": "08189700",
@@ -683,7 +685,8 @@
         "name": "Aransas Rv nr Skidmore",
         "zones": [
           "copano"
-        ]
+        ],
+        "flag": false
       }
     ]
   },

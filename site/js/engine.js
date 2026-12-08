@@ -738,9 +738,10 @@
       if (mo >= 6 && mo <= 8 && c.zone === 'sabine_pass' && (type === 'cut' || type === 'structure')) add('species', 1.1, 'Summer: the Sabine trout bite moves to the ship channel and jetties.');
     }
     if (c.zone && ARANSAS_ZONES.indexOf(c.zone) >= 0 && species === 'trout') {
-      // AR5 (Copano trout fresh flag from the Mission and Aransas gauges) is NOT scored yet: these rivers are small and flashy,
-      // so the 90th-percentile test used at Sabine fires on small rises. It waits for DJ's pick of a flow floor per gauge
-      // (Fable review, Dec 8). The gauges show on the page only. AR1 (live sonde salinity) also waits for DJ's pick.
+      // AR5 Copano fresh flag (Mission River at or above the state's large seasonal pulse trigger, held for that pulse's
+      // duration; see config rivers._note): Copano turns fresher and trout usually ease off (NERR profile; one guide, low
+      // weight). Trout only; the other Aransas zones are left alone. AR1 (live sonde salinity) waits for DJ's pick.
+      if (c.zone === 'copano' && c.riverHigh) add('species', 0.9, 'Mission River pulse: Copano turns fresher and trout usually ease off.');
       // AR6 summer: mid-bay reefs (one guide, Watkins Jun 2025; unproven, low weight). Open flats are left alone (cautious).
       if (mo >= 6 && mo <= 8 && midBay(spot)) add('species', 1.05, 'Summer: Rockport trout move to mid-bay reefs (one guide, unproven).');
     }
@@ -1048,8 +1049,19 @@
     return { bright: bright ? bright.map(toLL) : null, dim: dim ? dim.map(toLL) : null, fish: toLL(fish), onEdge: !!bright };
   }
 
+  // Fresh-water flag for a zone from the river gauges on it. A gauge with seasonal floors (config highCfs) uses the
+  // collector's fresh field (floor reached, held for the pulse duration); flag:false gauges are display only; the rest
+  // use the 90th percentile of the past year (Sabine SB1).
+  function riverHigh(rivers, zone) {
+    return (rivers || []).some(function (r) {
+      if ((r.zones || []).indexOf(zone) < 0 || r.flag === false) return false;
+      if (r.highCfs) return r.fresh === true;
+      return r.pct != null && r.pct >= 90;
+    });
+  }
+
   return {
-    fetchByDir, zoneGlow, frontChecks, sunTimes, moonPhase, moonAltitude, NIGHT, gigNight, research, adjustFactor, catchResult, catchCsv, sideVsWind, speciesFit, fitsSpecies, FIT_MIN, seasonNote,
+    riverHigh, fetchByDir, zoneGlow, frontChecks, sunTimes, moonPhase, moonAltitude, NIGHT, gigNight, research, adjustFactor, catchResult, catchCsv, sideVsWind, speciesFit, fitsSpecies, FIT_MIN, seasonNote,
     DEFAULT_CONFIG, FACTOR_LABELS, TYPE_LABEL, WINDOWS, SPECIES, SPECIES_LIST,
     detectFronts, tideAt, tideDay, buildDays, boatStatus, boatBorderline, typeBias,
     scoreSpot, rankSpots, dirName, vecMeanDeg, angDiff

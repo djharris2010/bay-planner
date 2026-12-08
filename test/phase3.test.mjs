@@ -1,10 +1,10 @@
 // Coast expansion Phase 3 (research pt 6, Fable code review Dec 8): Aransas region, summer mid-bay reefs (AR6), R8 extended
-// to the Aransas zones (flat penalty trout only), R6 kept Phase 1 only, AR5 not scored yet, Aransas Pass as a Gulf pass.
+// to the Aransas zones (flat penalty trout only), R6 kept Phase 1 only, AR5 Mission River pulse flag, Aransas Pass as a Gulf pass.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
-import { regionConfig, spotRegion } from '../collector/lib.mjs';
+import { regionConfig, spotRegion, freshFlag } from '../collector/lib.mjs';
 import { LAYERS, outerRings } from '../collector/candidates.mjs';
 const require = createRequire(import.meta.url);
 const P = require('../site/js/engine.js');
@@ -35,10 +35,42 @@ test('config: Aransas zones in the aransas region, GMZ236, Mission/Aransas gauge
   for (const k of ['oyster_copano', 'oyster_aransas_2023', 'seagrass_aransas_2023']) assert.ok(LAYERS.some((L) => L.key === k), k);
 });
 
-test('AR5 is not scored yet (waits for a flow floor): a high Copano river changes nothing', () => {
+test('AR5: a Copano fresh flag lowers trout only, in Copano only', () => {
   const hi = Object.assign({}, cond, { riverHigh: true, zone: 'copano' });
-  for (const sp of ['trout', 'redfish', 'drum']) assert.doesNotMatch(notes(P.research(reef, hi, sp)), /River/);
-  assert.deepEqual(P.research(reef, hi, 'trout').notes, P.research(reef, Object.assign({}, hi, { riverHigh: false }), 'trout').notes);
+  assert.match(notes(P.research(reef, hi, 'trout')), /Mission River pulse/);
+  for (const sp of ['redfish', 'drum']) assert.doesNotMatch(notes(P.research(reef, hi, sp)), /Mission River/);
+  assert.doesNotMatch(notes(P.research(reef, Object.assign({}, hi, { zone: 'aransas_bay' }), 'trout')), /Mission River/);
+  assert.doesNotMatch(notes(P.research(reef, Object.assign({}, hi, { riverHigh: false }), 'trout')), /Mission River/);
+});
+
+test('AR5 config: Mission carries the TCEQ seasonal large-pulse triggers, Aransas is display only', () => {
+  const g = cfg.rivers.gauges, m = g.find((x) => x.id === '08189500'), a = g.find((x) => x.id === '08189700');
+  assert.deepEqual(m.highCfs, [450, 1560, 420, 410]);
+  assert.deepEqual(m.highHoldDays, [15, 18, 12, 14]);
+  assert.equal(a.flag, false);
+  assert.equal(a.highCfs, undefined);
+});
+
+test('riverHigh: floors for Mission, flag false for Aransas, 90th percentile elsewhere', () => {
+  const m = { zones: ['copano'], highCfs: [450, 1560, 420, 410], pct: 99, fresh: false };
+  const a = { zones: ['copano'], flag: false, pct: 99 };
+  assert.equal(P.riverHigh([m, a], 'copano'), false); // percentile alone never flags Copano
+  assert.equal(P.riverHigh([Object.assign({}, m, { fresh: true }), a], 'copano'), true);
+  assert.equal(P.riverHigh([{ zones: ['sabine_north'], pct: 90 }], 'sabine_north'), true); // SB1 unchanged
+  assert.equal(P.riverHigh([{ zones: ['sabine_north'], pct: 89 }], 'sabine_north'), false);
+  assert.equal(P.riverHigh(null, 'copano'), false);
+});
+
+test('freshFlag: seasonal floor now, hold after a pulse, off after the hold', () => {
+  const g = { highCfs: [450, 1560, 420, 410], highHoldDays: [15, 18, 12, 14] };
+  assert.equal(freshFlag(g, [], 500, '2026-12-08T10:00:00Z').fresh, true); // Oct-Dec floor 410
+  assert.equal(freshFlag(g, [], 500, '2026-05-08T10:00:00Z').fresh, false); // Apr-Jun floor 1560
+  const pulse = [{ t: '2026-11-28', v: 900 }, { t: '2026-11-29', v: 300 }];
+  const r = freshFlag(g, pulse, 40, '2026-12-08T10:00:00Z');
+  assert.equal(r.fresh, true); assert.equal(r.lastHighAt, '2026-11-28'); assert.equal(r.ageDays, 10); // 10 <= 14 fall hold
+  assert.equal(freshFlag(g, pulse, 40, '2026-12-20T10:00:00Z').fresh, false); // 22 days > 14
+  assert.equal(freshFlag(g, [{ t: '2026-12-01', v: 400 }], 40, '2026-12-08T10:00:00Z').fresh, false); // below floor
+  assert.equal(freshFlag({}, pulse, 40, '2026-12-08T10:00:00Z'), null); // gauges without floors
 });
 
 test('AR6: summer trout on mid-bay reefs in the Aransas zones only', () => {

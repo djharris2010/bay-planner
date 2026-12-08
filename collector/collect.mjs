@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 const P = createRequire(import.meta.url)('../site/js/engine.js');
 import {
-  flowStats, currentEvents, dailyMeans, flounderRunStart,
+  flowStats, freshFlag, currentEvents, dailyMeans, flounderRunStart,
   localDate, localMidnightMs, nearestStations, milesBetween, nwsToHourly, coopsHilo, projectWater, round1, round2, parseRamps,
   waterLevelOffset, pressureToHourly, openMeteoRows, pickSpotGauges, crossesLand, salinity24h, frontLines, applyTideOffset, localStampToH, localStampAgeH
 } from './lib.mjs';
@@ -422,8 +422,9 @@ async function main() {
         if (best && best.dt < 86400000) weekAgo = best.v;
       }
       const st = flowStats(days.map((x) => x.v), cfs, weekAgo);
-      out.rivers.push({ ...g, cfs, at, ...st, source: `https://waterdata.usgs.gov/monitoring-location/USGS-${g.id}/` });
-      console.log(`river ${g.river}: ${cfs} cfs at ${at}, ${st.pct}th pct of ${st.days} days, ${st.trend}`);
+      const fr = freshFlag(g, days, cfs, at);
+      out.rivers.push({ ...g, cfs, at, ...st, ...(fr || {}), source: `https://waterdata.usgs.gov/monitoring-location/USGS-${g.id}/` });
+      console.log(`river ${g.river}: ${cfs} cfs at ${at}, ${st.pct}th pct of ${st.days} days, ${st.trend}` + (fr ? `; fresh ${fr.fresh} (floor ${fr.floorCfs}, last at/above ${fr.lastHighAt || 'none in a year'})` : ''));
     } catch (e) {
       console.warn(`river ${g.river} (${g.id}): ${e.message}`);
     }

@@ -193,7 +193,7 @@
       var d = DATA.areas && DATA.areas[a.id];
       built[a.id] = d && d.hourly ? P.buildDays({ hourly: d.hourly, past: d.past || [], tides: d.tides || [], waterF: d.waterF || [null] }, {
         boat: cfg.boat, fishingWindow: CONFIG.fishingWindow,
-        startDate: DATA.startDate, center: a.center, utcOffsetH: off, zone: a.id, riverHigh: (DATA.rivers || []).some(function (r) { return (r.zones || []).indexOf(a.id) >= 0 && r.pct != null && r.pct >= 90; }), flounderRun: d.flounderRun || null, liveSalinity: d.salinity || null
+        startDate: DATA.startDate, center: a.center, utcOffsetH: off, zone: a.id, riverHigh: P.riverHigh(DATA.rivers, a.id), flounderRun: d.flounderRun || null, liveSalinity: d.salinity || null
       }) : null;
     });
     // Tide gauge per spot (DJ, Dec 8): the zone's weather with the tides of the gauge on the spot's own water.
@@ -201,7 +201,7 @@
       var g = DATA.tideGauges[k], z = zoneById[g.zone], d = DATA.areas && DATA.areas[g.zone];
       built[k] = z && d && d.hourly ? P.buildDays({ hourly: d.hourly, past: d.past || [], tides: g.tides || [], waterF: d.waterF || [null] }, {
         boat: cfg.boat, fishingWindow: CONFIG.fishingWindow,
-        startDate: DATA.startDate, center: z.center, utcOffsetH: off, zone: g.zone, riverHigh: (DATA.rivers || []).some(function (r) { return (r.zones || []).indexOf(g.zone) >= 0 && r.pct != null && r.pct >= 90; }), flounderRun: d.flounderRun || null, liveSalinity: d.salinity || null
+        startDate: DATA.startDate, center: z.center, utcOffsetH: off, zone: g.zone, riverHigh: P.riverHigh(DATA.rivers, g.zone), flounderRun: d.flounderRun || null, liveSalinity: d.salinity || null
       }) : null;
     });
   }
@@ -411,14 +411,15 @@
       }).join(' &middot; ') + '</span>';
     }).join('');
   }
-  // River flow into this zone (USGS gauges). Display only, not in the score.
+  // River flow into this zone (USGS gauges). Scored only through the fresh-water flag (P.riverHigh: Sabine SB1, Copano AR5).
   function riverLine(zoneId) {
     var rs = (DATA.rivers || []).filter(function (r) { return (r.zones || []).indexOf(zoneId) >= 0; });
     if (!rs.length) return '';
     return '<span class="notice num"><b>River flow:</b> ' + rs.map(function (r) {
-      var hi = r.pct != null && r.pct >= 90, lo = r.pct != null && r.pct <= 10;
+      var hi = r.highCfs ? r.fresh === true : r.pct != null && r.pct >= 90, lo = r.pct != null && r.pct <= 10;
+      var pulse = r.highCfs && r.fresh && !r.highNow && r.lastHighAt ? ', pulse over ' + Math.round(r.floorCfs).toLocaleString('en-US') + ' cfs ' + r.ageDays + ' days ago' : '';
       return '<a href="' + esc(r.source) + '" target="_blank" rel="noopener">' + esc(r.river) + '</a> ' + Math.round(r.cfs).toLocaleString('en-US') + ' cfs' +
-        (r.pct != null ? ' (' + (hi ? '<b>high</b>, ' : lo ? 'low, ' : '') + r.pct + 'th percentile of the past year' + (r.trend ? ', ' + r.trend + ' over 7 days' : '') + ')' : r.trend ? ' (' + r.trend + ' over 7 days)' : '');
+        (r.pct != null ? ' (' + (hi ? '<b>high</b>, ' : lo ? 'low, ' : '') + r.pct + 'th percentile of the past year' + (r.trend ? ', ' + r.trend + ' over 7 days' : '') + pulse + ')' : r.trend ? ' (' + r.trend + ' over 7 days)' : '');
     }).join(' &middot; ') + '</span>';
   }
   function skyLine(z, c) {
