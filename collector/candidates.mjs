@@ -30,8 +30,9 @@ const finePath = resolve(ROOT, arg('--fine', REGION ? `.cache/${REGION}/shorelin
 // Last good copies (DJ, Dec 7): OSM answers (overpass.mjs) and the last complete spot list, kept across runs per region.
 if (REGION && !process.env.OSM_CACHE_DIR) process.env.OSM_CACHE_DIR = resolve(ROOT, `.cache/${REGION}/osm`);
 const lastGoodPath = resolve(ROOT, arg('--last-good', REGION ? `.cache/${REGION}/osm/last-good-candidates.json` : '.cache/last-good-candidates.json'));
-// Open bay = a point seeing 3+ mi of water in 6 of 16 directions, reached within 1 mi by water (DJ, Dec 8, 5b).
-const OPEN_BAY = { mi: 1, fetchMi: 3, dirs: 6 };
+// Bay = a point seeing 0.5+ mi of water in 4 of 16 directions, or in a tidal back lake, reached within 1 mi by water
+// in ~100 ft steps (DJ, Dec 8, 5b; loosened after the first cut dropped 98 spots, Clear Creek and river mouths included).
+const OPEN_BAY = { mi: 1, fetchMi: 0.5, dirs: 4, step: 0.02 };
 const FINDER_VERSION = process.env.FINDER_VERSION || null; // the candidates cache key version; a bump means the finder changed
 let WATER = null; // full-detail water index (water.mjs), loaded once in main()
 const UA = { 'User-Agent': 'bay-planner (https://github.com/djharris2010/bay-planner)' };
@@ -659,8 +660,8 @@ async function main() {
     if (c.kind !== 'pass' && !thinBySpacing(out, c, SPACING_MI * 0.5)) continue;
     // DJ, Dec 8 (5b): drains and cuts count only with open bay water within about 1 mi by water; ones far up a bayou
     // or deep in back marsh were outranking the bay on windy days.
-    if ((c.kind === 'drain' || c.kind === 'narrows') && shore && openBayWithin(c.lat, c.lng, shore, OPEN_BAY) == null) {
-      problems.push(`Dropped ${c.label}, ${placeName(c.lat, c.lng, ramps, zoneName[c.area])}: no open bay within ${OPEN_BAY.mi} mi`);
+    if ((c.kind === 'drain' || c.kind === 'narrows') && shore && openBayWithin(c.lat, c.lng, shore, { ...OPEN_BAY, isBay: WATER ? (la, ln) => inLake(WATER, la, ln) : null }) == null) {
+      problems.push(`Dropped ${c.label}, ${placeName(c.lat, c.lng, ramps, zoneName[c.area])}: no bay water within ${OPEN_BAY.mi} mi`);
       continue;
     }
     const mx = c.f16 ? c.f16.indexOf(Math.max(...c.f16)) : 0;

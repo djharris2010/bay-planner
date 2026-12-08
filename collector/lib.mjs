@@ -550,43 +550,57 @@ export function linesNear(lines, lat, lng, mi = 0.25, maxParts = 3, maxPts = 30)
   return out.sort((a, b) => a.d - b.d).slice(0, maxParts).map((x) => x.pts);
 }
 
-// DJ, Dec 8 (5b): a drain or cut only counts when open bay water is within about 1 mi of it by water. "Open bay" is a
-// point that sees at least `dirs` of 16 directions with `fetchMi` or more of open water. The search walks out from the
-// pin in 0.25 mi water steps (so it follows a bend in a bayou), up to `mi` of travel. Returns the travel in miles to
-// the nearest open point, or null when none is found.
-export function openBayWithin(lat, lng, lines, { mi = 1, fetchMi = 3, dirs = 6, step = 0.25 } = {}) {
+// DJ, Dec 8 (5b): a drain or cut only counts when bay water is within about 1 mi of it by water. "Bay" is a point that
+// sees `fetchMi` (0.5 mi) or more of water in at least `dirs` (4) of 16 directions, or sits in a tidal back lake
+// (`isBay`, optional). The search walks out from the pin through the water in ~100 ft steps (so it follows a bend in a
+// narrow bayou), breadth first, up to `mi` of travel. Returns the travel in miles to the nearest bay point, or null.
+export function openBayWithin(lat, lng, lines, { mi = 1, fetchMi = 0.5, dirs = 4, step = 0.02, isBay = null, maxNodes = 12000 } = {}) {
   const kx = 69.17 * Math.cos((lat * Math.PI) / 180), ky = 69.05, R = mi + fetchMi + 0.1, segs = [];
   for (const l of lines || []) for (let i = 0; i < l.length - 1; i++) {
     const ax = (l[i][1] - lng) * kx, ay = (l[i][0] - lat) * ky, bx = (l[i + 1][1] - lng) * kx, by = (l[i + 1][0] - lat) * ky;
     if (Math.min(ax, bx) > R || Math.max(ax, bx) < -R || Math.min(ay, by) > R || Math.max(ay, by) < -R) continue;
     segs.push([ax, ay, bx, by]);
   }
+  // Coarse grid over the segments so each ray only tests the ones near its path.
+  const G = 0.25, cells = new Map(), ck = (i, j) => i * 100003 + j;
+  segs.forEach((sg, n) => {
+    const i0 = Math.floor(Math.min(sg[0], sg[2]) / G), i1 = Math.floor(Math.max(sg[0], sg[2]) / G), j0 = Math.floor(Math.min(sg[1], sg[3]) / G), j1 = Math.floor(Math.max(sg[1], sg[3]) / G);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = ck(i, j); let c = cells.get(k); if (!c) cells.set(k, (c = [])); c.push(n); }
+  });
   const DIRS = []; for (let k = 0; k < 16; k++) { const r = (k * 22.5 * Math.PI) / 180; DIRS.push([Math.sin(r), Math.cos(r)]); }
   const ray = (x, y, dx, dy, cap) => {
-    let best = cap;
-    for (const [ax0, ay0, bx0, by0] of segs) {
-      const ax = ax0 - x, ay = ay0 - y, ex = bx0 - ax0, ey = by0 - ay0, den = dx * ey - dy * ex;
-      if (Math.abs(den) < 1e-12) continue;
-      const t = (ax * ey - ay * ex) / den, u = (ax * dy - ay * dx) / den;
-      if (t > 0 && t < best && u >= 0 && u <= 1) best = t;
+    let best = cap; const seen = new Set();
+    const i0 = Math.floor(Math.min(x, x + dx * cap) / G), i1 = Math.floor(Math.max(x, x + dx * cap) / G), j0 = Math.floor(Math.min(y, y + dy * cap) / G), j1 = Math.floor(Math.max(y, y + dy * cap) / G);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const c = cells.get(ck(i, j)); if (!c) continue;
+      for (const n of c) {
+        if (seen.has(n)) continue; seen.add(n);
+        const sg = segs[n], ax = sg[0] - x, ay = sg[1] - y, ex = sg[2] - sg[0], ey = sg[3] - sg[1], den = dx * ey - dy * ex;
+        if (Math.abs(den) < 1e-12) continue;
+        const t = (ax * ey - ay * ex) / den, u = (ax * dy - ay * dx) / den;
+        if (t > 0 && t < best && u >= 0 && u <= 1) best = t;
+      }
     }
     return best;
   };
-  // Walk outward through the water, nearest first. Steps are 0.25 mi or shorter, so a narrow bend still gets through.
-  const seen = new Set(), key = (x, y) => Math.round(x / 0.08) + ',' + Math.round(y / 0.08);
-  const queue = [[0, 0, 0]]; seen.add(key(0, 0));
-  while (queue.length) {
-    queue.sort((p, q) => p[2] - q[2]);
-    const [x, y, d] = queue.shift();
-    const f = DIRS.map(([dx, dy]) => ray(x, y, dx, dy, fetchMi));
-    if (f.filter((v) => v >= fetchMi - 1e-9).length >= dirs) return Math.round(d * 100) / 100;
-    DIRS.forEach(([dx, dy], k) => {
-      const st = Math.min(step, f[k] - 0.03);
-      if (st < 0.04 || d + st > mi + 1e-9) return;
-      const nx = x + dx * st, ny = y + dy * st, kk = key(nx, ny);
-      if (!seen.has(kk)) { seen.add(kk); queue.push([nx, ny, d + st]); }
-    });
-    if (seen.size > 4000) break;
+  const key = (x, y) => Math.round(x / (step * 0.75)) * 100003 + Math.round(y / (step * 0.75));
+  const seen = new Set([key(0, 0)]);
+  let frontier = [[0, 0, 0]], nodes = 0;
+  while (frontier.length && nodes < maxNodes) {
+    const next = [];
+    for (const [x, y, d] of frontier) {
+      nodes++;
+      if (isBay && isBay(lat + y / ky, lng + x / kx)) return Math.round(d * 100) / 100;
+      const f = DIRS.map(([dx, dy]) => ray(x, y, dx, dy, fetchMi));
+      if (f.filter((v) => v >= fetchMi - 1e-9).length >= dirs) return Math.round(d * 100) / 100;
+      for (let k = 0; k < 16; k++) {
+        const st = Math.min(step, f[k] - 0.004);
+        if (st < step * 0.5 || d + st > mi + 1e-9) continue;
+        const nx = x + DIRS[k][0] * st, ny = y + DIRS[k][1] * st, kk = key(nx, ny);
+        if (!seen.has(kk)) { seen.add(kk); next.push([nx, ny, d + st]); }
+      }
+    }
+    frontier = next;
   }
   return null;
 }
