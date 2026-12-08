@@ -5,7 +5,7 @@
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const url = process.argv[2], wantSw = process.argv.includes('--sw');
-const b = await chromium.launch();
+const b = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}); // PW_CHANNEL=chrome: the runner's own Chrome, no download
 const p = await b.newPage({ viewport: { width: 1300, height: 850 } });
 const errors = [], tileFails = [];
 p.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
