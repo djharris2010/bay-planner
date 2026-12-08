@@ -86,6 +86,19 @@ try {
     else out.note = '#1 scores ' + pin1.score + ', under the cutoff: no glow expected';
   }
   // Tap the first spot in the list: the app pans to it, and the pin must land on the visible part of the map.
+  // Closed panel on a phone: the handle and the day row only, map buttons sitting on top of it. Then open it for the tap.
+  const closed = await p.evaluate(() => { const side = document.getElementById('side'), r = side.getBoundingClientRect(), vis = [...side.children].filter((e) => e.offsetParent !== null).map((e) => e.id);
+    const z = document.querySelector('.leaflet-bottom.leaflet-left').getBoundingClientRect(); return { open: side.classList.contains('open'), h: Math.round(r.height), vis, ctlAbove: z.bottom <= r.top + 1 }; });
+  out.closedPanel = closed;
+  if (closed.open || closed.vis.join() !== 'grab,days') fails.push('closed panel shows ' + closed.vis.join('+') + ', not the handle and day row only');
+  if (!closed.ctlAbove) fails.push('map buttons sit under the closed panel');
+  // Tapping a numbered pin, or the best-bite line, with the panel closed opens the panel on that spot's card.
+  const seen = (sel = '#curve') => p.evaluate((q) => { const side = document.getElementById('side'), c = document.querySelector(q), r = c ? c.getBoundingClientRect() : null; return { open: side.classList.contains('open'), card: !!c && c.offsetParent !== null && r.height > 0 && r.top < innerHeight && r.bottom > side.getBoundingClientRect().top }; }, sel);
+  const pinEl = p.locator('.spotpin:has([data-score])').first();
+  if (await pinEl.count()) { await pinEl.tap({ force: true }); await settle(900); const s1 = await seen('#spots .spot[aria-pressed="true"]'); out.pinTap = s1; if (!s1.open || !s1.card) fails.push('tapping a pin with the panel closed did not show its card'); await p.locator('#grab').tap(); await settle(400); }
+  if (await p.evaluate(() => !document.getElementById('best').hidden)) { await p.locator('#best').tap(); await settle(900); const s2 = await seen(); out.bestTap = s2; if (!s2.open || !s2.card) fails.push('tapping the best-bite line with the panel closed did not show the card'); await p.locator('#grab').tap(); await settle(400); }
+  await p.locator('#grab').tap(); await settle(400);
+  if (!(await p.evaluate(() => document.getElementById('side').classList.contains('open') && document.getElementById('sp').offsetParent !== null && document.getElementById('spots').offsetParent !== null))) fails.push('panel did not open to species and the spot list');
   const card = await p.evaluate(() => { const c = [...document.querySelectorAll('#side [data-s]')].find((e) => e.offsetParent !== null); if (!c) return null; c.click(); return c.dataset.s; });
   if (card) { await settle(1500); const at = await p.evaluate((id) => { const t = (window.__bpTop || []).find((x) => x.id === id), m = window.__bpMap; if (!t) return null;
       const box = m.getContainer().getBoundingClientRect(), side = document.getElementById('side'); let bottom = box.height;
@@ -94,6 +107,7 @@ try {
     out.tapSpot = at; await shot('5-tap-spot');
     if (at && !(at.x > 20 && at.x < at.w - 20 && at.y > 20 && at.y < at.visibleH - 20)) flag('tapped a spot in the list and its pin landed off the visible map');
   }
+  await p.locator('#grab').tap(); await settle(400); // close the panel again for the map looks below
   // Extra looks for a review: GATE_VIEWS="name,lat,lng,zoom;..." screenshots each place with a ring on the point.
   for (const v of (process.env.GATE_VIEWS || '').split(';').filter(Boolean)) { const [name, la, ln, z] = v.split(',');
     await centerOn(+la, +ln, +z || 13);

@@ -406,3 +406,13 @@ details.afd li { margin-bottom: 4px; }
   .bestbite b { font-size: 14px; }
   .bestbite .best-at { font-size: 12px; }
 }
+
+/* Closed bottom panel on a phone shows the handle and the day row only (DJ, Dec 8); species, best window and the spot
+   list are one swipe or tap up. --sideh is the closed panel's height, set by the page so the map buttons sit on it. */
+@media (max-width: 860px) {
+  .side:not(.open) { height: auto; }
+  .side:not(.open) > :not(.grab):not(.days) { display: none; }
+  .side:not(.open) .days { padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px)); }
+  .leaflet-bottom { bottom: var(--sideh, 38%); }
+  .stage:has(.side.open) .leaflet-bottom { display: none; } /* the open panel covers that part of the map */
+}

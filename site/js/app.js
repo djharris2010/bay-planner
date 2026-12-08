@@ -797,7 +797,7 @@
     var hh = bw && bw.clear ? hhs(bw.h0) + ':00-' + hhs(bw.h1) + ':00' : 'Steady';
     el.hidden = false;
     el.innerHTML = '<span class="best-k">Best bite ' + esc(dayDate(state.day).label) + (state.win === 'night' ? ' night' : '') + '</span><b class="num">' + hh + '</b><span class="best-at">' + esc(r.spot.name.split(',')[0]) + ' &middot; ' + esc(P.SPECIES[cv.sp].label.toLowerCase()) + ' &middot; ' + (bw && bw.clear ? Math.round(bw.s) : bw ? Math.round(bw.lo) + '-' + Math.round(bw.hi) : cv.best.s) + '</span>';
-    el.onclick = function () { state.spot = r.spot.id; render(); var c = $('curve'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
+    el.onclick = function () { state.spot = r.spot.id; render(); showCard(); var c = $('curve'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
   }
 
   function renderSpots(list) {
@@ -1307,7 +1307,7 @@
       m.on('click', function () {
         if (state.placing) { openCatchForm(s); return; } // choosing where you fished: a numbered pin counts
         if (state.spot === s.id && s.source === 'mine') { openPinForm(s); return; }
-        state.spot = s.id; render();
+        state.spot = s.id; render(); showCard();
         var el = document.querySelector('.spot[data-s="' + s.id + '"]'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       });
       m.addTo(s.source === 'candidate' ? LAY.cands : LAY.spots);
@@ -1357,6 +1357,9 @@
   // follows the phone while the page is open; a second tap turns it off. It never moves or zooms the map, draws no
   // heading and keeps no track. The watch stops while the page is in the background and nothing is saved or sent.
   var LOC = { on: false, id: null, dot: null, ring: null, btn: null };
+  // A tap that leads to the spot card (a pin, the best-bite line) opens the closed phone panel first, since the closed
+  // panel shows the day row only. Set where the panel is wired up.
+  var showCard = function () {};
   function locDraw(p) {
     if (!LOC.on || !MAP) return;
     var ll = [p.coords.latitude, p.coords.longitude], acc = Math.min(p.coords.accuracy || 0, 2000);
@@ -1528,7 +1531,27 @@
     });
     $('addpin').addEventListener('click', function () { if (state.placing) setPlacing(false); else openWhere(); });
     $('pincancel').addEventListener('click', function () { setPlacing(false); });
-    $('grab').addEventListener('click', function () { $('side').classList.toggle('open'); });
+    // Bottom panel on a phone (DJ, Dec 8): closed shows the handle and the day row only. A tap on the handle or a
+    // swipe up on the closed panel opens it; a swipe down on the handle closes it. The closed height is handed to the
+    // stylesheet (--sideh) so the map's bottom buttons sit on top of the panel, and the map is told its size changed.
+    var side = $('side');
+    function sideFit() {
+      if (!side.classList.contains('open') && getComputedStyle(side).position === 'absolute') side.parentNode.style.setProperty('--sideh', side.offsetHeight + 'px');
+      if (MAP) MAP.invalidateSize();
+    }
+    function sideSet(open) { side.classList.toggle('open', open); sideFit(); }
+    showCard = function () { if (!side.classList.contains('open') && getComputedStyle(side).position === 'absolute') sideSet(true); };
+    $('grab').addEventListener('click', function () { sideSet(!side.classList.contains('open')); });
+    var sy = null, sx = null, onGrab = false;
+    side.addEventListener('touchstart', function (e) { sy = e.touches[0].clientY; sx = e.touches[0].clientX; onGrab = !!e.target.closest('#grab'); }, { passive: true });
+    side.addEventListener('touchend', function (e) {
+      if (sy == null) return; var dy = e.changedTouches[0].clientY - sy, dx = e.changedTouches[0].clientX - sx; sy = null;
+      if (Math.abs(dy) < 40 || Math.abs(dy) < Math.abs(dx) * 1.5) return; // a sideways swipe scrolls the day row
+      if (dy < 0 && !side.classList.contains('open')) sideSet(true);
+      else if (dy > 0 && onGrab && side.classList.contains('open')) sideSet(false);
+    }, { passive: true });
+    if (window.ResizeObserver) new ResizeObserver(sideFit).observe(side);
+    sideFit();
     $('water').addEventListener('change', function () {
       var v = +$('water').value; if (!(v >= 40 && v <= 90)) return;
       var d = areaData(state.zone); if (!d) return;
