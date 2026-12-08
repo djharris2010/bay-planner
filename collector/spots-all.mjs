@@ -12,7 +12,8 @@
 // Writes failed=<ids> and rasterio=1|0 to $GITHUB_OUTPUT. Exit code is 0 even when a region failed; the workflow
 // turns the job red after the deploy instead, so the page still ships.
 //
-// Usage: node collector/spots-all.mjs
+// Usage: node collector/spots-all.mjs [--force] [--no-guard]   (PR checks: --force rebuilds every region, --no-guard
+// is passed to the spot generator so a PR shows its own spot changes)
 import { readFileSync, writeFileSync, existsSync, statSync, mkdirSync, copyFileSync, rmSync, appendFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { dirname, resolve, join } from 'node:path';
@@ -23,6 +24,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CAND_V = process.env.CANDIDATES_VERSION || '', SHORE_V = process.env.SHORELINE_VERSION || '';
 const BUDGET_MS = Number(process.env.REGION_TIMEOUT_MIN || 20) * 60000;
 const WEEK_MS = 7 * 86400000;
+const FORCE_ALL = process.argv.includes('--force'), NO_GUARD = process.argv.includes('--no-guard');
 
 const read = (p) => { try { return readFileSync(p, 'utf8').trim(); } catch { return null; } };
 const age = (p) => { try { return Date.now() - statSync(p).mtimeMs; } catch { return Infinity; } };
@@ -53,6 +55,7 @@ function main() {
       candAgeMs: age(join(dir, 'candidates.json')), candStamp: read(join(dir, 'candidates.version')),
       shoreStamp: read(join(dir, 'shoreline.version')), candVersion: CAND_V, shoreVersion: SHORE_V
     });
+    if (FORCE_ALL) Object.assign(plan, { force: true, rebuild: true });
     console.log(`::group::Region ${id}: ${plan.rebuild ? (plan.force ? 'spots rebuild (version changed)' : 'spots rebuild (weekly)') : 'spots from cache'}${plan.shoreReset ? ', shoreline refetch (version changed)' : ''}`);
     if (plan.shoreReset) for (const f of ['shoreline.json', 'shoreline-fine.json']) rmSync(join(dir, f), { force: true });
     if (plan.rebuild && !rasterio) {
@@ -65,7 +68,7 @@ function main() {
     if (r.ok) { if (SHORE_V && read(join(dir, 'shoreline.version')) !== SHORE_V) writeFileSync(join(dir, 'shoreline.version'), SHORE_V); }
     else failed.push(`${id} shoreline (${r.why})`);
     if (r.ok) {
-      r = run(['collector/candidates.mjs', '--region', id, ...(plan.force ? ['--force'] : [])], deadline);
+      r = run(['collector/candidates.mjs', '--region', id, ...(plan.force ? ['--force'] : []), ...(NO_GUARD ? ['--no-guard'] : [])], deadline);
       if (r.ok) { if (plan.rebuild && CAND_V) writeFileSync(join(dir, 'candidates.version'), CAND_V); }
       else failed.push(`${id} spots (${r.why})`);
     }
