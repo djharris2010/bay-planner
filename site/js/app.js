@@ -1071,7 +1071,7 @@
    * for the picked species, day and window gets a halo sized by spot type; halos that touch merge into one zone, which
    * takes its best spot's color. Condition-driven only, never "habitat = fish": a slow day leaves the map clear.
    * Zoomed out (below PIN_ZOOM) the zones stand alone; zoomed in, the numbered pins show. Each zone glows on its downwind edge with a fish marker. */
-  var HEAT_HI = 90, PIN_ZOOM = 11, GLOW_MI = 0.3;
+  var HEAT_HI = 90, PIN_ZOOM = 11, GLOW_MI = 0.3, WIND_FLIP_MPH = 15;
   function heatMin() { return (CONFIG.map && CONFIG.map.heatMin) || 70; }
   function heatColor(v) {
     var lo = heatMin(), t = Math.max(0, Math.min(1, (v - lo) / Math.max(5, HEAT_HI - lo)));
@@ -1088,10 +1088,17 @@
     var at = SHOWN[r.spot.id] || r.spot, c = cond(r.spot.area) || {};
     if (c.windMph >= 8 && c.windFromDeg != null) {
       var onto = (c.windFromDeg + 180) % 360;
-      // Reefs (DJ, Dec 8, option C): the windward face gets the push of bait and glows bright; the lee face is the
-      // backup and glows dim. Banks, drains and channels keep the side the wind blows onto.
-      if (r.spot.type === 'shell_edge') return { deg: c.windFromDeg, dimDeg: onto, windward: true, why: 'Fish the windward (' + P.dirName(c.windFromDeg) + ') face first: the ' + Math.round(c.windMph) + ' mph wind pushes bait onto it. The lee (' + P.dirName(onto) + ') face is the backup.' };
-      return { deg: onto, why: 'Fish the ' + P.dirName(onto) + ' side: the ' + Math.round(c.windMph) + ' mph ' + P.dirName(c.windFromDeg) + ' wind stacks bait there.' };
+      var w = Math.round(c.windMph), from = P.dirName(c.windFromDeg), to = P.dirName(onto), reef = r.spot.type === 'shell_edge';
+      // Above 15 mph the glow flips to the sheltered side (DJ, Dec 8): TPWD net data shows less catch on exposed water
+      // in that much wind, and no lift on wind-blown shores at 8-15 mph. So the 8-15 mph rule is labeled as DJ's rule.
+      if (c.windMph > WIND_FLIP_MPH) {
+        if (reef) return { deg: onto, dimDeg: c.windFromDeg, sheltered: true, why: 'Fish the lee (' + to + ') face: at ' + w + ' mph, TPWD net data shows less catch on exposed water. The windward (' + from + ') face is the backup.' };
+        return { deg: c.windFromDeg, sheltered: true, why: 'Fish the sheltered (' + from + ') side: at ' + w + ' mph, TPWD net data shows less catch on exposed water.' };
+      }
+      // Reefs (DJ, Dec 8, option C): the windward face glows bright and the lee face dim. Banks, drains and channels
+      // light the side the wind blows onto.
+      if (reef) return { deg: c.windFromDeg, dimDeg: onto, windward: true, why: 'Wind-blown edge: the windward (' + from + ') face first in this ' + w + ' mph wind, the lee (' + to + ') face as the backup. Your rule, not yet proven in the net data.' };
+      return { deg: onto, why: 'Wind-blown edge: the ' + to + ' side, where the ' + w + ' mph ' + from + ' wind blows onto. Your rule, not yet proven in the net data.' };
     }
     if (r.spot.type === 'drain_mouth' && c.tideStage === 'falling' && at.orientationDeg != null)
       return { deg: at.orientationDeg, why: 'Light wind: set up off the mouth on the bay side (' + P.dirName(at.orientationDeg) + '), where the falling tide pulls bait out of the drain.' };
@@ -1169,7 +1176,7 @@
     if (el.hidden) return;
     var w = Math.round(c.windMph), dir = c.windFromDeg != null ? P.dirName(c.windFromDeg) : '';
     el.innerHTML = '<div class="wb-top">' + (c.windFromDeg != null ? arrow(c.windFromDeg, 16) : '') + '<b>Wind ' + esc(dir) + ' ' + w + ' mph</b></div>' +
-      '<div class="wb-note">' + (w >= 8 ? 'Glow = where the wind stacks bait' : 'Light wind: tide sets the glow') + '</div>' +
+      '<div class="wb-note">' + (w > WIND_FLIP_MPH ? 'Glow = sheltered side (over ' + WIND_FLIP_MPH + ' mph)' : w >= 8 ? 'Glow = wind-blown edge (your rule, not yet proven)' : 'Light wind: tide sets the glow') + '</div>' +
       '<div class="wb-scale"><span class="wb-fish">' + FISH_SVG + '</span><span class="lg-grad"><b>' + heatMin() + '</b><i></i><b>90+</b></span></div>';
   }
 
