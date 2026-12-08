@@ -363,7 +363,7 @@
     "_esriKeyExpiresNote": "YYYY-MM-DD from the ArcGIS dashboard (API key > Expiration). The page and the keep-alive workflow warn 30 days ahead. null = not set yet.",
     "_esriNote": "Display only (Esri terms bar bulk tile export and automated analysis). Never use these tiles in the spot finder. Key: public ArcGIS Location Platform key, Basemaps privilege only.",
     "heatMin": 70,
-    "_heatMin": "Heat zones (DJ, Dec 7): a zone shows only where a spot scores at least this for the picked species, day and window. DJ: start at 70, keep the map uncluttered."
+    "_heatMin": "Heat zones (DJ, Dec 7): a zone (glow and fish) shows only where a top-10 spot scores at least this for the picked species, day and window; lower spots keep only their numbered pin (DJ, Dec 8). DJ: start at 70, keep the map uncluttered."
   },
   "stationSearchMiles": 30,
   "_stations": "tideStation / waterTempStation null = auto-pick the nearest NOAA CO-OPS station each run. Set a station id string to pin DJ's pick.",

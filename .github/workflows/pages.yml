@@ -36,7 +36,7 @@ jobs:
       pages: write
       id-token: write
     env:
-      CANDIDATES_VERSION: v22   # bump to force a full spot rebuild of every region (was the candidates-vNN cache key)
+      CANDIDATES_VERSION: v23   # bump to force a full spot rebuild of every region (was the candidates-vNN cache key)
       SHORELINE_VERSION: v6     # bump to force a shoreline refetch (was the shoreline-vN cache key)
       FINDER_VERSION: v18       # a bump turns off the drop guard once; left at v18 for the Phase 1 rebuild (candidates v19) and the heat-zone outline rebuilds (v20, v21) so an OSM outage on deploy cannot blank the upper region
     steps:

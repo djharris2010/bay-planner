@@ -278,6 +278,14 @@ const round4 = (v) => Math.round(v * 1e4) / 1e4;
 
 /* ---------- Polygon helpers for the spot generator (rings are [[lat, lng], ...]) ---------- */
 // Planar area in m^2 (equirectangular at the ring's latitude; fine for reef-size polygons).
+// The ring wound clockwise (north up), so walking its points keeps the inside on the right. The map's glow uses this
+// to tell which way each stretch of a reef or grass outline faces (shape.in = 'R').
+export function clockwiseRing(ring) {
+  if (!ring || ring.length < 3) return ring;
+  let a = 0;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) a += ring[j][1] * ring[i][0] - ring[i][1] * ring[j][0];
+  return a > 0 ? ring.slice().reverse() : ring;
+}
 export function ringArea(ring) {
   if (!ring || ring.length < 3) return 0;
   const lat0 = ring[0][0] * Math.PI / 180, kx = 111320 * Math.cos(lat0), ky = 110540;

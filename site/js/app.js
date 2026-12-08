@@ -449,7 +449,9 @@
 
   function inView() {
     if (!MAP) return SPOTS;
-    var bb = MAP.getBounds();
+    // 0.3 mi wider than the map: a spot whose pin is just off screen still counts when its glow is on screen.
+    var b0 = MAP.getBounds(), dLat = GLOW_MI / 69.05, dLng = GLOW_MI / (69.17 * Math.cos(b0.getCenter().lat * Math.PI / 180));
+    var bb = L.latLngBounds([b0.getSouth() - dLat, b0.getWest() - dLng], [b0.getNorth() + dLat, b0.getEast() + dLng]);
     var showC = !LAY.cands || MAP.hasLayer(LAY.cands);
     // A patch can be drawn at any of its stations (the side that scores best), so it counts if any of them is on screen;
     // ranked() then keeps only results whose drawn pin is on screen (DJ, Dec 7: #1 was ranked but drawn off-screen).
@@ -508,10 +510,37 @@
         var r = scoreBest(s, c, cfg, P.typeBias(L, cfg.species)); r.species = cfg.species; out.push(r);
       }
     });
-    // Rank only what is drawn on screen: the pin sits at the chosen station, not always at the patch's main point.
-    if (MAP) { var vb = MAP.getBounds(); out = out.filter(function (r) { return vb.contains([r.spot.lat, r.spot.lng]); }); }
+    // Rank only what you can see: the pin (at the chosen station) or the fish on its glow, inside the part of the map
+    // the panel does not cover (DJ, Dec 8: zooming in on #1's glow pushed the pin off screen and the zone vanished).
     out.forEach(function (r) { SHOWN[r.spot.id] = r.spot; });
+    if (MAP) {
+      var vb = visibleBounds(), vbFish = vb.pad(0.08);
+      out = out.filter(function (r) {
+        if (vb.contains([r.spot.lat, r.spot.lng])) return true;
+        // The fish is drawn up to 24 px off its true point, and the glow can be on screen when the fish is just under
+        // the panel: keep the spot while the fish (with a small margin) or any part of its bright glow is visible.
+        r.zone = zoneOf2(r); return vbFish.contains(r.zone.fish) || (r.zone.bright || []).some(function (p) { return vb.contains(p); });
+      });
+    }
     return spread(out.sort(function (x, y) { return y.score - x.score; }));
+  }
+  // The part of the map you can see: the phone's bottom panel (or a side panel) covers some of the map box.
+  // The map center that puts a point in the middle of the part of the map the panel does not cover. On a phone the
+  // panel covers the bottom of the map, so the map's own center sits at the panel's top edge (half hidden).
+  function centerFor(ll, zoom) {
+    var m = MAP.getContainer().getBoundingClientRect(), vb = visibleBounds(), z = zoom == null ? MAP.getZoom() : zoom;
+    var sw = MAP.latLngToContainerPoint(vb.getSouthWest()), ne = MAP.latLngToContainerPoint(vb.getNorthEast());
+    var dx = m.width / 2 - (sw.x + ne.x) / 2, dy = m.height / 2 - (sw.y + ne.y) / 2;
+    return MAP.unproject(MAP.project(L.latLng(ll), z).add([dx, dy]), z);
+  }
+  function visibleBounds() {
+    var m = MAP.getContainer().getBoundingClientRect(), side = document.getElementById('side'), w = m.width, h = m.height;
+    if (side && side.offsetParent !== null) {
+      var r = side.getBoundingClientRect();
+      if (r.top > m.top + 60 && r.top < m.bottom && r.left <= m.left + 20 && r.right >= m.right - 20) h = r.top - m.top;
+      else if (r.left > m.left + 60 && r.left < m.right && r.top <= m.top + 20 && r.bottom >= m.bottom - 20) w = r.left - m.left;
+    }
+    return L.latLngBounds(MAP.containerPointToLatLng([0, Math.max(40, h)]), MAP.containerPointToLatLng([Math.max(40, w), 0]));
   }
   /* Spread the ranking (DJ, Dec 7): at most SPREAD_MAX suggested spots within any circle about a sixth of the map
    * width across, so one hotspot can't fill the top 10. Zoomed in, the circle shrinks and a single area can still
@@ -833,6 +862,7 @@
       spotId: s.id, spotName: s.name, spotType: s.type, zone: s.area, lat: s.lat, lng: s.lng,
       species: f.species, count: count, kept: kept, biggestIn: f.biggestIn !== '' && f.biggestIn != null && +f.biggestIn > 0 ? +f.biggestIn : null,
       lure: String(f.lure || '').trim(), notes: String(f.notes || '').trim(),
+      // Reefs only (DJ, Dec 8): which face you fished, stored so results can later shift the bright/dim glow.
       fishedAt: when.toISOString(), at: new Date().toISOString(),
       hoursFished: +f.hoursFished > 0 ? Math.min(12, +f.hoursFished) : 1,
       sideFished: f.sideFished || null,
@@ -1075,8 +1105,8 @@
   /* Heat zones (DJ, Dec 7): drawn from the hot spots themselves. Every spot scoring at least map.heatMin (DJ: start 70)
    * for the picked species, day and window gets a halo sized by spot type; halos that touch merge into one zone, which
    * takes its best spot's color. Condition-driven only, never "habitat = fish": a slow day leaves the map clear.
-   * Zoomed out (below PIN_ZOOM) the zones stand alone; zoomed in, the numbered pins show. Each zone glows on its downwind edge with a fish marker. */
-  var HEAT_HI = 90, PIN_ZOOM = 11;
+   * Zoomed out (below PIN_ZOOM) the zones stand alone; zoomed in, the numbered pins show. Each zone glows on the side fishSide picks, with a fish marker. */
+  var HEAT_HI = 90, PIN_ZOOM = 11, GLOW_MI = 0.3, WIND_FLIP_MPH = 15;
   function heatMin() { return (CONFIG.map && CONFIG.map.heatMin) || 70; }
   function heatColor(v) {
     var lo = heatMin(), t = Math.max(0, Math.min(1, (v - lo) / Math.max(5, HEAT_HI - lo)));
@@ -1084,19 +1114,40 @@
     return 'rgb(' + stops[i].map(function (a, k) { return Math.round(a + (stops[i + 1][k] - a) * f); }).join(',') + ')';
   }
   var DIRS = { N: 0, NNE: 22.5, NE: 45, ENE: 67.5, E: 90, ESE: 112.5, SE: 135, SSE: 157.5, S: 180, SSW: 202.5, SW: 225, WSW: 247.5, W: 270, WNW: 292.5, NW: 315, NNW: 337.5 };
-  // Which side to fish, only from data the score already uses (nothing new is guessed):
-  // 1) reef/grass patches scored on several sides: the side the score picked; 2) drain mouths on a falling tide: off the
-  // mouth on the bay side, where the drain flushes bait; 3) otherwise, wind 8 mph or more: the lee (downwind) side.
-  // Which side of a spot to fish. Texas rule (DJ, Dec 7): fish the wind. At 8 mph or more the wind decides at every
-  // spot type, because it stacks bait on the side it blows onto. Only on calmer days do the tide or the station side decide.
+  // Which side of a spot to fish, in the same order the score weighs things (DJ, Dec 8: "fix the conflicts"):
+  // 1) drain mouths and cuts while the tide is moving: the tide side, because the score gives the tide full weight there
+  //    (engine tideWeight). Falling: the open-water side, where the current carries bait out. Rising: the inside.
+  // 2) wind over 15 mph: the sheltered (upwind) side. 3) wind 8-15 mph: the wind-blown edge, the side the wind blows
+  //    onto (DJ's rule, not yet proven in the net data). 4) lighter wind: the patch's best-scoring side.
   function fishSide(r) {
     var at = SHOWN[r.spot.id] || r.spot, c = cond(r.spot.area) || {};
+    var moving = c.tideStage === 'falling' || c.tideStage === 'rising';
+    if (r.spot.type === 'drain_mouth' && at.orientationDeg != null && moving) {
+      var out = c.tideStage === 'falling', tdeg = out ? at.orientationDeg : (at.orientationDeg + 180) % 360;
+      return { deg: tdeg, tide: true, why: out
+        ? 'Tide side: the open-water (' + P.dirName(tdeg) + ') side, where the falling tide carries bait out of the drain. The tide decides here, not the wind.'
+        : 'Tide side: the inside (' + P.dirName(tdeg) + ') end, where the rising tide pushes bait in through the mouth. The tide decides here, not the wind.' };
+    }
+    // Passes and narrows: the tide decides too, but the finder saves no flow direction for them (orientationDeg is only
+    // the most open water, which is the bay side at some passes and the Gulf side at others). So no side is claimed:
+    // the glow sits on the pin and the text says which end the current sets up. Dredged channel edges are not funnels;
+    // they follow the wind rules below like any bank.
+    if (/^cand-(pass|narrows)/.test(r.spot.id) && moving)
+      return { deg: null, tide: true, why: 'The tide decides here, not the wind: fish the down-current end, ' + (c.tideStage === 'falling' ? 'the side the falling tide runs out toward.' : 'the side the rising tide runs in toward.') };
     if (c.windMph >= 8 && c.windFromDeg != null) {
       var onto = (c.windFromDeg + 180) % 360;
-      return { deg: onto, why: 'Fish the ' + P.dirName(onto) + ' side: the ' + Math.round(c.windMph) + ' mph ' + P.dirName(c.windFromDeg) + ' wind stacks bait there.' };
+      var w = Math.round(c.windMph), from = P.dirName(c.windFromDeg), to = P.dirName(onto), reef = r.spot.type === 'shell_edge';
+      // Above 15 mph the glow flips to the sheltered side (DJ, Dec 8): TPWD net data shows less catch on exposed water
+      // in that much wind, and no lift on wind-blown shores at 8-15 mph. So the 8-15 mph rule is labeled as DJ's rule.
+      if (c.windMph > WIND_FLIP_MPH) {
+        if (reef) return { deg: onto, dimDeg: c.windFromDeg, sheltered: true, why: 'Fish the lee (' + to + ') face: at ' + w + ' mph, TPWD net data shows less catch on exposed water. The windward (' + from + ') face is the backup.' };
+        return { deg: c.windFromDeg, sheltered: true, why: 'Fish the sheltered (' + from + ') side: at ' + w + ' mph, TPWD net data shows less catch on exposed water.' };
+      }
+      // Reefs (DJ, Dec 8, option C): the windward face glows bright and the lee face dim. Banks, drains and channels
+      // light the side the wind blows onto.
+      if (reef) return { deg: c.windFromDeg, dimDeg: onto, windward: true, why: 'Wind-blown edge: the windward (' + from + ') face first in this ' + w + ' mph wind, the lee (' + to + ') face as the backup. Your rule, not yet proven in the net data.' };
+      return { deg: onto, why: 'Wind-blown edge: the ' + to + ' side, where the ' + w + ' mph ' + from + ' wind blows onto. Your rule, not yet proven in the net data.' };
     }
-    if (r.spot.type === 'drain_mouth' && c.tideStage === 'falling' && at.orientationDeg != null)
-      return { deg: at.orientationDeg, why: 'Light wind: set up off the mouth on the bay side (' + P.dirName(at.orientationDeg) + '), where the falling tide pulls bait out of the drain.' };
     if (at.side && DIRS[at.side] != null && r.spot.stations && r.spot.stations.length > 1)
       return { deg: DIRS[at.side], why: 'Light wind: fish the ' + at.side + ' side, the best of this patch\'s sides for this window (tide ' + c.tideStage + ').' };
     return null;
@@ -1108,58 +1159,60 @@
     if (!MAP || !LAY.heat) return;
     LAY.heat.clearLayers(); HOT = [];
     renderWindBox(list);
+    // For the browser checks (test/phone-gate.mjs): where the ranked top spots are right now.
+    window.__bpTop = list.slice(0, TOP_N).map(function (r) { var a = SHOWN[r.spot.id] || r.spot; return { id: r.spot.id, lat: a.lat, lng: a.lng, score: Math.round(r.score) }; });
     if (!MAP.hasLayer(LAY.heat)) return;
     var lo = heatMin();
-    // Only the numbered top 10 in view get a zone (DJ, Dec 8: loose zones with no pin read as noise). Every one of them
-    // shows where to fish; below the heat cutoff the glow is plain white with no structure outline.
+    // Only the numbered top 10 in view get a zone (DJ, Dec 8: loose zones with no pin read as noise), and only those
+    // scoring map.heatMin or more: below the cutoff a spot keeps its numbered pin but gets no glow and no fish.
     HOT = list.slice(0, TOP_N);
     // Each zone is the structure the spot was scored on (thin outline), and a glow along the stretch of it the wind
     // blows onto, where bait stacks (DJ, Dec 8: "potential fish location", colored on the same 70-90+ scale as the key).
-    // A fish marks the middle of the glow. No usable outline: an oval glow just downwind of the pin.
+    // A fish marks the middle of the glow. No usable outline: an oval glow just off the pin on that side.
     var zm = MAP.getZoom();
     var glowW = zm >= 13 ? 30 : zm >= 11 ? 22 : 14, core = zm >= 11 ? 5 : 3, thin = zm >= 11 ? 2 : 1.5;
-    HOT.forEach(function (r) {
-      var a = SHOWN[r.spot.id] || r.spot, v = Math.round(r.score), hot = v >= lo, col = hot ? heatColor(v) : '#ffffff', sd = fishSide(r);
-      if (!hot && !sd) return;
+    var vbNow = visibleBounds();
+    HOT.forEach(function (r, i) {
+      var a = SHOWN[r.spot.id] || r.spot, v = Math.round(r.score), hot = v >= lo, col = hot ? heatColor(v) : '#ffffff', sdAll = fishSide(r), sd = sdAll && sdAll.deg != null ? sdAll : null;
+      if (!hot) return; // under the cutoff: no glow, no fish (DJ, Dec 8: a slow day leaves the map clear)
       var why = r.why.filter(function (w) { return !w.neg; }).slice(0, 2).map(function (w) { return '<li>' + esc(w.t) + '</li>'; }).join('');
       var pop = '<b>' + v + '</b> ' + esc(P.SPECIES[r.species || cfg.species].label.toLowerCase()) + ' &middot; ' + esc(r.spot.name.split(',')[0]) +
-        '<br><b>' + (hot ? 'Why it is hot ' : 'Where to fish ') + esc(dayDate(state.day).label) + ' ' + WIN_LABEL[state.win] + ':</b><ul class="heatwhy">' + (sd ? '<li><b>' + esc(sd.why) + '</b></li>' : '') + why + '</ul>';
+        '<br><b>' + (hot ? 'Why it is hot ' : 'Where to fish ') + esc(dayDate(state.day).label) + ' ' + WIN_LABEL[state.win] + ':</b><ul class="heatwhy">' + (sdAll ? '<li><b>' + esc(sdAll.why) + '</b></li>' : '') + why + '</ul>';
       var tip = v + ' &middot; ' + esc(r.spot.name.split(',')[0]), shapes = [], sh = r.spot.shape;
       var parts = sh && hot ? (sh.lines || (sh.pts && sh.pts.length > 1 ? [sh.pts] : [])) : [];
-      var from = MAP.project([a.lat, a.lng], zm), best = null;
+      var from = MAP.project([a.lat, a.lng], zm), g = r.zone || zoneOf2(r), mid = L.latLng(g.fish[0], g.fish[1]);
       if (sh && sh.closed && parts.length) shapes.push(L.polygon(sh.pts, { pane: 'heatPane', color: col, weight: thin, opacity: 0.7, fillColor: col, fillOpacity: 0.12 }));
-      parts.forEach(function (pts) {
-        var px = pts.map(function (q) { return MAP.project(q, zm); });
-        if (!sh.closed) shapes.push(L.polyline(pts, { pane: 'heatPane', color: col, weight: thin, opacity: 0.6, lineCap: 'round', lineJoin: 'round' }));
-        // Closed outlines are judged from their middle; open pieces (channel edges, banks, jetties) from the pin, so a
-        // channel lights only the stretch the wind blows onto, not its whole length.
-        var edge = sideRun(px, sd, sh.closed ? null : from);
-        if (edge && (!best || runLen(edge) > runLen(best))) best = edge;
-      });
-      var mid;
-      if (best && runLen(best) >= 10) {
-        var ll = best.map(function (q) { return MAP.unproject(q, zm); });
-        shapes.push(L.polyline(ll, { pane: 'heatPane', color: col, weight: glowW, opacity: hot ? 0.45 : 0.3, lineCap: 'round', lineJoin: 'round' }));
-        shapes.push(L.polyline(ll, { pane: 'heatPane', color: col, weight: core, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }));
-        mid = MAP.unproject(runMid(best), zm);
+      else parts.forEach(function (pts) { shapes.push(L.polyline(pts, { pane: 'heatPane', color: col, weight: thin, opacity: 0.6, lineCap: 'round', lineJoin: 'round' })); });
+      // Reefs: the lee face glows dim (the backup side). Drawn first so the bright face sits on top.
+      if (g.dim) shapes.push(L.polyline(g.dim, { pane: 'heatPane', color: col, weight: Math.round(glowW * 0.7), opacity: hot ? 0.22 : 0.15, lineCap: 'round', lineJoin: 'round' }));
+      if (g.bright) {
+        shapes.push(L.polyline(g.bright, { pane: 'heatPane', color: col, weight: glowW, opacity: hot ? 0.45 : 0.3, lineCap: 'round', lineJoin: 'round' }));
+        shapes.push(L.polyline(g.bright, { pane: 'heatPane', color: col, weight: core, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }));
       } else {
-        // No outline facing the wind: an oval glow just off the pin on the side to fish (or round on a calm day).
-        var d = sd ? sd.deg : 0, off = sd ? (zm >= 11 ? 26 : 14) : 0, rad = d * Math.PI / 180;
-        var c = L.point(from.x + Math.sin(rad) * off, from.y - Math.cos(rad) * off);
-        var rx = zm >= 11 ? 20 : 12, ry = sd ? Math.round(rx * 0.55) : rx;
-        mid = MAP.unproject(c, zm);
+        // No stretch of outline faces that way within 0.3 mi: an oval glow just off the pin on the side to fish.
+        var d = sd ? sd.deg : 0, rx = zm >= 11 ? 20 : 12, ry = sd ? Math.round(rx * 0.55) : rx;
         var ov = '<svg width="' + (rx * 2 + 4) + '" height="' + (rx * 2 + 4) + '" viewBox="' + (-rx - 2) + ' ' + (-rx - 2) + ' ' + (rx * 2 + 4) + ' ' + (rx * 2 + 4) + '"><ellipse rx="' + rx + '" ry="' + ry + '" transform="rotate(' + d + ')" fill="' + col + '" fill-opacity="' + (hot ? '.5' : '.3') + '" stroke="' + col + '" stroke-opacity="' + (hot ? '1' : '.6') + '" stroke-width="1.5"/></svg>';
+        // Zoomed out, 150 ft is under the pin: push the oval and its fish out to 26 px so they are never hidden.
+        var fp0 = MAP.project(mid, zm);
+        if (sd && fp0.distanceTo(from) < 24) { var r2 = sd.deg * Math.PI / 180; mid = MAP.unproject(L.point(from.x + Math.sin(r2) * 26, from.y - Math.cos(r2) * 26), zm); }
         shapes.push(L.marker(mid, { pane: 'heatPane', icon: L.divIcon({ className: 'fishglow', html: ov, iconSize: [rx * 2 + 4, rx * 2 + 4], iconAnchor: [rx + 2, rx + 2] }), keyboard: false }));
       }
-      // Keep the fish clear of the numbered pin so it is never hidden under it.
-      var fp = MAP.project(mid, zm);
-      if (fp.distanceTo(from) < 24) { var r2 = (sd ? sd.deg : 0) * Math.PI / 180; mid = MAP.unproject(L.point(from.x + Math.sin(r2) * 26, from.y - Math.cos(r2) * 26), zm); }
-      shapes.push(L.marker(mid, { icon: L.divIcon({ className: 'fishmark', html: FISH_SVG, iconSize: [22, 14], iconAnchor: [11, 7] }), keyboard: false, zIndexOffset: -100 }));
+      // Keep the fish clear of the numbered pin (the pin often sits right on the lit edge).
+      var fp = MAP.project(mid, zm), fd = fp.distanceTo(from);
+      if (g.bright && fd < 22) { var ux = fd > 1 ? (fp.x - from.x) / fd : Math.sin((sd ? sd.deg : 0) * Math.PI / 180), uy = fd > 1 ? (fp.y - from.y) / fd : -Math.cos((sd ? sd.deg : 0) * Math.PI / 180); mid = MAP.unproject(L.point(from.x + ux * 24, from.y + uy * 24), zm); }
+      // The fish carries the spot's rank only when its numbered pin is not on screen (off the edge, or hidden when
+      // zoomed out), so a glow is always tied to a number without doubling it.
+      var pinSeen = zm >= PIN_ZOOM && vbNow.contains([a.lat, a.lng]);
+      shapes.push(L.marker(mid, { icon: L.divIcon({ className: 'fishmark', html: FISH_SVG + (pinSeen ? '' : '<b class="fishrank">' + (i + 1) + '</b>'), iconSize: [22, 14], iconAnchor: [11, 7] }), keyboard: false, zIndexOffset: -100 }));
       shapes.forEach(function (g) { g.bindPopup(pop, { autoPan: false }).bindTooltip(tip, { sticky: true }).addTo(LAY.heat); });
     });
   }
-  function runLen(px) { var n = 0; for (var i = 1; i < px.length; i++) n += px[i].distanceTo(px[i - 1]); return n; }
-  function runMid(px) { var half = runLen(px) / 2, n = 0; for (var i = 1; i < px.length; i++) { var d = px[i].distanceTo(px[i - 1]); if (n + d >= half) { var f = d ? (half - n) / d : 0; return L.point(px[i - 1].x + (px[i].x - px[i - 1].x) * f, px[i - 1].y + (px[i].y - px[i - 1].y) * f); } n += d; } return px[0]; }
+  // Where to fish on this spot for the current conditions: the stretch of its outline to light and where the fish
+  // goes (P.zoneGlow; always within GLOW_MI of the pin).
+  function zoneOf2(r) {
+    var a = SHOWN[r.spot.id] || r.spot, sd = fishSide(r);
+    return P.zoneGlow({ lat: a.lat, lng: a.lng }, r.spot.shape, { brightDeg: sd && sd.deg != null ? sd.deg : null, dimDeg: sd && sd.dimDeg != null ? sd.dimDeg : null, maxMi: GLOW_MI });
+  }
 
   // Wind box, top corner of the map (DJ, Dec 8): the wind that sets the fish side in view, plus the score scale.
   var WINDBOX = null;
@@ -1171,26 +1224,10 @@
     if (el.hidden) return;
     var w = Math.round(c.windMph), dir = c.windFromDeg != null ? P.dirName(c.windFromDeg) : '';
     el.innerHTML = '<div class="wb-top">' + (c.windFromDeg != null ? arrow(c.windFromDeg, 16) : '') + '<b>Wind ' + esc(dir) + ' ' + w + ' mph</b></div>' +
-      '<div class="wb-note">' + (w >= 8 ? 'Glow = downwind edge, bait stacks there' : 'Light wind: tide sets the glow') + '</div>' +
+      '<div class="wb-note">' + (w > WIND_FLIP_MPH ? 'Glow = sheltered side (over ' + WIND_FLIP_MPH + ' mph)' : w >= 8 ? 'Glow = wind-blown edge (your rule, not yet proven)' : 'Light wind: tide sets the glow') + '</div>' +
       '<div class="wb-scale"><span class="wb-fish">' + FISH_SVG + '</span><span class="lg-grad"><b>' + heatMin() + '</b><i></i><b>90+</b></span></div>';
   }
 
-  // The longest run of outline points that face the side to fish (within 70 degrees of it). Seen from the middle of a
-  // closed outline, or from the pin (`from`) for an open piece of a big one.
-  function sideRun(px, sd, from) {
-    if (!sd) return null;
-    var closed = !from, n = closed ? px.length - 1 : px.length, cx = 0, cy = 0, i;
-    if (n < (closed ? 3 : 2)) return null;
-    if (closed) { for (i = 0; i < n; i++) { cx += px[i].x; cy += px[i].y; } cx /= n; cy /= n; } else { cx = from.x; cy = from.y; }
-    var ok = []; for (i = 0; i < n; i++) { var b = Math.atan2(px[i].x - cx, cy - px[i].y) * 180 / Math.PI, g = Math.abs(((b - sd.deg) % 360 + 540) % 360 - 180); ok.push(g <= 70 || (!closed && Math.hypot(px[i].x - cx, px[i].y - cy) < 6)); }
-    var best = [], run = [], k;
-    if (closed) {
-      var start = ok.indexOf(false); if (start < 0) return px;
-      for (k = 1; k <= n; k++) { var j = (start + k) % n; if (ok[j]) run.push(px[j]); else { if (run.length > best.length) best = run; run = []; } }
-    } else for (k = 0; k < n; k++) { if (ok[k]) run.push(px[k]); else { if (run.length > best.length) best = run; run = []; } }
-    if (run.length > best.length) best = run;
-    return best.length > 1 ? best : null;
-  }
 
 
 
@@ -1210,7 +1247,7 @@
       // Zoomed out with heat zones on, the zones stand alone; numbered suggestion pins appear from PIN_ZOOM in (DJ, Dec 7).
       if (s.source === 'candidate' && s.id !== state.spot && MAP.hasLayer(LAY.heat) && MAP.getZoom() < PIN_ZOOM) return;
       var isSel = s.id === state.spot;
-      var html = '<span class="pin ' + sp + (s.source === 'candidate' ? ' cand' : '') + (rk && rk.i <= 3 ? ' top' : '') + (isSel ? ' sel' : '')+ '">' + (rk ? rk.i : '') + '</span>';
+      var html = '<span class="pin ' + sp + (s.source === 'candidate' ? ' cand' : '') + (rk && rk.i <= 3 ? ' top' : '') + (isSel ? ' sel' : '')+ '"' + (rk ? ' data-score="' + Math.round(rk.r.score) + '"' : '') + '>' + (rk ? rk.i : '') + '</span>';
       var at = SHOWN[s.id] || s;
       var m = L.marker([at.lat, at.lng], { icon: L.divIcon({ className: 'spotpin', html: html, iconSize: [30, 30] }), zIndexOffset: isSel ? 1000 : rk ? 500 - rk.i : 0, opacity: rk ? 1 : 0.6 })
         .bindTooltip(esc(s.name) + (rk ? ' &middot; ' + Math.round(rk.r.score) : ''), { direction: 'top', offset: [0, -12] });
@@ -1258,7 +1295,7 @@
       if (!navigator.geolocation) { msg.textContent = 'This browser has no location. Tap the map instead.'; return; }
       msg.textContent = 'Finding you...';
       navigator.geolocation.getCurrentPosition(function (p) {
-        pop.close(); if (MAP) MAP.setView([p.coords.latitude, p.coords.longitude], Math.max(MAP.getZoom(), 13));
+        pop.close(); if (MAP) { var zl = Math.max(MAP.getZoom(), 13); MAP.setView(centerFor([p.coords.latitude, p.coords.longitude], zl), zl); }
         openCatchForm({ lat: p.coords.latitude, lng: p.coords.longitude });
       }, function (er) { msg.textContent = 'Could not get your location (' + er.message + '). Tap the map instead.'; }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
     });
@@ -1386,7 +1423,7 @@
       if (t.dataset.s) {
         state.spot = t.dataset.s;
         var s = SPOTS.filter(function (x) { return x.id === state.spot; })[0];
-        if (s && MAP) { var at = SHOWN[s.id] || s; MAP.panTo([at.lat, at.lng]); return; } // moveend re-renders
+        if (s && MAP) { var at = SHOWN[s.id] || s; MAP.panTo(centerFor([at.lat, at.lng])); return; } // moveend re-renders
       }
       render();
     });

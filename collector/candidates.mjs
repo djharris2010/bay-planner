@@ -13,7 +13,7 @@ import { readFile, writeFile, mkdir, stat, copyFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell, regionConfig, dropGuard, spotRegion, shapeNear, linesNear } from './lib.mjs';
+import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell, regionConfig, dropGuard, spotRegion, shapeNear, linesNear, clockwiseRing } from './lib.mjs';
 import { overpass, fallbacks } from './overpass.mjs';
 import { buildWaterIndex, fixPin, checkPoint, channelLip, passEdge, inLake, findNarrows, BANK_FT, MAX_MOVE_FT } from './water.mjs';
 import { DEM_SOURCE, BLUETOPO_SOURCE, ringPoints, depthsFromRing, datumStations, nearestDatum, sampleNavd, bluetopoSample, surveyLabel } from './dem.mjs';
@@ -56,6 +56,7 @@ export const LAYERS = [
 const SPACING_MI = 0.75, MIN_ACRES = 1, PER_ZONE = 12;
 // Heat zone outline: the structure within this many miles of the pin (judgment call; keeps the file small).
 const SHAPE_MI = 0.6;
+const STATION_SHAPE_MI = 0.35; // outline piece saved per station (pin position); the map lights at most 0.3 mi of it
 // Stations: up to 4 sides per patch, each facing open water at least 90 degrees away from the others and 0.15 mi apart.
 // Judgment-call thresholds, not sourced.
 const MAX_STATIONS = 4, STATION_MIN_TURN = 90, STATION_MIN_MI = 0.15;
@@ -610,6 +611,8 @@ async function main() {
     const [plat, plng] = ringCentroid(c.ring);
     // One station per distinct side of the patch. The page scores every station for the chosen day and window and
     // shows the best one, so the pin moves to the lee, windward, deep or shallow edge as conditions favor it.
+    // Wound clockwise so the map knows which way each stretch faces (inside on the right).
+    const ringR = clockwiseRing(c.ring), tagged = (sh) => (sh ? { ...sh, in: 'R' } : sh);
     const station = (lat, lng, d) => {
       const f16 = shore ? P.fetchByDir(lat, lng, shore, 15) : null;
       const mx = f16 ? f16.indexOf(Math.max(...f16)) : 0;
@@ -620,6 +623,9 @@ async function main() {
         depthKnown: !!d && d.quality === 'chart', depthQuality: d ? d.quality : 'none',
         chartFt: d ? [round1(d.atM[0] * M_TO_FT), round1(d.atM[1] * M_TO_FT)] : null,
         orientationDeg: mx * 22.5, fetchMi: f16 ? f16[mx] : 3,
+        // The outline piece at this pin position (DJ, Dec 8): the pin moves between stations with the conditions, and
+        // the glow must sit by the pin, not by the patch's main point.
+        shape: tagged(shapeNear(ringR, lat, lng, STATION_SHAPE_MI, 40)),
         basis: habitat + (d ? `; NOAA chart band here ${ftR(d.atM)} ft, ` + (d.nearDeepM > d.atM[0] ? `deepest band within 0.25 mi starts at ${round1(d.nearDeepM * M_TO_FT)} ft` : 'no deeper band charted within 0.25 mi') + (d.quality === 'coarse' ? ' (coarse chart; deep side is a placeholder)' : '') : '; no chart depth here (placeholder 2-4 ft)')
       };
     };
@@ -645,7 +651,7 @@ async function main() {
       origin: 'candidate', status: 'unverified', confidence: 'low',
       basis: main.basis, stations,
       // The reef or grass outline near the pin, so the map's heat zone traces the structure (DJ, Dec 7).
-      shape: shapeNear(c.ring, main.lat, main.lng, SHAPE_MI),
+      shape: tagged(shapeNear(ringR, main.lat, main.lng, SHAPE_MI)),
       sources: [{ layer: c.layer.label, date: String(c.layer.year) }].concat(depth ? [{ layer: `NOAA ENC ${depth.chart} Depth_Area`, date: 'current' }] : []).concat(shore ? [{ layer: 'OpenStreetMap coastline', date: 'weekly' }] : [])
     });
   }
@@ -676,7 +682,7 @@ async function main() {
   console.log('upper_gb structure: ' + out.filter((c) => zoneOf(cfg, c.lat, c.lng) === 'upper_gb' && /-(channel|drain|structure|pass|narrows)-/.test(c.id)).map((c) => c.name + ' @' + c.lat.toFixed(3) + ',' + c.lng.toFixed(3)).join(' | '));
   out = await waterCheck(out, problems, sources);
   // CI only: the outlines, so a cloud session (which can't reach TPWD) can mock up the heat zones from the log.
-  if (process.env.CI) console.log('SHAPES_JSON ' + JSON.stringify(Object.fromEntries(out.filter((c) => c.shape).map((c) => [c.id, c.shape]))));
+  if (process.env.CI) console.log('SHAPES_JSON ' + JSON.stringify(Object.fromEntries(out.filter((c) => c.shape).map((c) => [c.id, c.stations && c.stations.length > 1 ? { ...c.shape, st: c.stations.map((t) => t.shape || null) } : c.shape]))));
   const demStats = await applyDem(out, cfg, problems, sources);
   if (demStats) console.log(`depth: ${demStats.points} points; BlueTopo ${demStats.bluetopo} (${demStats.measured} measured, ${demStats.interpolated} interpolated), CUDEM ${demStats.dem}; inside the charted band (+-1 ft) at ${demStats.agree} of ${demStats.compared} compared`);
 
