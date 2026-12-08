@@ -381,7 +381,10 @@
     $('summary').innerHTML =
       (s.tide ? tideTag(s.tide, false) : '') + waterLevelLine(a) + riverLine(state.zone) + currentLine(state.zone) +
       (turns ? '<span class="notice num">Tides (' + esc(t ? t.stationName : '') + ', ft MLLW' + offNote + '): ' + turns + '</span>' : '<span class="notice">Tide not loaded for this zone, so tide is left out of the score.</span>') +
-      skyLine(z, c) + frontLine(a, b) + gigLine(a, z) + baitLine() +
+      skyLine(z, c) + frontLine(a, b) + gigLine(a, z);
+    // Background reading sits at the bottom of the page under a closed "Notes" line (DJ, Dec 8): what the NWS
+    // forecasters wrote about fronts, the bait note, the species note and the go/stay line.
+    if ($('notesbody')) $('notesbody').innerHTML = afdBlock(a) + baitLine() +
       '<span class="notice">' + esc(P.SPECIES[cfg.species === 'both' ? ORDER[0] : cfg.species].caveat) + '</span>' +
       '<span class="notice">Go/stay: the <a href="https://forecast.weather.gov/shmrn.php?mz=' + z.marineZone.toLowerCase() + '" target="_blank" rel="noopener">NWS marine forecast ' + esc(z.marineZone) + '</a> wins over this page.</span>';
     $('water').value = c && c.waterF != null ? Math.round(c.waterF) : '';
@@ -441,7 +444,8 @@
     var d = new Date(dayMs(state.day)), notes = P.baitNote(d.getUTCMonth() + 1, d.getUTCDate(), state.zone);
     return notes.length ? '<span class="notice"><b>Bait:</b> ' + esc(notes.join(' ')) + '</span>' : '';
   }
-  // Front check: the computed front (wind shift + temperature drop), the pressure jump behind it, and what the NWS forecasters wrote.
+  // Front check: the computed front (wind shift + temperature drop) and the pressure jump behind it. What the NWS
+  // forecasters wrote (afdBlock) goes in the Notes at the bottom of the page.
   function frontLine(a, b) {
     var day = state.day, out = '';
     var fs = b.fronts.filter(function (h) { return h >= day * 24 - 12 && h < day * 24 + 36; });
@@ -451,7 +455,10 @@
       out += '<span class="front-tag">Front ~' + dd.label + ' ' + fmtH(k.h) + '</span><span class="notice">Computed from the wind shift and temperature drop. ' +
         (k.confirmed == null ? 'No pressure data to check it.' : k.confirmed ? 'Pressure jumps ' + (k.riseHpa * 0.02953).toFixed(2) + ' inHg behind it, which backs it up.' : 'Pressure only moves ' + (k.riseHpa * 0.02953).toFixed(2) + ' inHg, so it may be weak.') + '</span>';
     });
-    var off = a.sources && a.sources.forecast && a.sources.forecast.office, afd = DATA.afd && off && DATA.afd[off];
+    return out;
+  }
+  function afdBlock(a) {
+    var out = '', off = a.sources && a.sources.forecast && a.sources.forecast.office, afd = DATA.afd && off && DATA.afd[off];
     if (afd) {
       out += '<details class="afd"><summary>NWS forecasters on fronts (' + esc(afd.office) + ', ' + esc(hhmm(afd.issued)) + ')</summary>' +
         (afd.lines.length ? '<ul>' + afd.lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' : '<p class="notice">No mention of a front in the latest discussion.</p>') +
