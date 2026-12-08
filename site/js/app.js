@@ -11,6 +11,7 @@
   };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var boatWord = { go: 'Good to run', caution: 'Rough, be careful', stay: 'Too windy, stay home' };
+  var BORDERLINE_TIP = 'within 2 mph of your wind limit; NWS wind ran about 3 mph high in our December check, so this could go either way';
   var PLAN_DAYS = 5; // DJ, Dec 7: 5-day plan (Thursday check covers the weekend); days 6-7 dimmed outlook
   var FIRM_FROM = 3; // days 4-5: full plan, tagged "firming up" (wind forecasts get shakier past ~3 days)
   var TOP_N = 10;    // suggestions drawn on the map (DJ, Dec 5: top 10 for the species, day and window)
@@ -294,7 +295,7 @@
       '<span class="num">' + arrow(c.windFromDeg, 14) + ' ' + Math.round(c.windMph) + ' mph ' + P.dirName(c.windFromDeg) + '</span>' +
       '<span>Tide ' + (c.tideStage === 'unknown' ? 'n/a' : c.tideStage) + '</span>' +
       '<span>' + wt + '</span>' + pr + '<span>' + phase + '</span>' +
-      '<span class="badge ' + s.boat + '">Boat: ' + boatWord[s.boat] + ' (avg ' + Math.round(s.windAvgMph) + ' mph)</span>';
+      '<span class="badge ' + s.boat + '"' + (s.boatBorderline ? ' title="' + BORDERLINE_TIP + '"' : '') + '>Boat: ' + boatWord[s.boat] + ' (avg ' + Math.round(s.windAvgMph) + ' mph' + (s.boatBorderline ? ', borderline' : '') + ')</span>';
   }
 
   /* Day score (DJ, Dec 7): how well the picked zone fishes each day, 0-10. Each suggested or saved spot in the zone is
@@ -330,7 +331,7 @@
     $('days').innerHTML = b.days.map(function (d, i) {
       var s = d.summary, m = dayDate(i), r = rain[i] || {};
       return '<button class="day' + (i >= PLAN_DAYS ? ' outlook' : '') + (s.tide && s.tide.fourTide ? ' fourtide' : '') + '" data-d="' + i + '" aria-pressed="' + (i === state.day) + '">' +
-        '<span class="st ' + s.boat + '" title="Boat: ' + boatWord[s.boat] + '"></span>' +
+        '<span class="st ' + s.boat + (s.boatBorderline ? ' bl' : '') + '" title="Boat: ' + boatWord[s.boat] + (s.boatBorderline ? ' (borderline: ' + BORDERLINE_TIP + ')' : '') + '"></span>' +
         '<span class="d">' + m.label + ' <small>' + m.date + '</small></span>' +
         (ds[i] != null ? '<b class="dscore num" title="Day score: how well this zone fishes that day (best hour of its top 5 spots, 0-10)">' + ds[i].toFixed(1) + '</b>' : '') +
         '<span class="w num">' + arrow(s.windFromDeg, 13) + Math.round(s.windAvgMph) + '-' + Math.round(s.windMaxMph) + ' ' + P.dirName(s.windFromDeg) + '</span>' +

@@ -304,7 +304,10 @@
         frontToday: frontDay,
         tide: td,
         // DJ, Dec 5: boat status uses the AVERAGE sustained wind across the fishing window, not the peak hour or gusts.
-        boat: boatStatus(mean(spd), opts && opts.boat ? opts.boat : DEFAULT_CONFIG.boat)
+        boat: boatStatus(mean(spd), opts && opts.boat ? opts.boat : DEFAULT_CONFIG.boat),
+        // Borderline (DJ, Dec 8): within 2 mph of either limit the call could go either way (NWS ran ~3 mph high in
+        // the Dec 4-7 check). A tag only; the go/caution/stay limits do not move.
+        boatBorderline: boatBorderline(mean(spd), opts && opts.boat ? opts.boat : DEFAULT_CONFIG.boat)
       };
       days.push(day);
     }
@@ -367,6 +370,11 @@
     return 'stable';
   }
 
+  const BORDERLINE_MPH = 2;
+  function boatBorderline(windMph, boat) {
+    const band = boat.borderlineMph != null ? boat.borderlineMph : BORDERLINE_MPH;
+    return windMph != null && (Math.abs(windMph - boat.greenMph) <= band || Math.abs(windMph - boat.amberMph) <= band);
+  }
   function boatStatus(windMph, boat) {
     if (windMph <= boat.greenMph) return 'go';
     if (windMph <= boat.amberMph) return 'caution';
@@ -819,8 +827,9 @@
     });
     const rs = rs0;
     const mult = 1; // no multiplier on the total any more; rules and your results move their factor instead
-    if (x.windside > 0) {
-      parts.windside = { value: x.windside, weight: 0, points: WINDSIDE_MAX_POINTS * x.windside, bonus: true };
+    const wsMax = cfg.windsideMaxPoints != null ? cfg.windsideMaxPoints : WINDSIDE_MAX_POINTS;
+    if (x.windside > 0 && wsMax > 0) {
+      parts.windside = { value: x.windside, weight: 0, points: wsMax * x.windside, bonus: true };
       raw += parts.windside.points;
     }
     const score = clamp(raw / 100) * 100;
@@ -847,7 +856,8 @@
       if (c.windMph >= SHELTER_FROM_MPH && f.shelter >= 0.75) out.push({ k: 'shelter', t: `Sheltered from the ${wind} wind; its open water faces ${faces}.` });
       if (f.shelter < 0.45) out.push({ k: 'shelter', t: `Exposed. Open water faces ${faces}, into the ${wind} wind.`, neg: true });
     }
-    if (x.windside >= 0.3) out.push({ k: 'windside', t: `Wind side: the ${wind} wind pushes bait onto this shore (+${Math.round(WINDSIDE_MAX_POINTS * x.windside)}).` });
+    const wsMaxE = cfg && cfg.windsideMaxPoints != null ? cfg.windsideMaxPoints : WINDSIDE_MAX_POINTS;
+    if (wsMaxE > 0 && x.windside >= 0.3) out.push({ k: 'windside', t: `Wind side: the ${wind} wind pushes bait onto this shore (+${Math.round(wsMaxE * x.windside)}).` });
     const spn = speciesOf(cfg);
     if (x.coldGated) out.push({ k: 'species', t: spn.coldGate.text, neg: true });
     if (f.species >= 0.8 && spn.note[spot.type]) out.push({ k: 'species', t: spn.note[spot.type] });
@@ -968,7 +978,7 @@
   return {
     fetchByDir, frontChecks, sunTimes, moonPhase, moonAltitude, NIGHT, baitNote, gigNight, research, adjustFactor, catchResult, catchCsv, speciesFit, fitsSpecies, FIT_MIN, seasonNote,
     DEFAULT_CONFIG, FACTOR_LABELS, TYPE_LABEL, WINDOWS, SPECIES, SPECIES_LIST,
-    detectFronts, tideAt, tideDay, buildDays, boatStatus, typeBias,
+    detectFronts, tideAt, tideDay, buildDays, boatStatus, boatBorderline, typeBias,
     scoreSpot, rankSpots, dirName, vecMeanDeg, angDiff
   };
 });

@@ -32,3 +32,14 @@ test('fish the wind: at 12 mph the windward shore outscores the lee; on a calm d
   assert.ok(Math.abs(at(windward, 4).score - at(lee, 4).score) < 1);
   assert.match(at(windward, 12).why.map((w) => w.t).join(' | '), /Wind side/);
 });
+
+test('boat borderline: tag within 2 mph of 15 or 20, calls unchanged', () => {
+  const b = { greenMph: 15, amberMph: 20 };
+  assert.equal(P.boatBorderline(12.9, b), false);
+  assert.equal(P.boatBorderline(13, b), true);
+  assert.equal(P.boatBorderline(17, b), true);
+  assert.equal(P.boatBorderline(17.5, b), false);
+  assert.equal(P.boatBorderline(22, b), true);
+  assert.equal(P.boatStatus(14, b), 'go');
+  assert.equal(P.boatStatus(16, b), 'caution');
+});

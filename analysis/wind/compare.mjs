@@ -62,27 +62,28 @@ const json = {};
 for (const [label, D] of chosen) {
   if (!D) { lines.push(`## ${label}: no archived day found`, ''); continue; }
   for (const species of ['trout', 'redfish']) {
-    const rank = (E) => {
+    const rank = (E, extra = {}) => {
       const rows = [];
       for (const { a, day } of D.zones) for (const s of D.prep.spots.filter((x) => x.area === a.id)) {
         let best = null;
         for (const win of Object.keys(NEW.WINDOWS)) {
           const c = day.windows[win]; if (!c || c.waterF == null || !E.fitsSpecies(s, species, c.waterF)) continue;
-          const r = scoreBest(E, s, c, { ...D.prep.cfg, species }, D.prep.fetchFor);
+          const r = scoreBest(E, s, c, { ...D.prep.cfg, species, ...extra }, D.prep.fetchFor);
           if (!best || r.score > best.score) best = { score: r.score, win, ws: r.parts.windside ? r.parts.windside.points : 0, wind: Math.round(c.windMph), dir: NEW.dirName(c.windFromDeg) };
         }
         if (best) rows.push({ id: s.id, name: s.name || s.id, zone: a.name, type: s.type, ...best });
       }
       return rows.sort((x, y) => y.score - x.score);
     };
-    const o = rank(OLD), n = rank(NEW);
+    const o = rank(OLD), n = rank(NEW), sh = rank(NEW, { windsideMaxPoints: 0 });
+    const keptSh = sh.slice(0, 10).filter((r) => o.findIndex((q) => q.id === r.id) < 10 && o.findIndex((q) => q.id === r.id) >= 0).length;
     const oPos = new Map(o.map((r, i) => [r.id, i + 1])), nPos = new Map(n.map((r, i) => [r.id, i + 1]));
     const kept = n.slice(0, 10).filter((r) => oPos.get(r.id) <= 10).length;
-    lines.push(`## ${label}: ${D.date}${D.lead ? ' (forecast, ' + D.lead + ' d ahead)' : ' (archived)'} (${D.wind.toFixed(1)} mph avg 06-17, ${D.dir}${D.front ? ', front' : ''}), ${species}`, '', `Top 10 kept: ${kept}/10`, '',
-      '| # | Before | score | After | score | was # | wind side |', '|---|---|---|---|---|---|---|');
+    lines.push(`## ${label}: ${D.date}${D.lead ? ' (forecast, ' + D.lead + ' d ahead)' : ' (archived)'} (${D.wind.toFixed(1)} mph avg 06-17, ${D.dir}${D.front ? ', front' : ''}), ${species}`, '', `Top 10 kept: ${kept}/10 with the +5 wind side; ${keptSh}/10 with the shelter change only`, '',
+      '| # | Before | score | After (+5 wind side) | score | was # | wind side | Shelter change only | score |', '|---|---|---|---|---|---|---|---|---|');
     for (let i = 0; i < 10; i++) {
       const b = o[i], a = n[i];
-      lines.push(`| ${i + 1} | ${b ? `${b.name} (${b.zone})` : ''} | ${b ? Math.round(b.score) : ''} | ${a ? `${a.name} (${a.zone})` : ''} | ${a ? Math.round(a.score) : ''} | ${a ? oPos.get(a.id) : ''} | ${a && a.ws ? '+' + a.ws.toFixed(1) + ` (${a.win} ${a.wind} ${a.dir})` : ''} |`);
+      lines.push(`| ${i + 1} | ${b ? `${b.name} (${b.zone})` : ''} | ${b ? Math.round(b.score) : ''} | ${a ? `${a.name} (${a.zone})` : ''} | ${a ? Math.round(a.score) : ''} | ${a ? oPos.get(a.id) : ''} | ${a && a.ws ? '+' + a.ws.toFixed(1) + ` (${a.win} ${a.wind} ${a.dir})` : ''} | ${sh[i] ? `${sh[i].name} (${sh[i].zone})` : ''} | ${sh[i] ? Math.round(sh[i].score) : ''} |`);
     }
     lines.push('');
     json[`${label}|${species}`] = { date: D.date, wind: D.wind, before: o.slice(0, 10), after: n.slice(0, 10).map((r) => ({ ...r, was: oPos.get(r.id) })) };
