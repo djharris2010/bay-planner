@@ -1,0 +1,6 @@
+404 https://erddap.bco-dmo.org/erddap/tabledap/bcodmo_dataset_828794.csv?&orderByLimit(%225%22)
+
+Error {
+    code=404;
+    message="Not Found: Currently unknown datasetID=bcodmo_dataset_828794";
+}

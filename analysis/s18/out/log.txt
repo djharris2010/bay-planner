@@ -1,0 +1,14 @@
+erddap_773137_das 200 16494 text/plain;charset=ISO-8859-1
+erddap_828794_das 404 100 text/plain;charset=UTF-8
+erddap_search 200 1859 text/csv;charset=ISO-8859-1
+erddap_773137_head 200 753 text/csv;charset=ISO-8859-1
+erddap_828794_head 404 100 text/plain;charset=UTF-8
+bcodmo_828794_page 200 129660 text/html; charset=utf-8
+bcodmo_773137_page 200 147049 text/html; charset=utf-8
+bcodmo_828794_data 200 129660 text/html; charset=utf-8
+datadocs_828794 404 19 text/plain; charset=utf-8
+gbif_matagorda 200 7232 application/json
+gbif_matagorda_occ 200 14641 application/json
+obis_sanantonio 200 4446 application/json; charset=utf-8
+obis_sanantonio_occ 200 11216 application/json; charset=utf-8
+gbif_search_tpwd 200 39980 application/json
