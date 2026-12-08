@@ -1069,7 +1069,7 @@
   /* Heat zones (DJ, Dec 7): drawn from the hot spots themselves. Every spot scoring at least map.heatMin (DJ: start 70)
    * for the picked species, day and window gets a halo sized by spot type; halos that touch merge into one zone, which
    * takes its best spot's color. Condition-driven only, never "habitat = fish": a slow day leaves the map clear.
-   * Zoomed out (below PIN_ZOOM) the zones stand alone; zoomed in, the numbered pins show. Each zone glows on its downwind edge with a fish marker. */
+   * Zoomed out (below PIN_ZOOM) the zones stand alone; zoomed in, the numbered pins show. Each zone glows on the side fishSide picks, with a fish marker. */
   var HEAT_HI = 90, PIN_ZOOM = 11, GLOW_MI = 0.3, WIND_FLIP_MPH = 15;
   function heatMin() { return (CONFIG.map && CONFIG.map.heatMin) || 70; }
   function heatColor(v) {
@@ -1078,13 +1078,19 @@
     return 'rgb(' + stops[i].map(function (a, k) { return Math.round(a + (stops[i + 1][k] - a) * f); }).join(',') + ')';
   }
   var DIRS = { N: 0, NNE: 22.5, NE: 45, ENE: 67.5, E: 90, ESE: 112.5, SE: 135, SSE: 157.5, S: 180, SSW: 202.5, SW: 225, WSW: 247.5, W: 270, WNW: 292.5, NW: 315, NNW: 337.5 };
-  // Which side to fish, only from data the score already uses (nothing new is guessed):
-  // 1) reef/grass patches scored on several sides: the side the score picked; 2) drain mouths on a falling tide: off the
-  // mouth on the bay side, where the drain flushes bait; 3) otherwise, wind 8 mph or more: the lee (downwind) side.
-  // Which side of a spot to fish. Texas rule (DJ, Dec 7): fish the wind. At 8 mph or more the wind decides at every
-  // spot type, because it stacks bait on the side it blows onto. Only on calmer days do the tide or the station side decide.
+  // Which side of a spot to fish, in the same order the score weighs things (DJ, Dec 8: "fix the conflicts"):
+  // 1) drain mouths and cuts while the tide is moving: the tide side, because the score gives the tide full weight there
+  //    (engine tideWeight). Falling: the open-water side, where the current carries bait out. Rising: the inside.
+  // 2) wind over 15 mph: the sheltered (upwind) side. 3) wind 8-15 mph: the wind-blown edge, the side the wind blows
+  //    onto (DJ's rule, not yet proven in the net data). 4) lighter wind: the patch's best-scoring side.
   function fishSide(r) {
     var at = SHOWN[r.spot.id] || r.spot, c = cond(r.spot.area) || {};
+    if ((r.spot.type === 'drain_mouth' || r.spot.type === 'cut') && at.orientationDeg != null && (c.tideStage === 'falling' || c.tideStage === 'rising')) {
+      var out = c.tideStage === 'falling', tdeg = out ? at.orientationDeg : (at.orientationDeg + 180) % 360, mouth = r.spot.type === 'drain_mouth';
+      return { deg: tdeg, tide: true, why: out
+        ? 'Tide side: the open-water (' + P.dirName(tdeg) + ') side, where the falling tide carries bait out of the ' + (mouth ? 'drain' : 'cut') + '. The tide decides here, not the wind.'
+        : 'Tide side: the inside (' + P.dirName(tdeg) + ') end, where the rising tide pushes bait in through the ' + (mouth ? 'mouth' : 'cut') + '. The tide decides here, not the wind.' };
+    }
     if (c.windMph >= 8 && c.windFromDeg != null) {
       var onto = (c.windFromDeg + 180) % 360;
       var w = Math.round(c.windMph), from = P.dirName(c.windFromDeg), to = P.dirName(onto), reef = r.spot.type === 'shell_edge';
@@ -1099,8 +1105,6 @@
       if (reef) return { deg: c.windFromDeg, dimDeg: onto, windward: true, why: 'Wind-blown edge: the windward (' + from + ') face first in this ' + w + ' mph wind, the lee (' + to + ') face as the backup. Your rule, not yet proven in the net data.' };
       return { deg: onto, why: 'Wind-blown edge: the ' + to + ' side, where the ' + w + ' mph ' + from + ' wind blows onto. Your rule, not yet proven in the net data.' };
     }
-    if (r.spot.type === 'drain_mouth' && c.tideStage === 'falling' && at.orientationDeg != null)
-      return { deg: at.orientationDeg, why: 'Light wind: set up off the mouth on the bay side (' + P.dirName(at.orientationDeg) + '), where the falling tide pulls bait out of the drain.' };
     if (at.side && DIRS[at.side] != null && r.spot.stations && r.spot.stations.length > 1)
       return { deg: DIRS[at.side], why: 'Light wind: fish the ' + at.side + ' side, the best of this patch\'s sides for this window (tide ' + c.tideStage + ').' };
     return null;
@@ -1119,7 +1123,7 @@
     HOT = list.slice(0, TOP_N);
     // Each zone is the structure the spot was scored on (thin outline), and a glow along the stretch of it the wind
     // blows onto, where bait stacks (DJ, Dec 8: "potential fish location", colored on the same 70-90+ scale as the key).
-    // A fish marks the middle of the glow. No usable outline: an oval glow just downwind of the pin.
+    // A fish marks the middle of the glow. No usable outline: an oval glow just off the pin on that side.
     var zm = MAP.getZoom();
     var glowW = zm >= 13 ? 30 : zm >= 11 ? 22 : 14, core = zm >= 11 ? 5 : 3, thin = zm >= 11 ? 2 : 1.5;
     var vbNow = visibleBounds();
