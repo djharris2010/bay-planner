@@ -29,7 +29,7 @@ test('spotRegion: overlapping boxes give each spot one region; Lavaca and Port O
   const where = (lat, lng) => [spotRegion(up, lat, lng), spotRegion(mid, lat, lng)];
   assert.deepEqual(where(28.336, -96.454), ['mid', 'mid']);       // Espiritu Santo grass, inside both boxes
   assert.deepEqual(where(28.446, -96.406), ['upper', 'upper']);   // Port O'Connor
-  assert.deepEqual(where(28.379, -96.397), ['upper', 'upper']);   // Pass Cavallo: nearest zone is Matagorda Bay west
+  assert.deepEqual(where(28.379, -96.397), ['mid', 'mid']);       // Pass Cavallo: just south of the upper box, so mid builds it
   assert.deepEqual(where(28.719, -96.66), ['upper', 'upper']);    // Lavaca drain outside both boxes: nearest zone is Lavaca Bay
   assert.deepEqual(where(28.061, -96.853), ['mid', 'mid']);       // Cedar Bayou
 });
