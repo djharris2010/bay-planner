@@ -85,15 +85,30 @@ check(db.feedback.some((r) => r.user_id === 'u1' && r.spot_id === 'cand1'), 'thu
 check(db.results.some((r) => r.user_id === 'u1' && r.data.lure === 'paddle tail'), 'result uploaded');
 check(!mineA.includes('other'), 'other user rows not visible');
 
-// 2b. Catch log entry through the form syncs as a result row with the catch fields.
+// 2b. "+ Log a catch" (DJ, Dec 7): from a spot card button, and from a map tap; each syncs as a result row.
+await A.p.evaluate(() => { const b = document.createElement('button'); b.dataset.logcatch = 'srv1'; b.id = 'tlog'; document.body.appendChild(b); });
+await A.p.click('#tlog');
+await A.p.waitForSelector('.pinsheet .catchform', { timeout: 5000 });
+check(/From phone/.test(await A.p.textContent('.pinsheet .pinhead')), 'catch form names the spot');
+await A.p.click('.pinsheet [data-step="1"]'); await A.p.click('.pinsheet [data-step="1"]'); await A.p.click('.pinsheet [data-step="1"]');
+await A.p.fill('.pinsheet [name="kept"]', '1'); await A.p.fill('.pinsheet [name="biggestIn"]', '21'); await A.p.fill('.pinsheet [name="lure"]', 'gold spoon');
+await A.p.click('.pinsheet button[type="submit"]');
 await A.p.evaluate(() => { document.querySelectorAll('details').forEach((d) => { if (/Catch log/.test(d.textContent)) d.open = true; }); });
-await A.p.selectOption('#lspot', 'srv1');
-await A.p.fill('#lcount', '3'); await A.p.fill('#lkept', '1'); await A.p.fill('#lbig', '21'); await A.p.fill('#llure', 'gold spoon');
-await A.p.click('#ladd');
 await A.p.waitForFunction(() => /gold spoon/.test(document.getElementById('lcatches').textContent), null, { timeout: 5000 }).catch(() => {});
 await A.p.waitForTimeout(2500); await wait(A.p);
 const row = db.results.find((r) => r.user_id === 'u1' && r.data.lure === 'gold spoon');
-check(row && row.data.count === 3 && row.data.kept === 1 && row.data.biggestIn === 21 && row.data.result === 1 && row.data.spotType === 'point', 'catch synced: ' + JSON.stringify(row && row.data));
+check(row && row.data.spotId === 'srv1' && row.data.count === 3 && row.data.kept === 1 && row.data.biggestIn === 21 && row.data.result === 1 && row.data.spotType === 'point', 'catch synced: ' + JSON.stringify(row && row.data));
+// Map tap: + Log a catch > Tap the map > tap > Log catch (0 fish = skunk).
+await A.p.click('#addpin'); await A.p.click('.pinsheet [data-where="map"]');
+check(!(await A.p.$eval('#pinhint', (e) => e.hidden)), 'tap-the-map hint shows');
+const box = await A.p.$eval('#map', (e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.35 }; });
+await A.p.mouse.click(box.x, box.y);
+await A.p.waitForSelector('.pinsheet .catchform', { timeout: 5000 });
+await A.p.fill('.pinsheet [name="lure"]', 'map tap'); await A.p.click('.pinsheet button[type="submit"]');
+await A.p.waitForTimeout(2500); await wait(A.p);
+const tap = db.results.find((r) => r.user_id === 'u1' && r.data.lure === 'map tap');
+check(tap && tap.data.result === 0 && typeof tap.data.lat === 'number', 'map-tap catch synced: ' + JSON.stringify(tap && tap.data));
+check(/Sign in|\u2713/.test(await A.p.textContent('#acctbtn')) && !(await A.p.$eval('#acctbtn', (e) => e.hidden)), 'header account button shows');
 // Delete it (two taps) and the delete syncs.
 const del = await A.p.$('#lcatches li:has-text("gold spoon") [data-del]');
 await del.click(); await del.click();
@@ -112,7 +127,7 @@ const mineB = (await ls(B.p, 'bayplanner.myspots.v1')).map((s) => s.id).sort();
 check(JSON.stringify(mineB) === '["srv1"]', 'device B spots: ' + mineB);
 const fbB = await ls(B.p, 'bayplanner.feedback.v1');
 check(fbB && fbB.cand1 && fbB.cand1[0].verdict === 'down', 'device B has the thumb');
-check((await ls(B.p, 'bayplanner.log.v1')).length === 1, 'device B has the result');
+check((await ls(B.p, 'bayplanner.log.v1')).length === 2, 'device B has the results (seeded one + map tap; gold spoon deleted)');
 
 // 5. Sign out keeps the data here and shows the form again.
 await B.p.evaluate(() => { document.getElementById('myspots').open = true; });

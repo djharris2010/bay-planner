@@ -74,7 +74,6 @@
     }
     rebuild();
     $('zone').innerHTML = zoneOptions();
-    $('lsp').innerHTML = ORDER.map(function (k) { return '<option value="' + k + '">' + P.SPECIES[k].label + '</option>'; }).join('');
     $('g').value = cfg.boat.greenMph; $('a').value = cfg.boat.amberMph;
     bind();
     initMap();
@@ -95,7 +94,12 @@
       status: acctStatus
     });
     if (!S.enabled()) return;
-    $('acct').hidden = false;
+    $('acct').hidden = false; $('acctbtn').hidden = false;
+    // Header button (DJ, Dec 7): opens the list and jumps to the sign-in box under My spots.
+    $('acctbtn').addEventListener('click', function () {
+      $('side').classList.add('open'); $('myspots').open = true;
+      setTimeout(function () { $('myspots').scrollIntoView({ behavior: 'smooth', block: 'start' }); if (!$('acctform').hidden) $('acctemail').focus(); }, 60);
+    });
     if (sb.google) { $('acctgoogle').href = S.googleUrl(); $('acctgoogle').dataset.on = '1'; }
     $('acctform').addEventListener('submit', function (e) {
       e.preventDefault(); var em = $('acctemail').value.trim(); if (!em) return;
@@ -112,6 +116,8 @@
     $('acctform').hidden = on; $('acctsync').hidden = !on; $('acctout').hidden = !on;
     $('acctgoogle').hidden = on || $('acctgoogle').dataset.on !== '1';
     var who = st.email ? esc(st.email) : 'your account';
+    var hb = $('acctbtn'); hb.classList.toggle('on', on);
+    hb.textContent = on ? (st.email ? st.email.split('@')[0] : 'Signed in') + ' \u2713' : 'Sign in';
     $('acctmsg').innerHTML = st.state === 'signedout' ? (st.error ? esc(st.error) + ' ' : '') + 'Sign in to keep your spots, thumbs and results on every device. Without signing in, everything stays in this browser.'
       : st.state === 'syncing' ? 'Signed in as ' + who + '. Syncing...'
       : st.state === 'synced' ? 'Signed in as ' + who + '. Synced ' + esc(hhmm(st.at)) + (st.pushed ? ' (' + st.pushed + ' sent)' : '') + '.'
@@ -155,7 +161,6 @@
     var cands = (CANDS_FILE.candidates || []).filter(function (s) { return hasLL(s) && !ids[s.id] && verdictOf(s.id) !== 'down'; })
       .map(function (s) { return Object.assign({ origin: 'candidate', status: 'unverified' }, s, { source: 'candidate' }); });
     SPOTS = fileSpots.concat(mineSpots, cands).map(function (s) { s.area = zoneOf(s.lat, s.lng); s.passMi = passMiOf(s); var fb = fetchFor(s); if (fb) s.fetchByDir = fb; return s; });
-    $('lspot').innerHTML = SPOTS.map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>'; }).join('') || '<option value="">No spots yet</option>';
     $('mycount').textContent = mine.length + ' spot' + (mine.length === 1 ? '' : 's') + ' saved in this browser; ' + fileSpots.length + ' in the shared file.';
   }
 
@@ -180,7 +185,7 @@
       var d = DATA.areas && DATA.areas[a.id];
       built[a.id] = d && d.hourly ? P.buildDays({ hourly: d.hourly, tides: d.tides || [], waterF: d.waterF || [null] }, {
         boat: cfg.boat, fishingWindow: CONFIG.fishingWindow,
-        startDate: DATA.startDate, center: a.center, utcOffsetH: off, zone: a.id, flounderRun: d.flounderRun || null
+        startDate: DATA.startDate, center: a.center, utcOffsetH: off, zone: a.id, riverHigh: (DATA.rivers || []).some(function (r) { return (r.zones || []).indexOf(a.id) >= 0 && r.pct != null && r.pct >= 90; }), flounderRun: d.flounderRun || null
       }) : null;
     });
   }
@@ -402,7 +407,7 @@
     var why = [(g.dark ? '' : 'moon ') + Math.round(g.illum * 100) + '% lit', (g.calm ? '' : 'wind ') + Math.round(g.windMph) + ' mph'];
     if (g.level != null) why.push(g.level ? 'water near the table' : 'water running high');
     return '<span class="notice"><b>Gig night 20-23:</b> ' + (g.ok ? 'good, dark and calm' : 'poor') + ' (' + why.join(', ') + '). Flounder are easiest to see on dark, calm nights with the water not blown in.' +
-      (function () { var d = new Date(dayMs(state.day)); return P.seasonNote('flounder', d.getUTCMonth() + 1, d.getUTCDate()) ? ' Closed season: none can be kept, so no gigging.' : ''; })() + '</span>';
+      (function () { var d = new Date(dayMs(state.day)); return P.seasonNote('flounder', d.getUTCMonth() + 1, d.getUTCDate(), state.zone) ? (/^sabine_/.test(state.zone || '') ? ' Closed season on at least one side of the state line (Louisiana Oct 15 to Nov 30, Texas Nov 1 to Dec 14).' : ' Closed season: none can be kept, so no gigging.') : ''; })() + '</span>';
   }
   function baitLine() {
     if (!DATA.startDate) return '';
@@ -751,7 +756,7 @@
       return '<button class="spot" data-s="' + esc(s.id) + '" aria-pressed="' + open + '">' +
         '<span class="rank ' + r.species + '">' + (i + 1) + '</span>' +
         '<span><h3>' + esc(s.name) + '</h3><span class="meta">' + (cfg.species === 'both' ? '<b>' + P.SPECIES[r.species].label + '</b> &middot; ' : '') + esc(zoneById[s.area].name) + ' &middot; ' + P.TYPE_LABEL[s.type] + ' &middot; ' + s.depthShallowFt + '-' + s.depthDeepFt + ' ft</span>' +
-        (function () { var dt = new Date(dayMs(state.day)), sn = P.seasonNote(r.species, dt.getUTCMonth() + 1, dt.getUTCDate()); return sn ? '<br><span class="meta season-tag">' + esc(sn) + '</span>' : ''; })() +
+        (function () { var dt = new Date(dayMs(state.day)), sn = P.seasonNote(r.species, dt.getUTCMonth() + 1, dt.getUTCDate(), r.spot.area); return sn ? '<br><span class="meta season-tag">' + esc(sn) + '</span>' : ''; })() +
         (s.source === 'candidate' && s.depthNote ? '<br><span class="meta depth-tag' + (s.depthMeasured ? ' measured' : '') + '">Depth ' + esc(s.depthNote) + (s.depthSurvey && s.depthSurvey.uncM != null ? ' (&plusmn;' + (s.depthSurvey.uncM * 3.28084).toFixed(1) + ' ft)' : '') + '</span>' : '') +
         (s.source === 'candidate' ? '<br><span class="meta cand-tag">Suggested, unverified' + (open && s.basis ? ': ' + esc(s.basis) : '') + '</span>' +
           (open && s.sources ? '<br><span class="meta">Sources: ' + s.sources.map(function (x) { return esc(x.layer) + (x.date ? ' (' + esc(x.date) + ')' : ''); }).join('; ') + '</span>' : '') : '') +
@@ -772,7 +777,8 @@
       b('data-fb="up"', '&#128077; Looks fishy', v === 'up') + b('data-fb="down"', '&#128078; Skip it', v === 'down') +
       '<span class="label">Fished it</span>' + b('data-fbr="0"', 'Nothing') + b('data-fbr="1"', 'Fish') + b('data-fbr="2"', 'Good day') +
       (n ? '<span class="notice">' + n + ' result' + (n === 1 ? '' : 's') + ' logged</span>' : '') +
-      (s.source === 'mine' ? b('data-edit="' + esc(s.id) + '"', '&#9998; Edit spot and species') : '') + '</div>';
+      (s.source === 'mine' ? b('data-edit="' + esc(s.id) + '"', '&#9998; Edit spot and species') : '') +
+      '<button class="act logbtn" type="button" data-logcatch="' + esc(s.id) + '">+ Log a catch here</button></div>';
   }
 
   function renderPills() {
@@ -833,11 +839,12 @@
     Object.keys(P.WINDOWS).forEach(function (k) { var w = P.WINDOWS[k]; if (!win && hr >= w[0] && hr < w[1] + 1) win = k; });
     if (!win) return null;
     var c = built[s.area].days[day].windows[win], a = areaData(s.area) || {};
-    var r = P.scoreSpot(Object.assign({}, s, { passMi: passMiOf(s) }), c, Object.assign({}, cfg, { species: species }), null);
+    // A bare map pin has no spot features to score, so it saves the weather and tide without a score.
+    var r = s.bare ? null : P.scoreSpot(Object.assign({}, s, { passMi: passMiOf(s) }), c, Object.assign({}, cfg, { species: species }), null);
     return {
       window: win, windMph: Math.round(c.windMph), windFromDeg: Math.round(c.windFromDeg), waterF: c.waterF != null ? Math.round(c.waterF * 10) / 10 : null,
       airF: Math.round(c.airF), cloudPct: Math.round(c.cloud * 100), tideStage: c.tideStage, tideRangeFt: c.tideRangeFt != null ? Math.round(c.tideRangeFt * 10) / 10 : null, pressureTrend: c.pressureTrend, frontPhase: c.phase,
-      waterLevelOffsetFt: day === 0 && a.waterLevel ? a.waterLevel.offsetFt : null, score: Math.round(r.score), source: 'forecast run ' + (DATA.generatedAt || '')
+      waterLevelOffsetFt: day === 0 && a.waterLevel ? a.waterLevel.offsetFt : null, score: r ? Math.round(r.score) : null, source: 'forecast run ' + (DATA.generatedAt || '')
     };
   }
   function renderLog() {
@@ -850,7 +857,7 @@
       var what = e.count != null ? (e.count ? e.count + ' ' + sp.toLowerCase() + (e.kept ? ' (' + e.kept + ' kept)' : '') + (e.biggestIn ? ', biggest ' + e.biggestIn + ' in' : '') : 'Skunked, ' + sp.toLowerCase())
         : sp + ', ' + ['nothing', 'fish', 'good day'][e.result || 0];
       return '<li><span class="num">' + esc(hhmm(e.fishedAt || e.at)) + '</span> ' + esc(e.spotName || e.spotId || '') + ': ' + esc(what) + (e.lure ? ' on ' + esc(e.lure) : '') +
-        (c ? ' <span class="muted">(' + c.windMph + ' mph, ' + esc(c.tideStage || '') + ' tide' + (c.waterF != null ? ', ' + c.waterF + ' F' : '') + ', score ' + c.score + ')</span>' : '') +
+        (c ? ' <span class="muted">(' + c.windMph + ' mph, ' + esc(c.tideStage || '') + ' tide' + (c.waterF != null ? ', ' + c.waterF + ' F' : '') + (c.score != null ? ', score ' + c.score : '') + ')</span>' : '') +
         (e.notes ? ' <span class="muted">' + esc(e.notes) + '</span>' : '') +
         ' <button class="linkbtn" type="button" data-del="' + esc(catchId(e)) + '" aria-label="Delete this entry">×</button></li>';
     }).join('');
@@ -1029,7 +1036,7 @@
       var c = MAP.getCenter(); writeLS(LS.view, { c: [c.lat, c.lng], z: MAP.getZoom() });
       followCenter(); render(); rampsByZoom();
     });
-    MAP.on('click', function (e) { if (state.placing) openPinForm({ lat: e.latlng.lat, lng: e.latlng.lng }); });
+    MAP.on('click', function (e) { if (state.placing === 'map') openCatchForm({ lat: e.latlng.lat, lng: e.latlng.lng }); });
   }
 
   // Conditions follow the zone nearest the map center.
@@ -1043,8 +1050,7 @@
    * for the picked species, day and window gets a halo sized by spot type; halos that touch merge into one zone, which
    * takes its best spot's color. Condition-driven only, never "habitat = fish": a slow day leaves the map clear.
    * Zoomed out (below PIN_ZOOM) the zones stand alone; zoomed in, the numbered pins and "fish this side" arrows show. */
-  var HEAT_HI = 90, PIN_ZOOM = 11, HALO_MIN_PX = 13;
-  var HALO_MI = { cut: 0.3, structure: 0.3, drain_mouth: 0.35, shell_edge: 0.5, flat_edge: 0.5, lee_pocket: 0.4 };
+  var HEAT_HI = 90, PIN_ZOOM = 11;
   function heatMin() { return (CONFIG.map && CONFIG.map.heatMin) || 70; }
   function heatColor(v) {
     var lo = heatMin(), t = Math.max(0, Math.min(1, (v - lo) / Math.max(5, HEAT_HI - lo)));
@@ -1079,29 +1085,30 @@
     // Each hot spot lights up the structure it was scored on (DJ, Dec 7: "not a square box or round bubble"): the reef or
     // grass outline or the channel's dredged edge near the pin, with the side to fish drawn bold. Spots with no outline
     // (drains, passes, narrows, points) or outlines too small to see at this zoom get a small round glow instead.
-    var zm = MAP.getZoom(), mPerPx = 40075016.686 * Math.cos(MAP.getCenter().lat * Math.PI / 180) / Math.pow(2, zm + 8);
+    var zm = MAP.getZoom();
     HOT.forEach(function (r) {
       var a = SHOWN[r.spot.id] || r.spot, v = Math.round(r.score), col = heatColor(v), sd = fishSide(r);
       var why = r.why.filter(function (w) { return !w.neg; }).slice(0, 2).map(function (w) { return '<li>' + esc(w.t) + '</li>'; }).join('');
       var pop = '<b>' + v + '</b> ' + esc(P.SPECIES[r.species || cfg.species].label.toLowerCase()) + ' &middot; ' + esc(r.spot.name.split(',')[0]) +
         '<br><b>Why it is hot ' + esc(dayDate(state.day).label) + ' ' + WIN_LABEL[state.win] + ':</b><ul class="heatwhy">' + (sd ? '<li><b>' + esc(sd.why) + '</b></li>' : '') + why + '</ul>';
       var tip = v + ' &middot; ' + esc(r.spot.name.split(',')[0]), shapes = [], sh = r.spot.shape;
-      var px = sh && sh.pts.length > 1 ? sh.pts.map(function (q) { return MAP.project(q, zm); }) : null;
-      var big = px && L.bounds(px).getSize().x + L.bounds(px).getSize().y >= 2 * HALO_MIN_PX;
-      if (big) {
-        if (sh.closed) shapes.push(L.polygon(sh.pts, { pane: 'heatPane', color: col, weight: 2, opacity: 0.9, fillColor: col, fillOpacity: 0.35 }));
-        // A piece of a big reef or grass outline: the whole piece thin, then the stretch on the fishing side of the pin bold.
-        // A channel's dredged edge is the drop itself, so all of it is bold.
-        var chan = /-channel-/.test(r.spot.id), edge;
-        // Soft glow along the whole piece so it reads as a zone at mid zoom, not just a thin line.
-        shapes.push(L.polyline(sh.pts, { pane: 'heatPane', color: col, weight: 16, opacity: 0.25, lineCap: 'round', lineJoin: 'round' }));
+      // DJ, Dec 7: the zone is the structure itself at every zoom, never a blob. Reef and grass outlines and channel
+      // edges come as one piece (`pts`); drains (creek + mouth banks), passes and narrows (their banks) as `lines`;
+      // jetties and piers as the structure line. A spot with no shape gets a small dot. Glow and lines scale with zoom.
+      var parts = sh ? (sh.lines || (sh.pts && sh.pts.length > 1 ? [sh.pts] : [])) : [];
+      var glow = zm >= 13 ? 14 : zm >= 11 ? 10 : 6, thin = zm >= 11 ? 3 : 2, bold = zm >= 11 ? 6 : 4;
+      var chan = /-channel-/.test(r.spot.id), from = MAP.project([a.lat, a.lng], zm);
+      if (sh && sh.closed && parts.length) shapes.push(L.polygon(sh.pts, { pane: 'heatPane', color: col, weight: thin, opacity: 0.9, fillColor: col, fillOpacity: 0.35 }));
+      parts.forEach(function (pts) {
+        var px = pts.map(function (q) { return MAP.project(q, zm); }), edge;
+        // Soft glow along the whole piece so it reads as a zone, not just a thin line.
+        shapes.push(L.polyline(pts, { pane: 'heatPane', color: col, weight: glow, opacity: 0.25, lineCap: 'round', lineJoin: 'round' }));
         if (sh.closed) edge = sideRun(px, sd, null);
-        else if (chan) edge = px;
-        else { shapes.push(L.polyline(sh.pts, { pane: 'heatPane', color: col, weight: 3, opacity: 0.7, lineCap: 'round', lineJoin: 'round' })); edge = sideRun(px, sd, MAP.project([a.lat, a.lng], zm)); }
-        if (edge) shapes.push(L.polyline(edge.map(function (q) { return MAP.unproject(q, zm); }), { pane: 'heatPane', color: col, weight: chan ? 8 : 6, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }));
-      } else {
-        shapes.push(L.circleMarker([a.lat, a.lng], { pane: 'heatPane', radius: Math.max(HALO_MIN_PX, (HALO_MI[r.spot.type] || 0.35) * 1609.34 / mPerPx), stroke: false, fillColor: col, fillOpacity: 0.55 }));
-      }
+        else if (chan) edge = px; // a channel's dredged edge is the drop itself: all of it bold
+        else { shapes.push(L.polyline(pts, { pane: 'heatPane', color: col, weight: thin, opacity: 0.75, lineCap: 'round', lineJoin: 'round' })); edge = sideRun(px, sd, from); }
+        if (edge) shapes.push(L.polyline(edge.map(function (q) { return MAP.unproject(q, zm); }), { pane: 'heatPane', color: col, weight: chan ? bold + 2 : bold, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }));
+      });
+      if (!parts.length) shapes.push(L.circleMarker([a.lat, a.lng], { pane: 'heatPane', radius: zm >= 11 ? 7 : 5, stroke: false, fillColor: col, fillOpacity: 0.8 }));
       shapes.forEach(function (g) { g.bindPopup(pop, { autoPan: false }).bindTooltip(tip, { sticky: true }).addTo(LAY.heat); });
     });
     // "Fish this side" arrow on every numbered pin, zoomed in only (DJ, Dec 7). Hot spots use their zone color, the rest white.
@@ -1154,6 +1161,7 @@
       var m = L.marker([at.lat, at.lng], { icon: L.divIcon({ className: 'spotpin', html: html, iconSize: [30, 30] }), zIndexOffset: isSel ? 1000 : rk ? 500 - rk.i : 0, opacity: rk ? 1 : 0.6 })
         .bindTooltip(esc(s.name) + (rk ? ' &middot; ' + Math.round(rk.r.score) : ''), { direction: 'top', offset: [0, -12] });
       m.on('click', function () {
+        if (state.placing) { openCatchForm(s); return; } // choosing where you fished: a numbered pin counts
         if (state.spot === s.id && s.source === 'mine') { openPinForm(s); return; }
         state.spot = s.id; render();
         var el = document.querySelector('.spot[data-s="' + s.id + '"]'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -1163,13 +1171,97 @@
   }
 
   /* ---------- drop-a-pin spots ---------- */
+  // placing: false, 'map' (tap where you fished; a numbered pin also works) or 'pick' (tap a numbered pin)
   function setPlacing(on) {
-    state.placing = on;
+    state.placing = on || false;
     $('pinhint').hidden = !on;
-    $('addpin').textContent = on ? 'Cancel' : '+ Drop a spot';
-    document.body.classList.toggle('placing', on);
+    if (on) $('pinhint').firstChild.textContent = on === 'pick' ? 'Tap a numbered pin to log a catch there. ' : 'Tap the map where you fished. ';
+    $('addpin').textContent = on ? 'Cancel' : '+ Log a catch';
+    document.body.classList.toggle('placing', !!on);
   }
-  function openPinForm(spot) {
+  function sheetOpen(title, sub, body, mark) {
+    if (OPEN_SHEET) OPEN_SHEET.close();
+    var sheet = document.createElement('div'); sheet.className = 'pinsheet'; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-label', title);
+    var head = document.createElement('div'); head.className = 'pinhead'; head.innerHTML = '<b>' + esc(title) + '</b>' + (sub ? '<span class="muted num">' + esc(sub) + '</span>' : '');
+    sheet.appendChild(head); sheet.appendChild(body); document.body.appendChild(sheet);
+    var pop = OPEN_SHEET = { el: sheet, close: function () { sheet.remove(); if (mark && MAP) MAP.removeLayer(mark); if (OPEN_SHEET === pop) OPEN_SHEET = null; } };
+    return pop;
+  }
+  // Step 1 of "+ Log a catch": where did you fish?
+  function openWhere() {
+    var box = document.createElement('div');
+    box.innerHTML = '<p class="notice">Pin it once, then log the catch right there.</p><div class="choice">' +
+      '<button type="button" data-where="gps"><b>&#128205; Use my location</b><span>Pins where your phone is now.</span></button>' +
+      '<button type="button" data-where="map"><b>Tap the map</b><span>Drop the pin where you fished.</span></button>' +
+      '<button type="button" data-where="pick"><b>Pick a spot on the map</b><span>Tap a numbered pin.</span></button></div>' +
+      '<p class="notice" data-gpsmsg></p><div class="row"><button class="act alt-act" type="button" data-cancel>Cancel</button></div>';
+    var pop = sheetOpen('Where did you fish?', '', box);
+    box.querySelector('[data-cancel]').addEventListener('click', function () { pop.close(); });
+    box.addEventListener('click', function (e) {
+      var w = e.target.closest('[data-where]'); if (!w) return;
+      if (w.dataset.where !== 'gps') { pop.close(); setPlacing(w.dataset.where); return; }
+      var msg = box.querySelector('[data-gpsmsg]');
+      if (!navigator.geolocation) { msg.textContent = 'This browser has no location. Tap the map instead.'; return; }
+      msg.textContent = 'Finding you...';
+      navigator.geolocation.getCurrentPosition(function (p) {
+        pop.close(); if (MAP) MAP.setView([p.coords.latitude, p.coords.longitude], Math.max(MAP.getZoom(), 13));
+        openCatchForm({ lat: p.coords.latitude, lng: p.coords.longitude });
+      }, function (er) { msg.textContent = 'Could not get your location (' + er.message + '). Tap the map instead.'; }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+    });
+  }
+  // Step 2: the catch form at a pin. A spot (suggested or yours) logs against that spot; a bare map pin logs against the
+  // spot within 0.15 mi if there is one, else against the pin itself (weather and tide saved, no score).
+  function openCatchForm(at) {
+    setPlacing(false);
+    var tpl = document.getElementById('catchform'); if (!tpl) return;
+    var spot = at.id ? at : null, near = null, nd = Infinity;
+    if (!spot) {
+      SPOTS.forEach(function (x) { var d = miles([at.lat, at.lng], [x.lat, x.lng]); if (d < nd) { nd = d; near = x; } });
+      if (near && nd <= 0.15) spot = near;
+    }
+    var lat = Math.round(at.lat * 1e5) / 1e5, lng = Math.round(at.lng * 1e5) / 1e5;
+    var target = spot || { id: 'pin-' + lat.toFixed(4) + '_' + lng.toFixed(4), name: 'Pin ' + lat.toFixed(4) + ', ' + lng.toFixed(4), type: null, area: zoneOf(lat, lng), lat: lat, lng: lng, bare: true };
+    var form = tpl.content.firstElementChild.cloneNode(true);
+    var def = cfg.species === 'both' ? ORDER[0] : cfg.species;
+    form.querySelector('[data-sp]').insertAdjacentHTML('beforeend', ORDER.map(function (k) {
+      return '<label><input type="radio" name="species" value="' + k + '"' + (k === def ? ' checked' : '') + '>' + esc(P.SPECIES[k].label) + '</label>';
+    }).join(''));
+    var now = new Date(Date.now() - new Date().getTimezoneOffset() * 60000); form.elements.when.value = now.toISOString().slice(0, 16);
+    if (!target.bare) form.querySelector('[data-savewrap]').hidden = true;
+    var zn = zoneById[target.area] ? zoneById[target.area].name : '';
+    var sub = target.bare ? lat.toFixed(4) + ', ' + lng.toFixed(4) + (zn ? ' · ' + zn : '') + (near && nd <= 1 ? ' · ' + (Math.round(nd * 10) / 10) + ' mi from ' + near.name.split(',').slice(0, 2).join(',') : '')
+      : target.name + (zn ? ' · ' + zn : '');
+    var body = document.createElement('div');
+    body.innerHTML = '<div class="logseg" role="group" aria-label="Log a catch or save a spot"><button type="button" aria-pressed="true">Catch</button><button type="button" aria-pressed="false" data-spotonly>Save spot only</button></div>';
+    if (target.bare === undefined && target.source !== 'mine') body.querySelector('[data-spotonly]').hidden = true;
+    body.appendChild(form);
+    var mark = MAP ? L.circleMarker([target.lat, target.lng], { radius: 9, color: '#fff', weight: 3, fillColor: '#e3ac4a', fillOpacity: 1 }).addTo(MAP) : null;
+    var pop = sheetOpen('Log a catch', sub, body, mark);
+    function snap() {
+      var sp = (form.querySelector('[name="species"]:checked') || {}).value || def;
+      var c = conditionsAt(target, new Date(form.elements.when.value || Date.now()), sp);
+      form.querySelector('[data-cond]').textContent = c ? 'Saved with it: ' + c.windMph + ' mph ' + P.dirName(c.windFromDeg) + ', ' + (c.tideStage || '?') + ' tide' + (c.waterF != null ? ', ' + c.waterF + ' F' : '') + (c.score != null ? ', score ' + c.score : '') : 'No forecast for that time, so no conditions are saved.';
+    }
+    snap(); form.addEventListener('change', snap);
+    form.addEventListener('click', function (e) {
+      var st = e.target.closest('[data-step]'); if (!st) return;
+      var f = form.elements.count; f.value = Math.max(0, (+f.value || 0) + +st.dataset.step);
+    });
+    body.querySelector('[data-spotonly]').addEventListener('click', function () {
+      pop.close(); openPinForm(target.source === 'mine' ? target : { lat: lat, lng: lng });
+    });
+    form.querySelector('[data-cancel]').addEventListener('click', function () { pop.close(); });
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault(); var f = form.elements;
+      var e = catchEntry(target, { species: (form.querySelector('[name="species"]:checked') || {}).value || def, when: f.when.value, count: f.count.value, kept: f.kept.value, biggestIn: f.biggestIn.value, lure: f.lure.value, notes: f.notes.value });
+      if (target.bare) e.pin = true;
+      log.push(e); writeLS(LS.log, log); pop.close(); render();
+      if (target.bare && f.savePin.checked) openPinForm({ lat: lat, lng: lng }, function (s) {
+        e.spotId = s.id; e.spotName = s.name; e.spotType = s.type; delete e.pin; writeLS(LS.log, log); render();
+      });
+    });
+  }
+  function openPinForm(spot, onSaved) {
     setPlacing(false);
     var tpl = document.getElementById('pinform'); if (!tpl || !MAP) return;
     var form = tpl.content.firstElementChild.cloneNode(true);
@@ -1186,12 +1278,8 @@
       form.querySelectorAll('[name="also"]').forEach(function (x) { x.disabled = x.value === form.elements.primary.value; if (x.disabled) x.checked = false; });
     });
     // A fixed sheet instead of a map popup: on a phone the popup was taller than the visible map and Save sat under the bottom panel.
-    var sheet = document.createElement('div'); sheet.className = 'pinsheet'; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-label', existing ? 'Edit spot' : 'New spot');
-    var head = document.createElement('div'); head.className = 'pinhead'; head.innerHTML = '<b>' + (existing ? 'Edit spot' : 'New spot') + '</b><span class="muted num">' + spot.lat.toFixed(4) + ', ' + spot.lng.toFixed(4) + '</span>';
-    sheet.appendChild(head); sheet.appendChild(form); document.body.appendChild(sheet);
     var mark = L.circleMarker([spot.lat, spot.lng], { radius: 9, color: '#fff', weight: 3, fillColor: '#0e7c86', fillOpacity: 1 }).addTo(MAP);
-    if (OPEN_SHEET) OPEN_SHEET.close();
-    var pop = OPEN_SHEET = { close: function () { sheet.remove(); MAP.removeLayer(mark); if (OPEN_SHEET === pop) OPEN_SHEET = null; } };
+    var pop = sheetOpen(existing ? 'Edit spot' : 'New spot', spot.lat.toFixed(4) + ', ' + spot.lng.toFixed(4), form, mark);
     setTimeout(function () { if (!existing) form.elements.name.focus(); }, 50);
     form.addEventListener('submit', function (ev) {
       ev.preventDefault();
@@ -1206,7 +1294,7 @@
       if (s.depthDeepFt < s.depthShallowFt) { var t = s.depthDeepFt; s.depthDeepFt = s.depthShallowFt; s.depthShallowFt = t; }
       mine = mine.filter(function (x) { return x.id !== s.id; }).concat([s]);
       writeLS(LS.mine, mine); pop.close();
-      loadSpots(); state.spot = s.id; render();
+      loadSpots(); state.spot = s.id; if (onSaved) onSaved(s); render();
     });
     form.querySelector('[data-cancel]').addEventListener('click', function () { pop.close(); });
     form.querySelector('[data-delete]').addEventListener('click', function () {
@@ -1217,6 +1305,8 @@
   /* ---------- events ---------- */
   function bind() {
     document.addEventListener('click', function (e) {
+      var lc = e.target.closest('[data-logcatch]');
+      if (lc) { var ls = SPOTS.filter(function (x) { return x.id === lc.dataset.logcatch; })[0]; if (ls) openCatchForm(ls); return; }
       var ed = e.target.closest('[data-edit]');
       if (ed) { var es = mine.filter(function (x) { return x.id === ed.dataset.edit; })[0]; if (es) openPinForm(es); return; }
       var fb = e.target.closest('[data-fb],[data-fbr]');
@@ -1242,7 +1332,7 @@
       var z = zoneById[$('zone').value]; state.zone = z.id;
       if (MAP) MAP.setView(z.center, Math.max(MAP.getZoom(), 11)); else render();
     });
-    $('addpin').addEventListener('click', function () { setPlacing(!state.placing); });
+    $('addpin').addEventListener('click', function () { if (state.placing) setPlacing(false); else openWhere(); });
     $('pincancel').addEventListener('click', function () { setPlacing(false); });
     $('grab').addEventListener('click', function () { $('side').classList.toggle('open'); });
     $('water').addEventListener('change', function () {
@@ -1254,16 +1344,6 @@
     function saveBoat() { writeLS(LS.boat, { greenMph: cfg.boat.greenMph, amberMph: cfg.boat.amberMph }); rebuild(); render(); }
     $('g').addEventListener('change', function () { var v = +$('g').value; if (v > 0) { cfg.boat.greenMph = v; if (cfg.boat.amberMph < v) { cfg.boat.amberMph = v; $('a').value = v; } saveBoat(); } });
     $('a').addEventListener('change', function () { var v = +$('a').value; if (v > 0) { cfg.boat.amberMph = Math.max(v, cfg.boat.greenMph); $('a').value = cfg.boat.amberMph; saveBoat(); } });
-    $('ladd').addEventListener('click', function () {
-      var s = SPOTS.filter(function (x) { return x.id === $('lspot').value; })[0]; if (!s) return;
-      var e = catchEntry(s, {
-        species: $('lsp').value, when: $('lwhen').value, count: $('lcount').value, kept: $('lkept').value,
-        biggestIn: $('lbig').value, lure: $('llure').value, notes: $('lnote').value
-      });
-      log.push(e); writeLS(LS.log, log);
-      $('llure').value = ''; $('lnote').value = ''; $('lcount').value = 0; $('lkept').value = 0; $('lbig').value = ''; $('lwhen').value = '';
-      render();
-    });
     $('lcatches').addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-del]'); if (!b) return;
       if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Delete?'; setTimeout(function () { b.dataset.armed = ''; b.textContent = '×'; }, 3000); return; }

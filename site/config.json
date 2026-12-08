@@ -296,6 +296,63 @@
       "waterTempStation": null,
       "marineZone": "GMZ237",
       "marineZoneName": "San Antonio, Mesquite and Espiritu Santo Bays"
+    },
+    {
+      "id": "sabine_north",
+      "name": "Sabine Lake north",
+      "region": "sabine",
+      "center": [
+        29.97,
+        -93.84
+      ],
+      "centerApprox": true,
+      "_centerSrc": "picked from the map, approximate (north revetment, Coffee Ground Cove)",
+      "forecastPoint": [
+        29.97,
+        -93.84
+      ],
+      "tideStation": null,
+      "waterTempStation": null,
+      "marineZone": "GMZ430",
+      "marineZoneName": "Sabine Lake"
+    },
+    {
+      "id": "sabine_south",
+      "name": "Sabine Lake south",
+      "region": "sabine",
+      "center": [
+        29.82,
+        -93.87
+      ],
+      "centerApprox": true,
+      "_centerSrc": "picked from the map, approximate (Causeway reef, Mesquite Point)",
+      "forecastPoint": [
+        29.82,
+        -93.87
+      ],
+      "tideStation": null,
+      "waterTempStation": null,
+      "marineZone": "GMZ430",
+      "marineZoneName": "Sabine Lake"
+    },
+    {
+      "id": "sabine_pass",
+      "name": "Sabine Pass / Keith Lake",
+      "region": "sabine",
+      "center": [
+        29.7,
+        -93.86
+      ],
+      "centerApprox": true,
+      "_centerSrc": "picked from the map, approximate (ship channel, jetties, Keith Lake)",
+      "forecastPoint": [
+        29.7,
+        -93.86
+      ],
+      "tideStation": null,
+      "waterTempStation": null,
+      "marineZone": "GMZ430",
+      "marineZoneName": "Sabine Lake"
     }
   ],
   "map": {
@@ -310,7 +367,7 @@
   },
   "stationSearchMiles": 30,
   "_stations": "tideStation / waterTempStation null = auto-pick the nearest NOAA CO-OPS station each run. Set a station id string to pin DJ's pick.",
-  "_zones": "Zones run Crystal Beach to Tres Palacios (DJ, Dec 5); Phase 1 (Dec 8) adds Espiritu Santo, San Antonio, Guadalupe and Mesquite bays down to Cedar Bayou (NWS Corpus Christi marine zone GMZ237, split from GMZ235 in March 2022: weather.gov/crp/ZoneChanges_March2022). Centers are approximate bay-water points picked from the map; the page uses the zone nearest the map center. Marine zone mapping (GMZ335/GMZ330) is unverified for the edges.",
+  "_zones": "Zones run Crystal Beach to Tres Palacios (DJ, Dec 5); Phase 1 (Dec 8) adds Espiritu Santo, San Antonio, Guadalupe and Mesquite bays down to Cedar Bayou, and Phase 2 (Dec 8) adds Sabine Lake north, south and Sabine Pass/Keith Lake (NWS Lake Charles marine zone GMZ430) (NWS Corpus Christi marine zone GMZ237, split from GMZ235 in March 2022: weather.gov/crp/ZoneChanges_March2022). Centers are approximate bay-water points picked from the map; the page uses the zone nearest the map center. Marine zone mapping (GMZ335/GMZ330) is unverified for the edges.",
   "region": {
     "bounds": [
       [
@@ -318,15 +375,16 @@
         -96.95
       ],
       [
-        29.8,
-        -94.4
+        30.1,
+        -93.65
       ]
     ]
   },
   "_regions": "Coast expansion (DJ, Dec 7): the weekly shoreline + spot rebuild runs once per region, each in its own Actions job (20 min limit each), then collector/merge-regions.mjs joins them. region.bounds above stays the whole-coast box for the page and the hourly run; grow it when a region is added. A zone joins a region with \"region\": \"<id>\"; zones that name none belong to the first region. Region boxes may overlap: a spot belongs to the region of its nearest zone across all regions, so no spot is built twice.",
   "regions": [
     { "id": "upper", "name": "Crystal Beach to Port O'Connor", "bounds": [[28.38, -96.62], [29.8, -94.4]] },
-    { "id": "mid", "name": "Espiritu Santo to Cedar Bayou", "bounds": [[28.0, -96.95], [28.55, -96.3]] }
+    { "id": "mid", "name": "Espiritu Santo to Cedar Bayou", "bounds": [[28.0, -96.95], [28.55, -96.3]] },
+    { "id": "sabine", "name": "Sabine Lake and Sabine Pass", "bounds": [[29.55, -94.05], [30.1, -93.65]] }
   ],
   "namedPasses": {
     "_readme": "Hand-listed passes and cuts the spot finder always suggests (DJ, Dec 7), on top of OpenStreetMap natural=strait. Coordinates are the USGS GNIS feature points (via topozone.com / mytopo.com), so they mark the named channel, not a particular edge. A listed pass within 1 mi of an OSM pass is skipped as a duplicate. Rollover Pass is left out: the GLO closed it in 2020. Mitchell's Cut (Sargent) is left out until a verified point is found (GNIS 'Mitchells Cut' is a different channel near Port O'Connor).",
@@ -372,6 +430,12 @@
         "lat": 28.06113,
         "lng": -96.85332,
         "src": "GNIS 1332371"
+      },
+      {
+        "name": "Sabine Pass",
+        "lat": 29.72633,
+        "lng": -93.86322,
+        "src": "GNIS (topozone)"
       }
     ]
   },
@@ -456,7 +520,7 @@
     ]
   },
   "rivers": {
-    "_note": "USGS stream gauges (discharge, ft3/s) nearest each river mouth that report live. Zones = where that river's water reaches. Display only; not in the score.",
+    "_note": "USGS stream gauges (discharge, ft3/s) nearest each river mouth that report live. Zones = where that river's water reaches. Display only, except in the Sabine zones, where a gauge at or above its 90th percentile of the past year sets the fresh-water flag (rule SB1, research pt 5).",
     "gauges": [
       {
         "id": "08067000",
@@ -504,6 +568,26 @@
           "mat_east",
           "tres_palacios"
         ]
+      },
+      {
+        "id": "08030500",
+        "river": "Sabine River",
+        "name": "Sabine Rv nr Ruliff",
+        "zones": [
+          "sabine_north",
+          "sabine_south",
+          "sabine_pass"
+        ]
+      },
+      {
+        "id": "08041000",
+        "river": "Neches River",
+        "name": "Neches Rv at Evadale",
+        "zones": [
+          "sabine_north",
+          "sabine_south",
+          "sabine_pass"
+        ]
       }
     ]
   },
@@ -531,6 +615,11 @@
         "name": "Cedar Bayou",
         "lat": 28.06113,
         "lng": -96.85332
+      },
+      {
+        "name": "Sabine Pass",
+        "lat": 29.72633,
+        "lng": -93.86322
       }
     ]
   },
