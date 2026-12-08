@@ -1049,7 +1049,7 @@
   /* Heat zones (DJ, Dec 7): drawn from the hot spots themselves. Every spot scoring at least map.heatMin (DJ: start 70)
    * for the picked species, day and window gets a halo sized by spot type; halos that touch merge into one zone, which
    * takes its best spot's color. Condition-driven only, never "habitat = fish": a slow day leaves the map clear.
-   * Zoomed out (below PIN_ZOOM) the zones stand alone; zoomed in, the numbered pins and "fish this side" arrows show. */
+   * Zoomed out (below PIN_ZOOM) the zones stand alone; zoomed in, the numbered pins show. Each zone glows on its downwind edge with a fish marker. */
   var HEAT_HI = 90, PIN_ZOOM = 11;
   function heatMin() { return (CONFIG.map && CONFIG.map.heatMin) || 70; }
   function heatColor(v) {
@@ -1075,50 +1075,78 @@
       return { deg: DIRS[at.side], why: 'Light wind: fish the ' + at.side + ' side, the best of this patch\'s sides for this window (tide ' + c.tideStage + ').' };
     return null;
   }
-  var HOT = []; // hot results this render, for the pins and arrows
+  var HOT = []; // hot results this render
+  // Fish marker: a small white fish, drawn on the glow where bait stacks.
+  var FISH_SVG = '<svg width="22" height="14" viewBox="-11 -7 22 14" aria-hidden="true"><path d="M-9 0 C-4 -6.5 3 -6.5 6 0 C3 6.5 -4 6.5 -9 0Z M6 0 L10.5 -5 L10.5 5Z" fill="#fff" stroke="#0b171c" stroke-width="1.2" stroke-linejoin="round"/><circle cx="-4.5" cy="-1.2" r="1.2" fill="#0b171c"/></svg>';
   function renderHeat(list) {
     if (!MAP || !LAY.heat) return;
     LAY.heat.clearLayers(); HOT = [];
+    renderWindBox(list);
     if (!MAP.hasLayer(LAY.heat)) return;
     var lo = heatMin();
-    HOT = list.filter(function (r) { return r.score >= lo; });
-    // Each hot spot lights up the structure it was scored on (DJ, Dec 7: "not a square box or round bubble"): the reef or
-    // grass outline or the channel's dredged edge near the pin, with the side to fish drawn bold. Spots with no outline
-    // (drains, passes, narrows, points) or outlines too small to see at this zoom get a small round glow instead.
+    // Only the numbered top 10 in view get a zone (DJ, Dec 8: loose zones with no pin read as noise). Every one of them
+    // shows where to fish; below the heat cutoff the glow is plain white with no structure outline.
+    HOT = list.slice(0, TOP_N);
+    // Each zone is the structure the spot was scored on (thin outline), and a glow along the stretch of it the wind
+    // blows onto, where bait stacks (DJ, Dec 8: "potential fish location", colored on the same 70-90+ scale as the key).
+    // A fish marks the middle of the glow. No usable outline: an oval glow just downwind of the pin.
     var zm = MAP.getZoom();
+    var glowW = zm >= 13 ? 30 : zm >= 11 ? 22 : 14, core = zm >= 11 ? 5 : 3, thin = zm >= 11 ? 2 : 1.5;
     HOT.forEach(function (r) {
-      var a = SHOWN[r.spot.id] || r.spot, v = Math.round(r.score), col = heatColor(v), sd = fishSide(r);
+      var a = SHOWN[r.spot.id] || r.spot, v = Math.round(r.score), hot = v >= lo, col = hot ? heatColor(v) : '#ffffff', sd = fishSide(r);
+      if (!hot && !sd) return;
       var why = r.why.filter(function (w) { return !w.neg; }).slice(0, 2).map(function (w) { return '<li>' + esc(w.t) + '</li>'; }).join('');
       var pop = '<b>' + v + '</b> ' + esc(P.SPECIES[r.species || cfg.species].label.toLowerCase()) + ' &middot; ' + esc(r.spot.name.split(',')[0]) +
-        '<br><b>Why it is hot ' + esc(dayDate(state.day).label) + ' ' + WIN_LABEL[state.win] + ':</b><ul class="heatwhy">' + (sd ? '<li><b>' + esc(sd.why) + '</b></li>' : '') + why + '</ul>';
+        '<br><b>' + (hot ? 'Why it is hot ' : 'Where to fish ') + esc(dayDate(state.day).label) + ' ' + WIN_LABEL[state.win] + ':</b><ul class="heatwhy">' + (sd ? '<li><b>' + esc(sd.why) + '</b></li>' : '') + why + '</ul>';
       var tip = v + ' &middot; ' + esc(r.spot.name.split(',')[0]), shapes = [], sh = r.spot.shape;
-      // DJ, Dec 7: the zone is the structure itself at every zoom, never a blob. Reef and grass outlines and channel
-      // edges come as one piece (`pts`); drains (creek + mouth banks), passes and narrows (their banks) as `lines`;
-      // jetties and piers as the structure line. A spot with no shape gets a small dot. Glow and lines scale with zoom.
-      var parts = sh ? (sh.lines || (sh.pts && sh.pts.length > 1 ? [sh.pts] : [])) : [];
-      var glow = zm >= 13 ? 14 : zm >= 11 ? 10 : 6, thin = zm >= 11 ? 3 : 2, bold = zm >= 11 ? 6 : 4;
-      var chan = /-channel-/.test(r.spot.id), from = MAP.project([a.lat, a.lng], zm);
-      if (sh && sh.closed && parts.length) shapes.push(L.polygon(sh.pts, { pane: 'heatPane', color: col, weight: thin, opacity: 0.9, fillColor: col, fillOpacity: 0.35 }));
+      var parts = sh && hot ? (sh.lines || (sh.pts && sh.pts.length > 1 ? [sh.pts] : [])) : [];
+      var from = MAP.project([a.lat, a.lng], zm), best = null;
+      if (sh && sh.closed && parts.length) shapes.push(L.polygon(sh.pts, { pane: 'heatPane', color: col, weight: thin, opacity: 0.7, fillColor: col, fillOpacity: 0.12 }));
       parts.forEach(function (pts) {
-        var px = pts.map(function (q) { return MAP.project(q, zm); }), edge;
-        // Soft glow along the whole piece so it reads as a zone, not just a thin line.
-        shapes.push(L.polyline(pts, { pane: 'heatPane', color: col, weight: glow, opacity: 0.25, lineCap: 'round', lineJoin: 'round' }));
-        if (sh.closed) edge = sideRun(px, sd, null);
-        else if (chan) edge = px; // a channel's dredged edge is the drop itself: all of it bold
-        else { shapes.push(L.polyline(pts, { pane: 'heatPane', color: col, weight: thin, opacity: 0.75, lineCap: 'round', lineJoin: 'round' })); edge = sideRun(px, sd, from); }
-        if (edge) shapes.push(L.polyline(edge.map(function (q) { return MAP.unproject(q, zm); }), { pane: 'heatPane', color: col, weight: chan ? bold + 2 : bold, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }));
+        var px = pts.map(function (q) { return MAP.project(q, zm); });
+        if (!sh.closed) shapes.push(L.polyline(pts, { pane: 'heatPane', color: col, weight: thin, opacity: 0.6, lineCap: 'round', lineJoin: 'round' }));
+        // Closed outlines are judged from their middle; open pieces (channel edges, banks, jetties) from the pin, so a
+        // channel lights only the stretch the wind blows onto, not its whole length.
+        var edge = sideRun(px, sd, sh.closed ? null : from);
+        if (edge && (!best || runLen(edge) > runLen(best))) best = edge;
       });
-      if (!parts.length) shapes.push(L.circleMarker([a.lat, a.lng], { pane: 'heatPane', radius: zm >= 11 ? 7 : 5, stroke: false, fillColor: col, fillOpacity: 0.8 }));
+      var mid;
+      if (best && runLen(best) >= 10) {
+        var ll = best.map(function (q) { return MAP.unproject(q, zm); });
+        shapes.push(L.polyline(ll, { pane: 'heatPane', color: col, weight: glowW, opacity: hot ? 0.45 : 0.3, lineCap: 'round', lineJoin: 'round' }));
+        shapes.push(L.polyline(ll, { pane: 'heatPane', color: col, weight: core, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }));
+        mid = MAP.unproject(runMid(best), zm);
+      } else {
+        // No outline facing the wind: an oval glow just off the pin on the side to fish (or round on a calm day).
+        var d = sd ? sd.deg : 0, off = sd ? (zm >= 11 ? 26 : 14) : 0, rad = d * Math.PI / 180;
+        var c = L.point(from.x + Math.sin(rad) * off, from.y - Math.cos(rad) * off);
+        var rx = zm >= 11 ? 20 : 12, ry = sd ? Math.round(rx * 0.55) : rx;
+        mid = MAP.unproject(c, zm);
+        var ov = '<svg width="' + (rx * 2 + 4) + '" height="' + (rx * 2 + 4) + '" viewBox="' + (-rx - 2) + ' ' + (-rx - 2) + ' ' + (rx * 2 + 4) + ' ' + (rx * 2 + 4) + '"><ellipse rx="' + rx + '" ry="' + ry + '" transform="rotate(' + d + ')" fill="' + col + '" fill-opacity="' + (hot ? '.5' : '.3') + '" stroke="' + col + '" stroke-opacity="' + (hot ? '1' : '.6') + '" stroke-width="1.5"/></svg>';
+        shapes.push(L.marker(mid, { pane: 'heatPane', icon: L.divIcon({ className: 'fishglow', html: ov, iconSize: [rx * 2 + 4, rx * 2 + 4], iconAnchor: [rx + 2, rx + 2] }), keyboard: false }));
+      }
+      // Keep the fish clear of the numbered pin so it is never hidden under it.
+      var fp = MAP.project(mid, zm);
+      if (fp.distanceTo(from) < 24) { var r2 = (sd ? sd.deg : 0) * Math.PI / 180; mid = MAP.unproject(L.point(from.x + Math.sin(r2) * 26, from.y - Math.cos(r2) * 26), zm); }
+      shapes.push(L.marker(mid, { icon: L.divIcon({ className: 'fishmark', html: FISH_SVG, iconSize: [22, 14], iconAnchor: [11, 7] }), keyboard: false, zIndexOffset: -100 }));
       shapes.forEach(function (g) { g.bindPopup(pop, { autoPan: false }).bindTooltip(tip, { sticky: true }).addTo(LAY.heat); });
     });
-    // "Fish this side" arrow on every numbered pin, zoomed in only (DJ, Dec 7). Hot spots use their zone color, the rest white.
-    if (MAP.getZoom() >= PIN_ZOOM) list.slice(0, TOP_N).forEach(function (r) {
-      var sd = fishSide(r); if (!sd) return;
-      var a = SHOWN[r.spot.id] || r.spot, c = r.score >= lo ? heatColor(r.score) : '#ffffff';
-      // A small chevron 24 px out from the pin toward the side to fish (not a ramp-style triangle).
-      var svg = '<svg width="16" height="16" viewBox="-8 -8 16 16" style="transform:rotate(' + sd.deg + 'deg) translateY(-24px)"><path d="M-6 3 L0 -4 L6 3" fill="none" stroke="#0b171c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M-6 3 L0 -4 L6 3" fill="none" stroke="' + c + '" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-      L.marker([a.lat, a.lng], { icon: L.divIcon({ className: 'sidearrow', html: svg, iconSize: [16, 16], iconAnchor: [8, 8] }), interactive: false, keyboard: false, zIndexOffset: -50 }).addTo(LAY.heat);
-    });
+  }
+  function runLen(px) { var n = 0; for (var i = 1; i < px.length; i++) n += px[i].distanceTo(px[i - 1]); return n; }
+  function runMid(px) { var half = runLen(px) / 2, n = 0; for (var i = 1; i < px.length; i++) { var d = px[i].distanceTo(px[i - 1]); if (n + d >= half) { var f = d ? (half - n) / d : 0; return L.point(px[i - 1].x + (px[i].x - px[i - 1].x) * f, px[i - 1].y + (px[i].y - px[i - 1].y) * f); } n += d; } return px[0]; }
+
+  // Wind box, top corner of the map (DJ, Dec 8): the wind that sets the fish side in view, plus the score scale.
+  var WINDBOX = null;
+  function renderWindBox(list) {
+    if (!WINDBOX) { WINDBOX = L.control({ position: 'topleft' }); WINDBOX.onAdd = function () { var d = L.DomUtil.create('div', 'windbox'); d.id = 'windbox'; L.DomEvent.disableClickPropagation(d); return d; }; WINDBOX.addTo(MAP); }
+    var el = document.getElementById('windbox'); if (!el) return;
+    var top = list[0], c = top ? cond(top.spot.area) : null, on = MAP.hasLayer(LAY.heat);
+    el.hidden = !on || !c || c.windMph == null;
+    if (el.hidden) return;
+    var w = Math.round(c.windMph), dir = c.windFromDeg != null ? P.dirName(c.windFromDeg) : '';
+    el.innerHTML = '<div class="wb-top">' + (c.windFromDeg != null ? arrow(c.windFromDeg, 16) : '') + '<b>Wind ' + esc(dir) + ' ' + w + ' mph</b></div>' +
+      '<div class="wb-note">' + (w >= 8 ? 'Glow = downwind edge, bait stacks there' : 'Light wind: tide sets the glow') + '</div>' +
+      '<div class="wb-scale"><span class="wb-fish">' + FISH_SVG + '</span><span class="lg-grad"><b>' + heatMin() + '</b><i></i><b>90+</b></span></div>';
   }
 
   // The longest run of outline points that face the side to fish (within 70 degrees of it). Seen from the middle of a
