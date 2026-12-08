@@ -378,3 +378,11 @@ details.afd li { margin-bottom: 4px; }
 .pinsheet[aria-label="Log a catch"] .pinhead { flex-direction: column; gap: 2px; }
 .pinsheet[aria-label="Log a catch"] .pinhead .muted { font: 12.5px var(--f-body); }
 .tl-tide { margin: 6px 0 0; font-size: 11.5px; }
+
+/* My location button (under the zoom buttons) and dot */
+.leaflet-bar.locate button { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 2px; background: #fff; color: #444; cursor: pointer; }
+.leaflet-touch .leaflet-bar.locate button { width: 30px; height: 30px; }
+.leaflet-bar.locate button[data-state="wait"] { color: #2f8bff; animation: locwait 1s ease-in-out infinite alternate; }
+.leaflet-bar.locate button[data-state="on"] { color: #fff; background: #2f8bff; }
+.leaflet-bar.locate button[data-state="denied"] { color: #c0392b; }
+@keyframes locwait { from { opacity: 1; } to { opacity: .35; } }
