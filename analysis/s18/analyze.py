@@ -105,6 +105,9 @@ clim(e2, ["zone"]).to_csv(f"{out}/climatology_zone.csv", index=False)
 med = env.groupby(["area", "month"]).sal.median().rename("sal_bm")
 gn = gn.join(med, on=["area", "month"]); gn["anom"] = gn.sal - gn.sal_bm
 gn["lturb"] = np.log1p(gn.turb)
+# ~6 mi grid cells: "same place, different water" models (what a fixed spot sees day to day)
+gn["cell"] = (np.round(gn.lat / 0.1)).astype("Int64").astype(str) + "_" + (np.round(gn.lon / 0.1)).astype("Int64").astype(str)
+cn = gn.cell.value_counts(); gn.loc[gn.cell.map(cn) < 20, "cell"] = "other"
 
 # ---------- fits ----------
 def ftest(full, red):
@@ -112,10 +115,10 @@ def ftest(full, red):
     if k <= 0: return None
     F = (dd / k) / full.scale
     return float(stats.f.sf(F, k, ddf))
-def fit_curve(d, sp, x, grid, extra_terms):
-    base = f"C(area) + C(month) + cr(year, df=4)" + extra_terms
-    if d.area.nunique() == 1: base = base.replace("C(area) + ", "")
-    res = {}
+def fit_curve(d, sp, x, grid, extra_terms, place="C(area)", simple=False):
+    base = f"{place} + C(month) + cr(year, df=4)" + extra_terms
+    if place == "C(area)" and d.area.nunique() == 1: base = base.replace("C(area) + ", "")
+    if simple: base = "C(month)" + extra_terms
     try:
         fp = smf.glm(f"{sp} ~ cr({x}, df=4) + {base}", d, family=sm.families.Poisson()).fit(scale="X2")
         rp = smf.glm(f"{sp} ~ {base}", d, family=sm.families.Poisson()).fit(scale="X2")
@@ -123,16 +126,17 @@ def fit_curve(d, sp, x, grid, extra_terms):
         fb = smf.glm(f"pres ~ cr({x}, df=4) + {base}", d, family=sm.families.Binomial()).fit()
         rb = smf.glm(f"pres ~ {base}", d, family=sm.families.Binomial()).fit()
     except Exception as e:
+        if not simple: return fit_curve(d, sp, x, grid, extra_terms, place, True)
         return {"error": repr(e)[:200]}
     ref = float(d[x].median())
     ref_row = d.iloc[[0]].copy()
     rows = pd.concat([ref_row] * (len(grid) + 1), ignore_index=True)
     rows[x] = list(grid) + [ref]
-    rows["area"] = d.area.mode()[0]; rows["month"] = d.month.mode()[0]; rows["year"] = d.year.median()
+    rows["area"] = d.area.mode()[0]; rows["cell"] = d.cell.mode()[0]; rows["month"] = d.month.mode()[0]; rows["year"] = d.year.median()
     if "sal" in extra_terms: rows["sal"] = d.sal.median()
     pc = fp.predict(rows).values; pb = fb.predict(rows).values
     mc, mb = pc[:-1] / pc[-1], pb[:-1] / pb[-1]
-    return {"ref": round(ref, 2), "p_cpue": ftest(fp, rp), "p_presence": float(stats.chi2.sf(rb.deviance - fb.deviance, rb.df_resid - fb.df_resid)),
+    return {"ref": round(ref, 2), "model": "month only (sparse species)" if simple else place, "p_cpue": ftest(fp, rp), "p_presence": float(stats.chi2.sf(rb.deviance - fb.deviance, rb.df_resid - fb.df_resid)),
             "curve": [[round(float(g_), 2), round(float(a), 3), round(float(b_), 3)] for g_, a, b_ in zip(grid, mc, mb)]}
 def bins(d, sp, x, edges):
     c = pd.cut(d[x], edges, include_lowest=True)
@@ -155,7 +159,7 @@ for reg, areas in REGION.items():
         ds = d0.dropna(subset=["sal"])
         lo, hi = ds.sal.quantile([.02, .98])
         r["salinity"] = fit_curve(ds, sp, "sal", np.arange(np.floor(lo), np.ceil(hi) + 1, 1.0), "")
-        r["salinity"]["bins"] = bins(ds, sp, "sal", SAL_E)
+        r["salinity"].setdefault("bins", None); r["salinity"]["bins"] = bins(ds, sp, "sal", SAL_E)
         dt = d0.dropna(subset=["sal", "turb"])
         if len(dt) > 500:
             lo, hi = dt.turb.quantile([.02, .98])
@@ -165,11 +169,17 @@ for reg, areas in REGION.items():
                 for p in r["turbidity"]["curve"]: p[0] = round(float(np.expm1(p[0])))
                 r["turbidity"]["ref"] = round(float(np.expm1(r["turbidity"]["ref"])), 1)
             r["turbidity"]["bins"] = bins(dt, sp, "turb", TURB_E)
+        r["salinity_within"] = fit_curve(ds, sp, "sal", np.arange(np.floor(ds.sal.quantile(.02)), np.ceil(ds.sal.quantile(.98)) + 1, 1.0), "", "C(cell)")
+        if len(dt) > 500:
+            r["turbidity_within"] = fit_curve(dt, sp, "lturb", np.log1p(tg), " + cr(sal, df=3)", "C(cell)")
+            if "curve" in r["turbidity_within"]:
+                for p in r["turbidity_within"]["curve"]: p[0] = round(float(np.expm1(p[0])))
+                r["turbidity_within"]["ref"] = round(float(np.expm1(r["turbidity_within"]["ref"])), 1)
         da = d0.dropna(subset=["anom"])
         r["sal_anomaly"] = fit_curve(da, sp, "anom", np.arange(-12, 9, 1.0), "")
         r["sal_anomaly"]["bins"] = bins(da, sp, "anom", ANOM_E)
         fits[reg]["species"][sp] = r
-        say(reg, sp, r["present_sets"], "p_sal", r["salinity"].get("p_cpue"), "p_turb", r.get("turbidity", {}).get("p_cpue"),
+        say(reg, sp, r["present_sets"], "p_sal", r["salinity"].get("p_cpue"), "p_sal_within", r["salinity_within"].get("p_cpue"), "p_turb", r.get("turbidity", {}).get("p_cpue"),
             "p_anom", r["sal_anomaly"].get("p_cpue"))
 json.dump(fits, open(f"{out}/fits.json", "w"), indent=1)
 
@@ -180,14 +190,16 @@ def at(curve, x):
     i = int(np.argmin([abs(v - x) for v in xs])); return f"{curve[i][1]:.2f}"
 L = ["# S18 quick read (auto-generated)", "", "Multipliers on expected gill-net catch vs the region's median water (1.00). '-' = outside the data. p = F test for the term (<0.01 = real).", ""]
 for title, key, pts in [("Salinity (ppt)", "salinity", [2, 3, 5, 8, 10, 15, 20, 25, 30, 35, 40, 50]),
+                        ("Salinity, same place (6-mi cell fixed effect)", "salinity_within", [2, 3, 5, 8, 10, 15, 20, 25, 30, 35, 40, 50]),
                         ("Turbidity (NTU)", "turbidity", [3, 5, 10, 20, 35, 50, 75, 100, 150, 250]),
+                        ("Turbidity, same place (6-mi cell fixed effect)", "turbidity_within", [3, 5, 10, 20, 35, 50, 75, 100, 150, 250]),
                         ("Salinity anomaly vs bay-month median (ppt)", "sal_anomaly", [-12, -10, -7, -5, -3, 0, 3, 5, 8])]:
     L += [f"## {title}", "", "| region | species | sets w/ fish | ref | p | " + " | ".join(map(str, pts)) + " |", "|" + "---|" * (5 + len(pts))]
     for reg in REGION:
         for sp, r in fits[reg]["species"].items():
             c = r.get(key)
             if not c or "curve" not in c: continue
-            p = c["p_cpue"]; L.append(f"| {reg} | {sp} | {r['present_sets']} | {c['ref']} | {p:.3g} | " + " | ".join(at(c['curve'], x) for x in pts) + " |")
+            p = c["p_cpue"]; L.append(f"| {reg} | {sp}{'*' if 'month only' in c.get('model','') else ''} | {r['present_sets']} | {c['ref']} | {p if p is None else format(p, '.3g')} | " + " | ".join(at(c['curve'], x) for x in pts) + " |")
     L.append("")
 L += ["## Bay climatology (all gears, all years)", "", ca.to_markdown(index=False) if hasattr(ca, "to_markdown") else ca.to_string(), ""]
 open(f"{out}/SUMMARY.md", "w").write("\n".join(L))
