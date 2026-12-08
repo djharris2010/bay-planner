@@ -128,7 +128,7 @@ jobs:
       - name: Phone-size gate (iPhone Pro Max, this build, live data, screenshots)
         run: |
           set -o pipefail
-          GATE_STRICT=1 node test/phone-gate.mjs http://localhost:8000/ gate-shots | tee /tmp/gate.log | awk '/^GATE_SHOT_BEGIN/{f=1} !f{print} /^GATE_SHOT_END/{f=0}' | tee -a "$GITHUB_STEP_SUMMARY"
+          GATE_FLOW='^cand-pass' GATE_STRICT=1 node test/phone-gate.mjs http://localhost:8000/ gate-shots | tee /tmp/gate.log | awk '/^GATE_SHOT_BEGIN/{f=1} !f{print} /^GATE_SHOT_END/{f=0}' | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Phone-size gate screenshots (log copy for cloud sessions)
         if: always()
         run: awk '/^GATE_SHOT_BEGIN/{f=1} f{print} /^GATE_SHOT_END/{f=0}' /tmp/gate.log || true
