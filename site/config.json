@@ -439,6 +439,102 @@
       }
     ]
   },
+  "spotDrops": {
+    "_readme": "Spots dropped by hand after a photo check (DJ, Dec 8: false narrows; 12 false on Esri imagery plus 3 Fable flagged). Applied when the regions are joined (collector/merge-regions.mjs, applySpotDrops in collector/lib.mjs), so no finder rebuild is needed. A spot is dropped when its id matches, or when a spot of the same kind (the id's cand-<kind>- prefix) sits within nearFt of the listed point, so a rebuild that nudges a pin does not bring it back. Delete an entry to restore that spot.",
+    "nearFt": 300,
+    "spots": [
+      {
+        "id": "cand-narrows-29_0191--95_2192",
+        "lat": 29.01918,
+        "lng": -95.21924,
+        "why": "canal between two awash spoil berms in open bay"
+      },
+      {
+        "id": "cand-narrows-29_1701--95_1250",
+        "lat": 29.17016,
+        "lng": -95.125,
+        "why": "tip of a sand sliver in open bay"
+      },
+      {
+        "id": "cand-narrows-29_7262--94_7196",
+        "lat": 29.72626,
+        "lng": -94.71959,
+        "why": "tip of a small island in open bay"
+      },
+      {
+        "id": "cand-narrows-28_6458--96_2361",
+        "lat": 28.64572,
+        "lng": -96.23609,
+        "why": "small sand islet in open bay"
+      },
+      {
+        "id": "cand-narrows-29_7712--94_8125",
+        "lat": 29.77116,
+        "lng": -94.81249,
+        "why": "pier and platform in open bay"
+      },
+      {
+        "id": "cand-narrows-29_2845--94_8359",
+        "lat": 29.2845,
+        "lng": -94.83587,
+        "why": "bridge over wide water"
+      },
+      {
+        "id": "cand-narrows-29_4831--94_6065",
+        "lat": 29.48314,
+        "lng": -94.60654,
+        "why": "open water off a point, no pinch"
+      },
+      {
+        "id": "cand-narrows-29_4568--94_9317",
+        "lat": 29.45684,
+        "lng": -94.93169,
+        "why": "tiny islet or structure in open bay"
+      },
+      {
+        "id": "cand-narrows-28_2086--96_8181",
+        "lat": 28.20859,
+        "lng": -96.8181,
+        "why": "island tip in open water"
+      },
+      {
+        "id": "cand-narrows-28_3448--96_6203",
+        "lat": 28.34481,
+        "lng": -96.62026,
+        "why": "small island in open bay"
+      },
+      {
+        "id": "cand-narrows-29_1186--95_0966",
+        "lat": 29.11862,
+        "lng": -95.09661,
+        "why": "open beach shoreline, no pinch"
+      },
+      {
+        "id": "cand-narrows-29_0913--95_2137",
+        "lat": 29.09135,
+        "lng": -95.21325,
+        "why": "open beach of a marsh island, no pinch"
+      },
+      {
+        "id": "cand-narrows-29_5668--95_0542",
+        "lat": 29.56683,
+        "lng": -95.05412,
+        "why": "Kemah marina"
+      },
+      {
+        "id": "cand-narrows-29_1382--95_0547",
+        "lat": 29.13819,
+        "lng": -95.05466,
+        "why": "West Bay residential canals"
+      },
+      {
+        "id": "cand-narrows-29_2059--94_9727",
+        "lat": 29.20592,
+        "lng": -94.97267,
+        "why": "state park marsh terraces (gaps between restoration mounds)"
+      }
+    ]
+  },
   "finderFilters": {
     "_readme": "Spot finder filters (DJ, Dec 7). Channel edges: pins go on the lip ~30 ft outside the dredged cut; cuts narrower than minCutWidthFt are skipped (DJ: 100 ft); industrial channels are dropped by name pattern, and the Houston Ship Channel above Morgans Point (north of aboveLat and west of westOfLng) is dropped. Drains and narrows: kept only with open bay water (0.5 mi fetch in 4 of 16 directions; tidal back lakes count) within 1 mi by water (DJ, Dec 8; collector/candidates.mjs OPEN_BAY). Passes: pin is passEdgeFt off the nearer bank toward the pass center. Offsets and the Morgans Point box are judgment calls.",
     "channel": {
