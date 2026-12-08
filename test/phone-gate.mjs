@@ -73,7 +73,10 @@ try {
     s = await scene(); await shot('3-spot1-zoom14');
     const pin1 = s.pins.find((x) => x.t === '1') || one, f1 = s.fish.slice().sort((x, y) => miles(pin1, x) - miles(pin1, y))[0];
     if (f1) {
-      await p.evaluate(([la, ln]) => window.__bpMap.setView([la, ln], 16), [f1.lat, f1.lng]); await settle();
+      // Put the fish in the middle of the part of the map the bottom panel does not cover, as a pinch on it would.
+      await p.evaluate(([la, ln]) => { const m = window.__bpMap, box = m.getContainer().getBoundingClientRect(), side = document.getElementById('side'); let bottom = box.bottom;
+        if (side && side.offsetParent !== null) { const r = side.getBoundingClientRect(); if (r.top > box.top + 60 && r.top < box.bottom) bottom = r.top; }
+        m.setView([la, ln], 16, { animate: false }); m.panBy([0, (box.height - (bottom - box.top)) / 2], { animate: false }); }, [f1.lat, f1.lng]); await settle();
       s = await scene(); await shot('4-fish1-zoom16');
       out.zoom16 = { pinsSeen: s.pins.filter((x) => x.t && x.seen).length, fishSeen: s.fish.filter((x) => x.seen).length };
       if (!s.fish.some((x) => x.seen)) flag('zoomed in on the #1 fish and the zone vanished');

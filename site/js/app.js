@@ -514,10 +514,12 @@
     // the panel does not cover (DJ, Dec 8: zooming in on #1's glow pushed the pin off screen and the zone vanished).
     out.forEach(function (r) { SHOWN[r.spot.id] = r.spot; });
     if (MAP) {
-      var vb = visibleBounds();
+      var vb = visibleBounds(), vbFish = vb.pad(0.08);
       out = out.filter(function (r) {
         if (vb.contains([r.spot.lat, r.spot.lng])) return true;
-        r.zone = zoneOf2(r); return vb.contains(r.zone.fish);
+        // The fish is drawn up to 24 px off its true point, and the glow can be on screen when the fish is just under
+        // the panel: keep the spot while the fish (with a small margin) or any part of its bright glow is visible.
+        r.zone = zoneOf2(r); return vbFish.contains(r.zone.fish) || (r.zone.bright || []).some(function (p) { return vb.contains(p); });
       });
     }
     return spread(out.sort(function (x, y) { return y.score - x.score; }));
