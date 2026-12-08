@@ -36,6 +36,8 @@ test('confidence: weekly/current sources are age 0, survey years age from this y
     const r = P.scoreSpot(Object.assign({}, spot, { vintage: v }), cond, P.DEFAULT_CONFIG);
     assert.equal(r.dataAgeYears, 0); assert.equal(r.confidence, 'High');
   }
+  const unv = P.scoreSpot(Object.assign({}, spot, { vintage: 'weekly', status: 'unverified' }), cond, P.DEFAULT_CONFIG);
+  assert.equal(unv.confidence, 'Medium');
   const old = P.scoreSpot(Object.assign({}, spot, { vintage: 2016 }), cond, Object.assign({}, P.DEFAULT_CONFIG, { year: 2026 }));
   assert.equal(old.dataAgeYears, 10); assert.equal(old.confidence, 'Low');
 });

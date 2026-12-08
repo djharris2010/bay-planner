@@ -840,9 +840,12 @@
     const vint = Number(spot.vintage);
     const age = Number.isFinite(vint) && vint > 1900 ? Math.max(0, (cfg.year || new Date().getFullYear()) - vint) : 0;
     const conf = clamp(1 - 0.08 * cond.horizonDays - 0.07 * age) * (cond.night ? 0.6 : 1); // night model is new
+    // Found spots nobody has checked (status "unverified") top out at Medium (Fable review, Dec 8): only claim what the data backs.
+    let confidence = conf >= 0.75 ? 'High' : conf >= 0.55 ? 'Medium' : 'Low';
+    if (confidence === 'High' && spot.status === 'unverified') confidence = 'Medium';
     return {
       spot, score, raw, mult, parts,
-      confidence: conf >= 0.75 ? 'High' : conf >= 0.55 ? 'Medium' : 'Low',
+      confidence,
       confidenceValue: conf, dataAgeYears: age,
       why: explain(spot, cond, f, x, cfg).concat(rs.notes), researchMult: rs.mult,
       warn: warnings(spot, cond, x, cfg)
