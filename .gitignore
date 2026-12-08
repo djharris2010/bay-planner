@@ -4,3 +4,4 @@ node_modules/
 site/data/shoreline.json
 .cache/
 out/
+.osm-backup/

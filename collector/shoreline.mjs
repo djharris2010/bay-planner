@@ -24,6 +24,7 @@ const finePath = resolve(ROOT, arg('--fine', REGION ? `.cache/${REGION}/shorelin
 const r6 = (v) => Math.round(v * 1e6) / 1e6;
 // Last good copy of each OSM answer, kept across runs (see overpass.mjs). Per region when --region is given.
 if (REGION && !process.env.OSM_CACHE_DIR) process.env.OSM_CACHE_DIR = resolve(ROOT, `.cache/${REGION}/osm`);
+if (REGION && !process.env.OSM_BACKUP_DIR) process.env.OSM_BACKUP_DIR = resolve(ROOT, `.osm-backup/${REGION}`);
 const MAX_AGE_MS = 7 * 86400000;
 async function ageMs(p) { try { return Date.now() - (await stat(p)).mtimeMs; } catch { return Infinity; } }
 

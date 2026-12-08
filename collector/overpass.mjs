@@ -6,13 +6,18 @@
 // returns that saved answer instead of throwing. Each use is recorded in `fallbacks` so the caller can report it
 // (and not cache the run for the week, so the next hourly run tries for fresh data). The folder is kept across runs
 // in the Actions cache, one per region.
+//
+// Second copy in the repo (Fable review, DJ OK'd Dec 8): the Actions cache can be evicted (7 days unused, 10 GB cap),
+// so after each run the deploy force-pushes the saved answers, gzipped, to the branch `osm-backup` (one commit, no
+// history; collector/osm-backup.mjs). Runs unpack that branch to OSM_BACKUP_DIR, read here when the cache copy is missing.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { gunzipSync } from 'node:zlib';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 
 const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 export const fallbacks = [];
-const savedPath = (dir, q, tag) => join(dir, `${tag.replace(/[^a-z0-9]+/gi, '-')}-${createHash('sha1').update(q).digest('hex').slice(0, 10)}.json`);
+export const savedPath = (dir, q, tag) => join(dir, `${tag.replace(/[^a-z0-9]+/gi, '-')}-${createHash('sha1').update(q).digest('hex').slice(0, 10)}.json`);
 
 async function fetchOverpass(q, tag) {
   let last;
@@ -47,7 +52,16 @@ export async function overpass(q, tag = 'overpass', { cacheDir = process.env.OSM
         fallbacks.push({ tag, saved: s.saved, error: err.message });
         console.warn(`${tag}: server failed (${err.message}); using last good copy from ${s.saved}`);
         return s.data;
-      } catch { /* no saved copy: fall through */ }
+      } catch { /* no saved copy: try the repo backup */ }
+    }
+    const backupDir = process.env.OSM_BACKUP_DIR;
+    if (backupDir) {
+      try {
+        const s = JSON.parse(gunzipSync(await readFile(savedPath(backupDir, q, tag) + '.gz')).toString('utf8'));
+        fallbacks.push({ tag, saved: s.saved, error: err.message, from: 'repo backup' });
+        console.warn(`${tag}: server failed (${err.message}); using the repo backup copy from ${s.saved}`);
+        return s.data;
+      } catch { /* no backup either */ }
     }
     throw err;
   }
