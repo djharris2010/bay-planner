@@ -12,12 +12,12 @@ SRC = {
 }
 for name, url in SRC.items():
     p = f"{cache}/{name}"
-    if os.path.exists(p) and os.path.getsize(p) > 10000:
+    if os.path.exists(p) and os.path.getsize(p) > 10000 and open(p,'rb').read(2) != b'\x1f\x8b':
         print("cached", name, os.path.getsize(p)); continue
     for attempt in range(3):
         try:
             with requests.get(url, headers=H, timeout=900, stream=True) as r:
-                r.raise_for_status()
+                r.raise_for_status(); r.raw.decode_content = True
                 with open(p + ".part", "wb") as f: shutil.copyfileobj(r.raw, f, 1 << 20)
             os.replace(p + ".part", p); print("got", name, os.path.getsize(p)); break
         except Exception as e:
