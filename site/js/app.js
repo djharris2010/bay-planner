@@ -193,7 +193,7 @@
       var d = DATA.areas && DATA.areas[a.id];
       built[a.id] = d && d.hourly ? P.buildDays({ hourly: d.hourly, past: d.past || [], tides: d.tides || [], waterF: d.waterF || [null] }, {
         boat: cfg.boat, fishingWindow: CONFIG.fishingWindow,
-        startDate: DATA.startDate, center: a.center, utcOffsetH: off, zone: a.id, riverHigh: (DATA.rivers || []).some(function (r) { return (r.zones || []).indexOf(a.id) >= 0 && r.pct != null && r.pct >= 90; }), flounderRun: d.flounderRun || null
+        startDate: DATA.startDate, center: a.center, utcOffsetH: off, zone: a.id, riverHigh: (DATA.rivers || []).some(function (r) { return (r.zones || []).indexOf(a.id) >= 0 && r.pct != null && r.pct >= 90; }), flounderRun: d.flounderRun || null, liveSalinity: d.salinity || null
       }) : null;
     });
     // Tide gauge per spot (DJ, Dec 8): the zone's weather with the tides of the gauge on the spot's own water.
@@ -201,7 +201,7 @@
       var g = DATA.tideGauges[k], z = zoneById[g.zone], d = DATA.areas && DATA.areas[g.zone];
       built[k] = z && d && d.hourly ? P.buildDays({ hourly: d.hourly, past: d.past || [], tides: g.tides || [], waterF: d.waterF || [null] }, {
         boat: cfg.boat, fishingWindow: CONFIG.fishingWindow,
-        startDate: DATA.startDate, center: z.center, utcOffsetH: off, zone: g.zone, riverHigh: (DATA.rivers || []).some(function (r) { return (r.zones || []).indexOf(g.zone) >= 0 && r.pct != null && r.pct >= 90; }), flounderRun: d.flounderRun || null
+        startDate: DATA.startDate, center: z.center, utcOffsetH: off, zone: g.zone, riverHigh: (DATA.rivers || []).some(function (r) { return (r.zones || []).indexOf(g.zone) >= 0 && r.pct != null && r.pct >= 90; }), flounderRun: d.flounderRun || null, liveSalinity: d.salinity || null
       }) : null;
     });
   }
@@ -685,7 +685,7 @@
     el.innerHTML = head + best + '<div class="tl-chart">' + timelineSvg(r, a, day, pts, bw) + '</div>' +
       '<p class="tl-tap num" id="tltap"></p>' +
       (cardView === 'detail' ? '<div class="tl-legend"><span><i class="lb"></i>bite by hour (' + BAR_MIN + '-100)</span><span><i class="lb best"></i>best</span><span><i class="lb dip"></i>dip</span><span><i class="ll"></i>tide, ft</span></div>' + stripSvg(a, d) : '') +
-      footLine(s, d, a) + tideSourceLine(s, a) +
+      footLine(s, d, a) + tideSourceLine(s, a) + salinityLine(s, a, day) +
       '<div class="tl-tog" role="group" aria-label="Card view"><button type="button" data-cv="basic" aria-pressed="' + (cardView !== 'detail') + '">Basic</button><button type="button" data-cv="detail" aria-pressed="' + (cardView === 'detail') + '">Detail</button></div>';
     el.onclick = function (e) {
       var t = e.target.closest('[data-cv]'); if (t) { cardView = t.getAttribute('data-cv'); writeLS(CARD_VIEW, cardView); renderCurve(list); return; }
@@ -765,6 +765,15 @@
     var own = DATA.spotTide && DATA.spotTide[s.id], mi = own ? own.miles : null;
     var txt = 'Tide times: NOAA ' + esc(t.stationName || t.station) + ' (' + esc(String(t.station)) + (mi != null ? ', ' + mi + ' mi' : '') + ')' + (t.subordinate ? ', predicted from a reference gauge' : '') + '.';
     if (own && own.backWater) txt += ' This water has no gauge of its own; times are from the nearest gauge. Inside a back lake or bayou, highs and lows usually come later, with a smaller swing.';
+    return '<p class="meta tl-tide">' + txt + '</p>';
+  }
+  // Live salinity (DJ, Dec 8): only the zones with their own NOAA gauge; the reading, and today's blend toward the normal.
+  function salinityLine(s, a, day) {
+    var sl = a && a.salinity; if (!sl || sl.ppt == null) return '';
+    var c = day && day.windows && (day.windows.midday || day.windows.dawn), today = c && c.salinityLiveWeight != null && c.salinityLiveWeight >= 1;
+    var txt = 'Salinity: ' + sl.ppt + ' ppt, 24 h mean at NOAA ' + esc(sl.stationName || sl.station) + ' (' + esc(String(sl.station)) + '), latest ' + esc(hhmm(String(sl.latestT).replace(' ', 'T') + ':00Z')) + '.';
+    if (c && c.salinityPpt != null && !today) txt += ' This day uses about ' + Math.round(c.salinityPpt) + ' ppt, blending back to the ' + (c.salinityNormal != null ? Math.round(c.salinityNormal) + ' ppt ' : '') + 'monthly normal.';
+    else if (c && c.salinityPpt == null) txt += ' This day uses the monthly normal.';
     return '<p class="meta tl-tide">' + txt + '</p>';
   }
   function footLine(s, d, a) {

@@ -702,3 +702,19 @@ export function pickSpotGauges(spots, zoneGauge, stations, { maxMi = 8, backNear
   }
   return out;
 }
+
+/* ---------- Live salinity (DJ, Dec 8, option 2) ----------
+ * CO-OPS salinity rows [{t: "2026-12-08 11:06", s: "24.94"}] (UTC, time_zone=gmt) -> 24 h mean ending at the latest
+ * reading. Readings outside [min, max] are dropped. null when the latest reading is older than maxAgeH or fewer than
+ * minN readings fall in the 24 h. nowMs = Date.now(). */
+export function salinity24h(rows, nowMs, { maxAgeH = 12, minN = 6, min = 0, max = 40 } = {}) {
+  const pts = (rows || []).map((r) => ({ ms: Date.parse(String(r.t).replace(' ', 'T') + ':00Z'), v: Number(r.s) }))
+    .filter((p) => Number.isFinite(p.ms) && r1ok(p.v, min, max)).sort((a, b) => a.ms - b.ms);
+  if (!pts.length) return null;
+  const last = pts[pts.length - 1], ageH = (nowMs - last.ms) / 3600000;
+  if (ageH > maxAgeH) return null;
+  const win = pts.filter((p) => p.ms > last.ms - 24 * 3600000);
+  if (win.length < minN) return null;
+  return { ppt: round1(win.reduce((t, p) => t + p.v, 0) / win.length), n: win.length, min: round1(Math.min(...win.map((p) => p.v))), max: round1(Math.max(...win.map((p) => p.v))), latestT: rows.find((r) => Date.parse(String(r.t).replace(' ', 'T') + ':00Z') === last.ms).t, ageH: round1(ageH) };
+}
+function r1ok(v, min, max) { return Number.isFinite(v) && v >= min && v <= max; }

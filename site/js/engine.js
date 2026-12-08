@@ -164,6 +164,7 @@
 
   // Fish the wind (DJ, Dec 8): shelter counts from 15 mph, full at 20. Flounder mild preference below that (0.3, a pick).
   const SHELTER_FROM_MPH = 15, SHELTER_FULL_MPH = 20, FLOUNDER_MILD_SHELTER = 0.3;
+  const LIVE_SAL_FADE_DAYS = 5; // live gauge salinity fades to the monthly normal over the 5-day plan
 
   /* ---------- Window building ---------- */
   const WINDOWS = { dawn: [6, 9], midday: [10, 13], afternoon: [14, 17], evening: [17, 20] };
@@ -217,6 +218,17 @@
     const utcOff = o.utcOffsetH != null ? o.utcOffsetH : -6;
     const days = [];
     let sunnyRun = 0;
+    // Live salinity (DJ, Dec 8, option 2): a zone with its own NOAA gauge (o.liveSalinity = {ppt, ...}, 24 h mean) reads it
+    // today and fades to the TPWD monthly normal over the 5-day plan (weight 1, 0.8 .. 0.2, then 0). Other zones: normal.
+    const liveSal = (d, month) => {
+      const ls = o.liveSalinity;
+      if (!ls || ls.ppt == null || !Number.isFinite(ls.ppt)) return {};
+      const w = Math.max(0, 1 - d / LIVE_SAL_FADE_DAYS);
+      if (w <= 0) return {};
+      const row = o.zone && S18.salMonth[o.zone], norm = row && month ? row[month - 1] : null;
+      const ppt = norm == null ? (w === 1 ? ls.ppt : null) : w * ls.ppt + (1 - w) * norm;
+      return ppt == null ? {} : { salinityPpt: Math.round(ppt * 10) / 10, salinityLiveWeight: norm == null ? 1 : w, salinityNormal: norm };
+    };
     for (let d = 0; d < nDays; d++) {
       const dayHours = hourly.slice(d * 24, d * 24 + 24);
       const day = { index: d, windows: {} };
@@ -272,6 +284,7 @@
           phase: frontPhase(sinceFront, toFront),
           horizonDays: d,
           month, dom, zone: o.zone || null, riverHigh: !!o.riverHigh,
+          ...liveSal(d, month),
           duskOverlap: setH != null && a < setH + 2 && b + 1 > setH - 1,
           tideChanges: td ? td.changes : null,
           sunnyWarmDays: sunnyRun,
@@ -424,7 +437,7 @@
   }
   // Salinity for a zone and month: a live reading (c.salinityPpt) when the collector has one, else the TPWD normal.
   function s18Salinity(c) {
-    if (c.salinityPpt != null) return { ppt: c.salinityPpt, live: true };
+    if (c.salinityPpt != null) return { ppt: c.salinityPpt, live: true, weight: c.salinityLiveWeight != null ? c.salinityLiveWeight : 1 };
     const row = c.zone && S18.salMonth[c.zone];
     return row && c.month ? { ppt: row[c.month - 1], live: false } : null;
   }
@@ -435,7 +448,7 @@
     const m = Math.min(1.25, Math.max(0.6, interp(curve, s.ppt)));
     if (Math.abs(m - 1) < 0.03) return null;
     const pct = Math.round(Math.abs(m - 1) * 100), name = S18_SPECIES[species];
-    const src = s.live ? `Salinity here is ${s.ppt.toFixed(0)} ppt` : `${S18_MONTHS[c.month - 1]} salinity here is usually about ${Math.round(s.ppt)} ppt`;
+    const src = s.live ? (s.weight >= 1 ? `Salinity here is ${s.ppt.toFixed(0)} ppt (NOAA gauge, 24 h mean)` : `Salinity here is about ${s.ppt.toFixed(0)} ppt (today's gauge reading blending back to the monthly normal)`) : `${S18_MONTHS[c.month - 1]} salinity here is usually about ${Math.round(s.ppt)} ppt`;
     return { mult: m, why: `${src}: TPWD nets catch ${pct}% ${m < 1 ? 'fewer' : 'more'} ${name} in water like that than in typical water for this bay.` };
   }
   // Clarity (S12/S13/R17): zone-month normal NTU, stirred up by onshore wind over soft bottom (x5 at full wind on mud;

@@ -90,6 +90,7 @@ This is the one rules page. Every thread reads it before building, and any PR th
 | The score is fish behaviour only. It ignores run distance, access and draft. | Design |
 | Trout is the default, then reds. Flounder are always suggested, with a release-only tag Nov 1 to Dec 14. | DJ's pick |
 | Salinity and clarity curves come from the TPWD net fit. | Data |
+| Live salinity only where a zone has its own NOAA gauge: Upper Galveston Bay reads Morgans Point 8770613 and Lower Galveston Bay reads Eagle Point 8771013 (24 h mean; readings over 12 h old or outside 0-40 ppt are ignored). Today uses the reading, and it fades to the TPWD monthly normal over the 5-day plan. The other 17 zones keep monthly normals, with no estimates. The spot card shows the gauge reading. | DJ's pick (Dec 8, option 2) |
 | Two trout rules are flagged "guide reports disagree" and are unchanged for now: summer depth (guides 8 ft, engine 4 ft) and post-front flats. | Open, decide before spring |
 | No red tide, closure, cold-stun or small craft notes. | DJ's pick |
 
