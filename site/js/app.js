@@ -28,7 +28,10 @@
   var SHORE = null, FETCH = {}; // shoreline polylines (OSM) and per-spot fetch cache
 
   function readLS(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
-  function writeLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function writeLS(k, v) {
+    try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {}
+    if ((k === LS.mine || k === LS.fb || k === LS.log) && window.BPSync) window.BPSync.changed();
+  }
   function getJSON(url) { return fetch(url, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(url + ': HTTP ' + r.status); return r.json(); }); }
 
   Promise.all([getJSON('config.json'), getJSON('data/spots.json').catch(function () { return { spots: [] }; }), getJSON('data/latest.json').catch(function (e) { return { _error: e.message, areas: {} }; }), getJSON('data/candidates.json').catch(function () { return { candidates: [] }; })])
@@ -76,6 +79,43 @@
     bind();
     initMap();
     render();
+    initSync(config.supabase);
+  }
+
+  /* ---------- Account sync (optional; see js/sync.js) ---------- */
+  function initSync(sb) {
+    var S = window.BPSync; if (!S) return;
+    S.init(sb && sb.url && sb.anonKey ? sb : null, {
+      get: function () { return { mine: mine, feedback: feedback, log: log }; },
+      apply: function (st) {
+        mine = st.mine; feedback = st.feedback; log = st.log;
+        try { localStorage.setItem(LS.mine, JSON.stringify(mine)); localStorage.setItem(LS.fb, JSON.stringify(feedback)); localStorage.setItem(LS.log, JSON.stringify(log)); } catch (e) {}
+        loadSpots(); render();
+      },
+      status: acctStatus
+    });
+    if (!S.enabled()) return;
+    $('acct').hidden = false;
+    if (sb.google) { $('acctgoogle').href = S.googleUrl(); $('acctgoogle').dataset.on = '1'; }
+    $('acctform').addEventListener('submit', function (e) {
+      e.preventDefault(); var em = $('acctemail').value.trim(); if (!em) return;
+      $('acctmsg').textContent = 'Sending...';
+      S.sendLink(em).then(function () { $('acctmsg').textContent = 'Check ' + em + ' for a sign-in link. Open it on this device.'; })
+        .catch(function (er) { $('acctmsg').textContent = 'Could not send the link: ' + er.message; });
+    });
+    $('acctsync').addEventListener('click', function () { S.sync(); });
+    $('acctout').addEventListener('click', function () { S.signOut(); });
+  }
+  function acctStatus(st) {
+    if (!$('acct')) return;
+    var on = st.state !== 'off' && st.state !== 'signedout';
+    $('acctform').hidden = on; $('acctsync').hidden = !on; $('acctout').hidden = !on;
+    $('acctgoogle').hidden = on || $('acctgoogle').dataset.on !== '1';
+    var who = st.email ? esc(st.email) : 'your account';
+    $('acctmsg').innerHTML = st.state === 'signedout' ? (st.error ? esc(st.error) + ' ' : '') + 'Sign in to keep your spots, thumbs and results on every device. Without signing in, everything stays in this browser.'
+      : st.state === 'syncing' ? 'Signed in as ' + who + '. Syncing...'
+      : st.state === 'synced' ? 'Signed in as ' + who + '. Synced ' + esc(hhmm(st.at)) + (st.pushed ? ' (' + st.pushed + ' sent)' : '') + '.'
+      : st.state === 'error' ? 'Signed in as ' + who + '. Not synced: ' + esc(st.error || 'unknown error') + '. Changes stay in this browser until it works.' : '';
   }
 
   // Zone list, grouped by region once there is more than one (coast expansion Phase 1). Zones that name no region
@@ -769,10 +809,51 @@
     $('stations').innerHTML = rows ? '<div class="tbl"><table><thead><tr><th>ID</th><th>Station</th><th>mi</th><th>Tides</th><th>Gauge</th><th>Used</th></tr></thead><tbody>' + rows + '</tbody></table></div><p class="notice">Pin a station for this zone with <code>tideStation</code> / <code>waterTempStation</code> in config.json.</p>' : '';
   }
 
+  function catchId(e) { return e.id || ((e.at || '') + '|' + (e.spotId || '')); }
+  // A catch log entry, with the conditions at the spot saved alongside when the forecast covers that day and window.
+  function catchEntry(s, f) {
+    var when = f.when ? new Date(f.when) : new Date();
+    var count = Math.max(0, Math.round(+f.count || 0)), kept = Math.min(count, Math.max(0, Math.round(+f.kept || 0)));
+    var e = {
+      id: 'c-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      spotId: s.id, spotName: s.name, spotType: s.type, zone: s.area, lat: s.lat, lng: s.lng,
+      species: f.species, count: count, kept: kept, biggestIn: f.biggestIn !== '' && f.biggestIn != null && +f.biggestIn > 0 ? +f.biggestIn : null,
+      lure: String(f.lure || '').trim(), notes: String(f.notes || '').trim(),
+      fishedAt: when.toISOString(), at: new Date().toISOString(),
+      result: P.catchResult(count)
+    };
+    var snap = conditionsAt(s, when, f.species); if (snap) e.conditions = snap;
+    return e;
+  }
+  function conditionsAt(s, when, species) {
+    if (!DATA.startDate || !built[s.area]) return null;
+    var h = (when.getTime() - dayMs(0)) / 3600000 + utcOffsetH(); // hours since local midnight of the forecast start (offset is negative)
+    if (!(h >= 0) || h >= built[s.area].days.length * 24) return null;
+    var day = Math.floor(h / 24), hr = h - day * 24, win = null;
+    Object.keys(P.WINDOWS).forEach(function (k) { var w = P.WINDOWS[k]; if (!win && hr >= w[0] && hr < w[1] + 1) win = k; });
+    if (!win) return null;
+    var c = built[s.area].days[day].windows[win], a = areaData(s.area) || {};
+    var r = P.scoreSpot(Object.assign({}, s, { passMi: passMiOf(s) }), c, Object.assign({}, cfg, { species: species }), null);
+    return {
+      window: win, windMph: Math.round(c.windMph), windFromDeg: Math.round(c.windFromDeg), waterF: c.waterF != null ? Math.round(c.waterF * 10) / 10 : null,
+      airF: Math.round(c.airF), cloudPct: Math.round(c.cloud * 100), tideStage: c.tideStage, tideRangeFt: c.tideRangeFt != null ? Math.round(c.tideRangeFt * 10) / 10 : null, pressureTrend: c.pressureTrend, frontPhase: c.phase,
+      waterLevelOffsetFt: day === 0 && a.waterLevel ? a.waterLevel.offsetFt : null, score: Math.round(r.score), source: 'forecast run ' + (DATA.generatedAt || '')
+    };
+  }
   function renderLog() {
     var m = log.filter(function (e) { return cfg.species === 'both' || !e.species || e.species === cfg.species; });
-    var hits = m.filter(function (e) { return e.result >= 1; }).length;
-    $('lsum').textContent = m.length ? m.length + ' trips logged, ' + hits + ' with fish.' : 'No trips logged yet. Rankings use the model alone.';
+    var hits = m.filter(function (e) { return e.result >= 1; }).length, fish = m.reduce(function (n, e) { return n + (e.count || 0); }, 0);
+    $('lsum').textContent = m.length ? m.length + ' trips logged, ' + hits + ' with fish' + (fish ? ', ' + fish + ' fish' : '') + '.' : 'No trips logged yet. Rankings use the model alone.';
+    var rows = log.slice().sort(function (a, b) { return String(b.fishedAt || b.at).localeCompare(String(a.fishedAt || a.at)); }).slice(0, 15);
+    $('lcatches').innerHTML = rows.map(function (e) {
+      var c = e.conditions, sp = P.SPECIES[e.species] ? P.SPECIES[e.species].label : (e.species || 'Any');
+      var what = e.count != null ? (e.count ? e.count + ' ' + sp.toLowerCase() + (e.kept ? ' (' + e.kept + ' kept)' : '') + (e.biggestIn ? ', biggest ' + e.biggestIn + ' in' : '') : 'Skunked, ' + sp.toLowerCase())
+        : sp + ', ' + ['nothing', 'fish', 'good day'][e.result || 0];
+      return '<li><span class="num">' + esc(hhmm(e.fishedAt || e.at)) + '</span> ' + esc(e.spotName || e.spotId || '') + ': ' + esc(what) + (e.lure ? ' on ' + esc(e.lure) : '') +
+        (c ? ' <span class="muted">(' + c.windMph + ' mph, ' + esc(c.tideStage || '') + ' tide' + (c.waterF != null ? ', ' + c.waterF + ' F' : '') + ', score ' + c.score + ')</span>' : '') +
+        (e.notes ? ' <span class="muted">' + esc(e.notes) + '</span>' : '') +
+        ' <button class="linkbtn" type="button" data-del="' + esc(catchId(e)) + '" aria-label="Delete this entry">×</button></li>';
+    }).join('');
   }
 
   /* ---------- Bottom depth (NOAA BlueTopo via nowCOAST WMS), DISPLAY ONLY (DJ, Dec 6) ----------
@@ -1175,10 +1256,24 @@
     $('a').addEventListener('change', function () { var v = +$('a').value; if (v > 0) { cfg.boat.amberMph = Math.max(v, cfg.boat.greenMph); $('a').value = cfg.boat.amberMph; saveBoat(); } });
     $('ladd').addEventListener('click', function () {
       var s = SPOTS.filter(function (x) { return x.id === $('lspot').value; })[0]; if (!s) return;
-      log.push({ spotId: s.id, spotType: s.type, species: $('lsp').value, lure: $('llure').value.trim(), result: +$('lres').value, at: new Date().toISOString() });
-      $('llure').value = ''; writeLS(LS.log, log); render();
+      var e = catchEntry(s, {
+        species: $('lsp').value, when: $('lwhen').value, count: $('lcount').value, kept: $('lkept').value,
+        biggestIn: $('lbig').value, lure: $('llure').value, notes: $('lnote').value
+      });
+      log.push(e); writeLS(LS.log, log);
+      $('llure').value = ''; $('lnote').value = ''; $('lcount').value = 0; $('lkept').value = 0; $('lbig').value = ''; $('lwhen').value = '';
+      render();
     });
-    $('lclr').addEventListener('click', function () { log = []; writeLS(LS.log, log); render(); });
+    $('lcatches').addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-del]'); if (!b) return;
+      if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Delete?'; setTimeout(function () { b.dataset.armed = ''; b.textContent = '×'; }, 3000); return; }
+      var id = b.dataset.del; log = log.filter(function (e) { return catchId(e) !== id; }); writeLS(LS.log, log); render();
+    });
+    $('lcsv').addEventListener('click', function () {
+      var blob = new Blob([P.catchCsv(log, function (id) { var s = SPOTS.filter(function (x) { return x.id === id; })[0]; return s ? s.name : ''; })], { type: 'text/csv' });
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'catch-log.csv'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    });
     $('export').addEventListener('click', function () {
       var ids = {}; mine.forEach(function (s) { ids[s.id] = true; });
       var all = (SPOTS_FILE.spots || []).filter(function (s) { return hasLL(s) && !ids[s.id]; }).concat(mine);

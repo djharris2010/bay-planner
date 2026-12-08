@@ -183,6 +183,11 @@ jobs:
         run: node collector/reefs.mjs
       - name: Latest satellite pass (Sentinel-2, display only)
         run: node collector/satellite.mjs
+      - name: Finder feedback from the account database (skipped without the secrets)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: node collector/feedback.mjs
 
       # ---- Publish (main only; a branch run stops here and checks its own build locally instead)
       - uses: actions/configure-pages@v5

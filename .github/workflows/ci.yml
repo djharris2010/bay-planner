@@ -108,13 +108,17 @@ jobs:
           set -o pipefail
           npm i --no-save --prefer-offline --no-audit --no-fund playwright@1.49.1
           if node -e "require('playwright').chromium.launch({channel:'chrome'}).then(b=>b.close())"; then
-            export PW_CHANNEL=chrome; echo "using the runner's Chrome: $(google-chrome --version)"
+            export PW_CHANNEL=chrome; echo "PW_CHANNEL=chrome" >> "$GITHUB_ENV"; echo "using the runner's Chrome: $(google-chrome --version)"
           else
             echo "runner Chrome failed; installing Playwright Chromium"; npx playwright install --with-deps chromium
           fi
           (python3 -m http.server 8000 --directory site >/dev/null 2>&1 &)
           sleep 2
           node test/smoke.mjs http://localhost:8000/ | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Account sync browser test (mock Supabase)
+        run: |
+          set -o pipefail
+          node test/sync-browser.mjs site | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Summarize
         if: always()
         run: |

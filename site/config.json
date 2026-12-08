@@ -539,5 +539,11 @@
     "enabled": true,
     "minScore": 90,
     "days": 5
+  },
+  "supabase": {
+    "_readme": "Account sync (js/sync.js, supabase/schema.sql). Leave url null to run without logins. anonKey is the public publishable key (sb_publishable_..., DJ Dec 7; safe in the page, sent only as the apikey header; row level security limits each user to their own rows). Set google true only after enabling the Google provider in Supabase.",
+    "url": "https://izwjrwhdbtmfnglsjymj.supabase.co",
+    "anonKey": "sb_publishable_LBHFOMa-PoR5kjC_FPPKag_znQNRdux",
+    "google": false
   }
 }
