@@ -29,7 +29,7 @@ for lake in LAKES:
         url = 'https://tpwd.texas.gov/fishboat/fish/action/reptform2.php?' + q
         slug = re.sub(r'[^a-z]+', '_', lake.lower()).strip('_')
         raw = fetch(url, f'{CACHE}/{slug}_{y}.html').decode('utf-8', 'replace')
-        a = raw.find('Fishing Report'); b = raw.find('Fishing Report Search', a + 20)
+        a = raw.rfind('Weekly Fishing Reports Search'); b = raw.find('Fishing reports are produced', a)
         block = raw[a:b] if a >= 0 and b > a else ''
         open(f'out/raw/{slug}_{y}.html', 'w').write(block)
         log.write(f'{lake} {y} page={len(raw)} block={len(block)}\n'); log.flush()
