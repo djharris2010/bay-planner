@@ -251,3 +251,11 @@ test('night 20-06 window: built from the next morning, dawn-level heating, moon 
   assert.ok(moonAltitude(Date.UTC(2026, 11, 24, 6), 29.3, -94.9) > 30);
   assert.ok(moonAltitude(Date.UTC(2026, 11, 24, 18), 29.3, -94.9) < 0);
 });
+
+test('catch log: result from count and CSV export', () => {
+  assert.equal(P.catchResult(0), 0); assert.equal(P.catchResult(1), 1); assert.equal(P.catchResult(5), 2);
+  const csv = P.catchCsv([{ fishedAt: '2026-12-05T13:00:00Z', spotName: 'Reef, "West"', spotType: 'shell_edge', species: 'trout', count: 3, kept: 2, biggestIn: 19.5, lure: 'paddle tail', notes: 'birds, working', conditions: { windMph: 9, tideStage: 'rising', score: 71 } }]);
+  const lines = csv.trim().split('\n');
+  assert.equal(lines.length, 2); assert.match(lines[0], /^fishedAt,spot,/);
+  assert.match(lines[1], /"Reef, ""West"""/); assert.match(lines[1], /"birds, working"/); assert.match(lines[1], /,rising,/);
+});

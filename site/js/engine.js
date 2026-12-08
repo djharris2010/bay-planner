@@ -693,6 +693,22 @@
     if (mult >= 1) return clamp(v + (1 - v) * Math.min(1, 2 * (mult - 1)));
     return clamp(v * mult);
   }
+
+  // Catch log: fish count -> the 0/1/2 result the ranking learns from (0 skunked, 1 fish, 2 five or more; judgment call).
+  function catchResult(count) { return count >= 5 ? 2 : count >= 1 ? 1 : 0; }
+  function catchCsv(log, spotName) {
+    const cols = ['fishedAt', 'spot', 'spotType', 'zone', 'species', 'count', 'kept', 'biggestIn', 'lure', 'notes', 'windMph', 'windFromDeg', 'waterF', 'tideStage', 'pressureTrend', 'frontPhase', 'score'];
+    const q = (v) => { const t = v == null ? '' : String(v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+    const rows = (log || []).map((e) => {
+      const c = e.conditions || {};
+      const v = { fishedAt: e.fishedAt || e.at, spot: e.spotName || (spotName ? spotName(e.spotId) : '') || e.spotId, spotType: e.spotType, zone: e.zone, species: e.species,
+        count: e.count != null ? e.count : '', kept: e.kept, biggestIn: e.biggestIn, lure: e.lure, notes: e.notes,
+        windMph: c.windMph, windFromDeg: c.windFromDeg, waterF: c.waterF, tideStage: c.tideStage, pressureTrend: c.pressureTrend, frontPhase: c.frontPhase, score: c.score };
+      return cols.map((k) => q(v[k])).join(',');
+    });
+    return [cols.join(',')].concat(rows).join('\n') + '\n';
+  }
+
   function scoreSpot(spot, cond, config, bias) {
     const cfg = config || DEFAULT_CONFIG;
     const { f, x } = factors(spot, cond, cfg);
@@ -855,7 +871,7 @@
   }
 
   return {
-    fetchByDir, frontChecks, sunTimes, moonPhase, moonAltitude, NIGHT, baitNote, gigNight, research, adjustFactor, speciesFit, fitsSpecies, FIT_MIN, seasonNote,
+    fetchByDir, frontChecks, sunTimes, moonPhase, moonAltitude, NIGHT, baitNote, gigNight, research, adjustFactor, catchResult, catchCsv, speciesFit, fitsSpecies, FIT_MIN, seasonNote,
     DEFAULT_CONFIG, FACTOR_LABELS, TYPE_LABEL, WINDOWS, SPECIES, SPECIES_LIST,
     detectFronts, tideAt, tideDay, buildDays, boatStatus, typeBias,
     scoreSpot, rankSpots, dirName, vecMeanDeg, angDiff

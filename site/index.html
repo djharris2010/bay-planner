@@ -57,6 +57,18 @@
 
     <details class="more-panel" id="myspots">
       <summary>My spots</summary>
+      <div class="acct" id="acct" hidden>
+        <p class="notice" id="acctmsg"></p>
+        <form class="row" id="acctform">
+          <input id="acctemail" type="email" autocomplete="email" placeholder="you@example.com" aria-label="Email for a sign-in link" required>
+          <button class="act" type="submit">Email me a sign-in link</button>
+        </form>
+        <div class="row">
+          <a class="act alt-act" id="acctgoogle" href="#" hidden>Sign in with Google</a>
+          <button class="act alt-act" id="acctsync" type="button" hidden>Sync now</button>
+          <button class="act alt-act" id="acctout" type="button" hidden>Sign out</button>
+        </div>
+      </div>
       <p class="notice">Spots you drop are saved in this browser. Export the file and send it to Claude to make them permanent (or commit it as <code>site/data/spots.json</code>).</p>
       <div class="row">
         <button class="act" id="export" type="button">Export spots</button>
@@ -76,17 +88,21 @@
     </details>
 
     <details class="more-panel">
-      <summary>Trip log</summary>
-      <p class="notice">Log a trip and the ranking learns from it, a little at a time (at most 15% per spot type). Stored in this browser only.</p>
+      <summary>Catch log</summary>
+      <p class="notice">Log each trip, skunks included. The ranking learns from it a little at a time (at most 15% per spot type). The conditions at the spot are saved with each entry. Stored in this browser, and on your account when signed in.</p>
       <div class="logform">
         <div class="ctl"><label class="label" for="lspot">Spot</label><select id="lspot"></select></div>
         <div class="ctl"><label class="label" for="lsp">Species</label><select id="lsp"></select></div>
+        <div class="ctl"><label class="label" for="lwhen">When</label><input id="lwhen" type="datetime-local"></div>
+        <div class="ctl"><label class="label" for="lcount">Fish caught</label><input id="lcount" type="number" min="0" max="200" step="1" value="0" inputmode="numeric"></div>
+        <div class="ctl"><label class="label" for="lkept">Kept</label><input id="lkept" type="number" min="0" max="200" step="1" value="0" inputmode="numeric"></div>
+        <div class="ctl"><label class="label" for="lbig">Biggest (in)</label><input id="lbig" type="number" min="0" max="60" step="0.5" inputmode="decimal"></div>
         <div class="ctl"><label class="label" for="llure">Lure or bait</label><input id="llure" type="text" maxlength="40"></div>
-        <div class="ctl"><label class="label" for="lres">Result</label>
-          <select id="lres"><option value="0">Nothing</option><option value="1">Fish</option><option value="2">Good day</option></select></div>
-        <button class="act" id="ladd" type="button">Add trip</button>
-        <button class="act alt-act" id="lclr" type="button">Clear log</button>
+        <div class="ctl wide"><label class="label" for="lnote">Notes</label><input id="lnote" type="text" maxlength="200"></div>
+        <button class="act" id="ladd" type="button">Add catch</button>
+        <button class="act alt-act" id="lcsv" type="button">Export CSV</button>
       </div>
+      <ol class="catches" id="lcatches"></ol>
       <p class="notice" id="lsum"></p>
     </details>
 
@@ -128,6 +144,7 @@
 
 <script src="vendor/leaflet/leaflet.js"></script>
 <script src="js/engine.js?v=dev"></script>
+<script src="js/sync.js?v=dev"></script>
 <script src="js/app.js?v=dev"></script>
 </body>
 </html>
