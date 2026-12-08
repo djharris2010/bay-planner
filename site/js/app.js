@@ -1149,6 +1149,8 @@
     if (!MAP || !LAY.heat) return;
     LAY.heat.clearLayers(); HOT = [];
     renderWindBox(list);
+    // For the browser checks (test/phone-gate.mjs): where the ranked top spots are right now.
+    window.__bpTop = list.slice(0, TOP_N).map(function (r) { var a = SHOWN[r.spot.id] || r.spot; return { id: r.spot.id, lat: a.lat, lng: a.lng, score: Math.round(r.score) }; });
     if (!MAP.hasLayer(LAY.heat)) return;
     var lo = heatMin();
     // Only the numbered top 10 in view get a zone (DJ, Dec 8: loose zones with no pin read as noise), and only those
