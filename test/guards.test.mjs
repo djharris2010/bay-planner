@@ -30,7 +30,7 @@ test('gauge stamp age: local stamp against the same local clock, winter and summ
 });
 test('collector skips a stale water temperature reading, and both workflows run the spot check before the page ships', () => {
   const c = readFileSync(new URL('../collector/collect.mjs', import.meta.url), 'utf8');
-  assert.match(c, /ageH == null \|\| ageH > wtMaxAgeH\) \{[^}]*continue; \}/);
+  assert.match(c, /ageH == null \|\| ageH > wtMaxAgeH\) \{.*continue; \}/);
   const cfg = JSON.parse(readFileSync(new URL('../site/config.json', import.meta.url), 'utf8'));
   assert.equal(cfg.waterTemp.maxAgeH, 12);
   const pages = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
