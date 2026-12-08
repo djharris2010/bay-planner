@@ -298,8 +298,7 @@
         tide: td,
         // DJ, Dec 5: boat status uses the AVERAGE sustained wind across the fishing window, not the peak hour or gusts.
         boat: boatStatus(mean(spd), opts && opts.boat ? opts.boat : DEFAULT_CONFIG.boat),
-        // Borderline (DJ, Dec 8): within 2 mph of either limit the call could go either way (NWS ran ~3 mph high in
-        // the Dec 4-7 check). A tag only; the go/caution/stay limits do not move.
+        // Borderline tag (DJ, Dec 8): 0-3 mph over either limit. A tag only; the go/caution/stay limits do not move.
         boatBorderline: boatBorderline(mean(spd), opts && opts.boat ? opts.boat : DEFAULT_CONFIG.boat)
       };
       days.push(day);
@@ -363,10 +362,12 @@
     return 'stable';
   }
 
-  const BORDERLINE_MPH = 2;
+  // Borderline (DJ, Dec 8): NWS wind ran ~3 mph high in the Dec 4-7 check, so a forecast just over a limit may really
+  // be under it. Tag only the 3 mph just above each limit (15-18 and 20-23 by default); the limits do not move.
+  const BORDERLINE_MPH = 3;
   function boatBorderline(windMph, boat) {
     const band = boat.borderlineMph != null ? boat.borderlineMph : BORDERLINE_MPH;
-    return windMph != null && (Math.abs(windMph - boat.greenMph) <= band || Math.abs(windMph - boat.amberMph) <= band);
+    return windMph != null && [boat.greenMph, boat.amberMph].some((lim) => windMph >= lim && windMph <= lim + band);
   }
   function boatStatus(windMph, boat) {
     if (windMph <= boat.greenMph) return 'go';

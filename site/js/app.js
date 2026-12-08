@@ -11,7 +11,7 @@
   };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var boatWord = { go: 'Good to run', caution: 'Rough, be careful', stay: 'Too windy, stay home' };
-  var BORDERLINE_TIP = 'within 2 mph of your wind limit; NWS wind ran about 3 mph high in our December check, so this could go either way';
+  var BORDERLINE_TIP = 'up to 3 mph over your wind limit; NWS wind ran about 3 mph high in our December check, so it may really be under';
   var PLAN_DAYS = 5; // DJ, Dec 7: 5-day plan (Thursday check covers the weekend); days 6-7 dimmed outlook
   var FIRM_FROM = 3; // days 4-5: full plan, tagged "firming up" (wind forecasts get shakier past ~3 days)
   var TOP_N = 10;    // suggestions drawn on the map (DJ, Dec 5: top 10 for the species, day and window)
