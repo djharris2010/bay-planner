@@ -1,4 +1,5 @@
-// Fish the wind (DJ, Dec 8): wind-side bonus 8-20 mph (full 12-15, max +5), shelter only from 15 mph (full at 20).
+// Fish the wind (DJ, Dec 8, after the TPWD wind test): shelter neutral below 15 mph, ramps in 15-20; no wind-side
+// bonus; flounder keep a mild shelter preference from 8 mph. Plus the borderline boat-wind tag.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -8,29 +9,27 @@ const cond = { month: 4, dom: 10, waterF: 70, windMph: 12, windFromDeg: 180, tid
 const dirs = (south) => Array.from({ length: 16 }, (_, i) => (i === 8 ? south : 0.05)); // open water only to the south
 const windward = { id: 'w', type: 'shell_edge', bottom: 'shell', depthShallowFt: 3, depthDeepFt: 6, orientationDeg: 180, fetchMi: 4, drain: 0, vintage: 2024, fetchByDir: dirs(6) };
 const lee = Object.assign({}, windward, { id: 'l', fetchByDir: dirs(0.05) });
-const cfg = Object.assign({}, P.DEFAULT_CONFIG, { species: 'trout' });
-const at = (spot, mph) => P.scoreSpot(spot, Object.assign({}, cond, { windMph: mph }), cfg);
+const at = (spot, mph, species = 'trout') => P.scoreSpot(spot, Object.assign({}, cond, { windMph: mph }), Object.assign({}, P.DEFAULT_CONFIG, { species }));
 
-test('wind side: windward spot gets up to +5 at 12-15 mph, nothing at or under 8 or at 20+', () => {
-  for (const mph of [12, 14, 15]) assert.ok(Math.abs(at(windward, mph).parts.windside.points - 5) < 1e-9, String(mph));
-  assert.ok(Math.abs(at(windward, 10).parts.windside.points - 2.5) < 1e-9);
-  assert.ok(Math.abs(at(windward, 17.5).parts.windside.points - 2.5) < 1e-9);
-  for (const mph of [3, 8, 20, 25]) assert.equal(at(windward, mph).parts.windside, undefined, String(mph));
-  assert.ok(!at(lee, 12).parts.windside || at(lee, 12).parts.windside.points < 0.5);
-});
-
-test('shelter: no lee reward under 15 mph, full reward by 20', () => {
-  assert.equal(at(windward, 14).parts.shelter.value, 1);
-  assert.equal(at(lee, 14).parts.shelter.value, 1);
+test('shelter: neutral under 15 mph, ramps in to full at 20', () => {
+  for (const mph of [4, 10, 14, 15]) assert.equal(at(windward, mph).parts.shelter.value, 1, String(mph));
+  assert.ok(at(windward, 17.5).parts.shelter.value < 1 && at(windward, 17.5).parts.shelter.value > at(windward, 20).parts.shelter.value);
   assert.ok(at(windward, 20).parts.shelter.value < 0.5);
   assert.ok(at(lee, 20).score > at(windward, 20).score);
 });
 
-test('fish the wind: at 12 mph the windward shore outscores the lee; on a calm day only clarity separates them', () => {
-  assert.ok(at(windward, 12).score > at(lee, 12).score + 2); // +5 wind side, minus a little clarity (onshore chop)
-  assert.equal(at(windward, 4).parts.shelter.points, at(lee, 4).parts.shelter.points);
-  assert.ok(Math.abs(at(windward, 4).score - at(lee, 4).score) < 1);
-  assert.match(at(windward, 12).why.map((w) => w.t).join(' | '), /Wind side/);
+test('no wind-side bonus: at 12 mph the windward shore does not outscore the lee', () => {
+  assert.ok(at(windward, 12).score <= at(lee, 12).score + 1e-9);
+  assert.equal(at(windward, 12).parts.windside, undefined);
+  assert.doesNotMatch(at(windward, 12).why.map((w) => w.t).join(' | '), /Sheltered|Exposed/);
+});
+
+test('flounder: mild shelter preference from 8 mph, 30% of the full penalty at 15', () => {
+  assert.equal(at(windward, 8, 'flounder').parts.shelter.value, 1);
+  const f15 = at(windward, 15, 'flounder').parts.shelter.value, f20 = at(windward, 20, 'flounder').parts.shelter.value;
+  assert.ok(f15 < 1 && f15 > 0.6, String(f15));
+  assert.ok(Math.abs((1 - f15) / (1 - f20) - 0.3) < 1e-9);
+  assert.ok(at(lee, 12, 'flounder').parts.shelter.value > at(windward, 12, 'flounder').parts.shelter.value);
 });
 
 test('boat borderline: tag within 2 mph of 15 or 20, calls unchanged', () => {

@@ -157,18 +157,11 @@
   const FACTOR_LABELS = {
     species: 'Species fit',
     depth: 'Depth fit', shelter: 'Wind shelter', tide: 'Tide movement', thermal: 'Warming',
-    clarity: 'Water clarity', forage: 'Bait habitat', front: 'Front timing', access: 'Access', windside: 'Wind side (bait stacks)'
+    clarity: 'Water clarity', forage: 'Bait habitat', front: 'Front timing', access: 'Access'
   };
 
-  // Fish the wind (DJ, Dec 8). Picks, not sourced; tune with thumbs and the catch log.
-  const SHELTER_FROM_MPH = 15, SHELTER_FULL_MPH = 20;
-  const WINDSIDE_MAX_POINTS = 5;
-  function windRamp(mph) {
-    if (mph == null || mph <= 8 || mph >= 20) return 0;
-    if (mph < 12) return (mph - 8) / 4;
-    if (mph <= 15) return 1;
-    return (20 - mph) / 5;
-  }
+  // Fish the wind (DJ, Dec 8): shelter counts from 15 mph, full at 20. Flounder mild preference below that (0.3, a pick).
+  const SHELTER_FROM_MPH = 15, SHELTER_FULL_MPH = 20, FLOUNDER_MILD_SHELTER = 0.3;
 
   /* ---------- Window building ---------- */
   const WINDOWS = { dawn: [6, 9], midday: [10, 13], afternoon: [14, 17], evening: [17, 20] };
@@ -543,16 +536,15 @@
       ff = clamp(spot.fetchMi / 4);
     }
     const sp = speciesOf(cfg);
-    // Fish the wind (DJ, Dec 8; Fable review item 4): shelter only pays once the wind is too much to fish, ramping in
-    // from 15 mph to full at 20 (boat limits: good to 15, home above 20). Below 15 every spot gets full shelter.
-    const exposure = onshore * clamp((c.windMph - SHELTER_FROM_MPH) / (SHELTER_FULL_MPH - SHELTER_FROM_MPH)) * (0.4 + 0.6 * ff) * sp.exposureMult;
+    // Fish the wind (DJ, Dec 8; TPWD wind test, analysis/windtest): at 8-15 mph nets on wind-blown and sheltered shores
+    // caught the same, so shelter is neutral below 15 mph and ramps in from 15 to full at 20 (boat: good to 15, home
+    // above 20). No wind-side bonus (nets showed none). Flounder keep a mild shelter preference from 8 mph (they were
+    // the one species with fewer fish on the wind-blown shore, 0.74x): up to 30% of the full penalty by 15 mph.
+    let windF = clamp((c.windMph - SHELTER_FROM_MPH) / (SHELTER_FULL_MPH - SHELTER_FROM_MPH));
+    if (((cfg && cfg.species) || 'redfish') === 'flounder') windF = Math.max(windF, FLOUNDER_MILD_SHELTER * clamp((c.windMph - 8) / (SHELTER_FROM_MPH - 8)));
+    const exposure = onshore * windF * (0.4 + 0.6 * ff) * sp.exposureMult;
     f.shelter = 1 - exposure;
     x.onshore = onshore;
-    // Wind side: the shore the wind blows onto stacks bait. 0 at 8 mph, full 12-15, gone by 20. Longer open water
-    // upwind stacks more (same 0.4 + 0.6 x fetch as exposure). Added on top of the weighted score, at most
-    // WINDSIDE_MAX_POINTS (scoreSpot), so calm days and lee spots score exactly as before.
-    const wr = windRamp(c.windMph);
-    x.windside = wr > 0 ? clamp(onshore * (0.4 + 0.6 * ff) * wr) : 0;
 
     // tide
     if (c.tideStage === 'unknown') f.tide = null; // no tide data loaded: left out of the score, not guessed
@@ -827,11 +819,6 @@
     });
     const rs = rs0;
     const mult = 1; // no multiplier on the total any more; rules and your results move their factor instead
-    const wsMax = cfg.windsideMaxPoints != null ? cfg.windsideMaxPoints : WINDSIDE_MAX_POINTS;
-    if (x.windside > 0 && wsMax > 0) {
-      parts.windside = { value: x.windside, weight: 0, points: wsMax * x.windside, bonus: true };
-      raw += parts.windside.points;
-    }
     const score = clamp(raw / 100) * 100;
     const age = Math.max(0, cfg.year - spot.vintage);
     const conf = clamp(1 - 0.08 * cond.horizonDays - 0.07 * age) * (cond.night ? 0.6 : 1); // night model is new
@@ -856,8 +843,6 @@
       if (c.windMph >= SHELTER_FROM_MPH && f.shelter >= 0.75) out.push({ k: 'shelter', t: `Sheltered from the ${wind} wind; its open water faces ${faces}.` });
       if (f.shelter < 0.45) out.push({ k: 'shelter', t: `Exposed. Open water faces ${faces}, into the ${wind} wind.`, neg: true });
     }
-    const wsMaxE = cfg && cfg.windsideMaxPoints != null ? cfg.windsideMaxPoints : WINDSIDE_MAX_POINTS;
-    if (wsMaxE > 0 && x.windside >= 0.3) out.push({ k: 'windside', t: `Wind side: the ${wind} wind pushes bait onto this shore (+${Math.round(wsMaxE * x.windside)}).` });
     const spn = speciesOf(cfg);
     if (x.coldGated) out.push({ k: 'species', t: spn.coldGate.text, neg: true });
     if (f.species >= 0.8 && spn.note[spot.type]) out.push({ k: 'species', t: spn.note[spot.type] });
