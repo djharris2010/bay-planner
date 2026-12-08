@@ -406,6 +406,14 @@
   const MID_ZONES = ['espiritu_santo', 'san_antonio', 'guadalupe', 'mesquite'];
   // Phase 2 zones (research pt 5). Sabine is the freshest bay on the coast: salinity, not tide or season, moves trout.
   const SABINE_ZONES = ['sabine_north', 'sabine_south', 'sabine_pass'];
+  // Phase 3 zones (research pt 6, Fable second read Dec 8). Tide is small here (0.36 ft at Rockport vs 1.37 ft at Aransas
+  // Pass, NOAA datums; the reserve profile says wind moves the bay more than tide), so W1 holds as coded. The coast-wide
+  // rules already cover the measured Aransas findings: Q1 dusk spawn on deep channel and grass edges (UT MSI hydrophones,
+  // May-Sep), Q6 bull reds at the pass Sep-Oct at dusk (Holt, UT MSI), the flounder fall run by pass distance (TPWD
+  // Aransas Pass transects, Cummings 2025) and P6/P7 drum and sheepshead at the passes (TPWD).
+  const ARANSAS_ZONES = ['copano', 'st_charles', 'aransas_bay', 'redfish_bay'];
+  // R6 (back-lake clarity) and R8 (wind over tide) apply where the bays are shallow and wind-driven: Phase 1 and Phase 3.
+  const LOW_TIDE_ZONES = MID_ZONES.concat(ARANSAS_ZONES);
 
   // S18 (DJ picked "all three from the data", Dec 8 2026): TPWD gill nets 1976-2019 (BCO-DMO 828794 + HARC), bag
   // seines 1982-2016 (BCO-DMO 773137). analysis/s18 fits catch vs salinity and turbidity per region with a same-place
@@ -704,7 +712,7 @@
       if (type === 'cut' && nearPass(3)) add('species', 1.1, 'Feb-Apr: sheepshead gather at the passes to spawn.');
       if ((type === 'structure' || nearPass(3)) && c.phase === 'warming') add('front', 1.1, 'Days after an early-spring warm-up: sheepshead stack on the jetties.');
     }
-    if (c.zone && MID_ZONES.indexOf(c.zone) >= 0) {
+    if (c.zone && LOW_TIDE_ZONES.indexOf(c.zone) >= 0) {
       // R6 back lakes stay clear and calm on windy and post-front days: the north-wind fallback (Gray columns).
       if (enclosed(spot) && (c.windMph >= 15 || c.phase === 'post')) add('clarity', 1.1, 'Back lake: stays clearer than the open bay on a windy or post-front day.');
       // R8 wind over tide: blown-out water, fish stay deep until the tide returns (score drops tide; see scoreSpot).
@@ -724,6 +732,15 @@
       }
       // SB4: summer trout bite moves from the lake to the pass channel and jetties (TPWD Sabine Lake Marine Lab creel).
       if (mo >= 6 && mo <= 8 && c.zone === 'sabine_pass' && (type === 'cut' || type === 'structure')) add('species', 1.1, 'Summer: the Sabine trout bite moves to the ship channel and jetties.');
+    }
+    if (c.zone && ARANSAS_ZONES.indexOf(c.zone) >= 0 && species === 'trout') {
+      // AR5 Copano fresh flag (Mission or Aransas river at or above its 90th flow percentile): trout ease off in Copano,
+      // which already runs 5-15 ppt in a normal year (TPWD, Meador 2008); fresh pulses linger in these shallow bays (NERR
+      // profile). Trout only: reds and black drum are not lowered (drum are drawn to runoff, TPWD). Low weight until the
+      // TPWD net-data fit covers this region. AR1 (live sonde salinity) is not built: it needs DJ's pick on a new source.
+      if (c.riverHigh && c.zone === 'copano') add('species', 0.9, 'Rivers running high: fresh water pushes trout out of Copano toward saltier Aransas Bay.');
+      // AR6 summer: mid-bay reefs and the passes between them (one guide, Watkins Jun 2025; low weight).
+      if (mo >= 6 && mo <= 8 && midBay(spot)) add('species', 1.05, 'Summer: Rockport trout move to mid-bay reefs and the cuts between them.');
     }
     // Q3 Galveston bay choice by tide type (zone preference only; P5 highlight unchanged).
     if (c.tideChanges != null && c.zone) {
@@ -811,7 +828,7 @@
     Object.keys(adj).forEach((k) => { if (f[k] != null) f[k] = adj[k].reduce((v, mm) => adjustFactor(v, mm), f[k]); });
     x.adjusted = Object.keys(adj).filter((k) => before[k] != null).map((k) => ({ factor: k, from: before[k], to: f[k] }));
     // R8: after a north blowout the tide table doesn't say where the water is, so tide is left out of the score.
-    if (f.tide != null && cond.zone && MID_ZONES.indexOf(cond.zone) >= 0 && northBlowout(cond)) { f.tide = null; x.tideOff = true; }
+    if (f.tide != null && cond.zone && LOW_TIDE_ZONES.indexOf(cond.zone) >= 0 && northBlowout(cond)) { f.tide = null; x.tideOff = true; }
     const W = Object.assign({}, cfg.weights);
     if (W.tide != null) W.tide *= tideWeight(spot);
     const used = Object.keys(W).filter((k) => f[k] != null);

@@ -52,6 +52,13 @@ export const LAYERS = [
   { key: 'oyster_espiritu_santo', kind: 'reef', label: 'TPWD oyster habitat, Espiritu Santo Bay 2017', svc: 'Espiritu_Santo_Oyster2017_TPWD', year: 2017 },
   // In-bay restored oyster reefs (DJ, Dec 7): treated as reef/shell like the other oyster layers, no special label.
   { key: 'oyster_restoration_2021', kind: 'reef', label: 'TPWD oyster restoration sites, 2021', svc: 'TPWD_Oyster_Restoration_Sites_Mar2021', year: 2021 },
+  // Phase 3 (research pt 6): TPWD Habitat Assessment Team maps for the Aransas system. Copano: sidescan + singlebeam,
+  // 2013-14, 89.6% overall accuracy. Aransas Bay 2023 layers are oyster-only and seagrass-only (no class filter needed);
+  // the oyster layer also reaches the Mesquite/Carlos reefs in the mid region. Seagrass 2023 is classified from 2015-2018
+  // imagery and overlaps the 2021 merged layer; spacing thins the duplicates.
+  { key: 'oyster_copano', kind: 'reef', label: 'TPWD oyster habitat, Copano Bay 2013-14', svc: 'Copano_OysterOnlyshp', year: 2014 },
+  { key: 'oyster_aransas_2023', kind: 'reef', label: 'TPWD oyster habitat, Aransas Bay 2023', svc: 'TPWD_AransasBay_Habitat_Oyster_2023', year: 2023 },
+  { key: 'seagrass_aransas_2023', kind: 'grass', label: 'TPWD seagrass, Aransas Bay 2023 (2015-2018 imagery)', svc: 'TPWD_AransasBay_Habitat_Seagrass_2023', year: 2023 },
   { key: 'seagrass_tpwd_2021', kind: 'grass', label: 'TPWD seagrass, merged 2021', svc: 'Seagrass_Merged_Layer__TPWD_2021', year: 2021 }
 ];
 // Judgment calls, not sourced (tune with DJ's feedback): skip patches under 1 acre; candidates at least 0.75 mi apart;
