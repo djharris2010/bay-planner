@@ -30,7 +30,7 @@ jobs:
           path: .cache/s18
           key: s18-data-${{ hashFiles('analysis/s18/STAGE') }}
           restore-keys: s18-data-
-      - run: pip install -q pandas numpy statsmodels scipy requests pyarrow
+      - run: pip install -q pandas numpy statsmodels scipy requests pyarrow tabulate
       - run: bash analysis/s18/run.sh
       - name: Commit results to this branch
         if: always()

@@ -1,4 +1,0 @@
-got gillnet.csv 26059569
-got bagseine.csv 36787772
-got harc_matagorda_gn.zip 6742610
-got harc_sanantonio_gn.zip 5071421
