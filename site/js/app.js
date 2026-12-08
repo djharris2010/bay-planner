@@ -877,7 +877,7 @@
       if (a.sources.waterTemp && a.sources.waterTemp.station === s.id) used.push('water temp');
       return '<tr><td class="mono">' + esc(s.id) + '</td><td>' + esc(s.name) + '</td><td class="num">' + s.miles + '</td><td>' + (s.tidePredictions ? (s.subordinate ? 'sub' : 'yes') : '') + '</td><td>' + (s.waterLevel ? 'yes' : '') + '</td><td>' + used.join(', ') + '</td></tr>';
     }).join('');
-    $('stations').innerHTML = rows ? '<div class="tbl"><table><thead><tr><th>ID</th><th>Station</th><th>mi</th><th>Tides</th><th>Gauge</th><th>Used</th></tr></thead><tbody>' + rows + '</tbody></table></div><p class="notice">Pin a station for this zone with <code>tideStation</code> / <code>waterTempStation</code> in config.json.</p>' : '';
+    $('stations').innerHTML = rows ? '<div class="tbl"><table><thead><tr><th>ID</th><th>Station</th><th>mi</th><th>Tides</th><th>Gauge</th><th>Used</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '';
   }
 
   function catchId(e) { return e.id || ((e.at || '') + '|' + (e.spotId || '')); }
@@ -1333,7 +1333,7 @@
   // Step 1 of "+ Log a catch": where did you fish?
   function openWhere() {
     var box = document.createElement('div');
-    box.innerHTML = '<p class="notice">Pin it once, then log the catch right there.</p><div class="choice">' +
+    box.innerHTML = '<div class="choice">' +
       '<button type="button" data-where="gps"><b>&#128205; Use my location</b><span>Pins where your phone is now.</span></button>' +
       '<button type="button" data-where="map"><b>Tap the map</b><span>Drop the pin where you fished.</span></button>' +
       '<button type="button" data-where="pick"><b>Pick a spot on the map</b><span>Tap a numbered pin.</span></button></div>' +
