@@ -54,6 +54,7 @@ details.src ul { margin: 8px 0 0; padding-left: 18px; color: var(--ink-2); }
 .day .d { font-family: var(--f-display); font-weight: 700; font-size: 15px; }
 .day .st { position: absolute; top: 12px; right: 10px; width: 10px; height: 10px; border-radius: 50%; }
 .st.go { background: var(--go); } .st.caution { background: var(--caution); } .st.stay { background: var(--stay); }
+.st.bl { box-shadow: 0 0 0 2px var(--caution); } /* borderline boat call (DJ, Dec 8) */
 .day .w { display: flex; align-items: center; gap: 4px; }
 .day small { color: var(--ink-2); }
 .front-tag { font-size: 11px; color: var(--stay); font-weight: 600; }
