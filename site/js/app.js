@@ -834,7 +834,7 @@
     LAY.ramps = L.layerGroup().addTo(MAP);
     LAY.spots = L.layerGroup().addTo(MAP);
     LAY.cands = L.layerGroup().addTo(MAP);
-    MAP.createPane('heatPane'); MAP.getPane('heatPane').style.zIndex = 390; MAP.getPane('heatPane').style.opacity = 0.6; // one opacity for the pane, so merged halos read as one zone
+    MAP.createPane('heatPane'); MAP.getPane('heatPane').style.zIndex = 390; 
     LAY.heat = L.layerGroup().addTo(MAP);
     var menu = {}; Object.keys(BASES).forEach(function (k) { if (k !== 'aerial') menu[BASES[k].name] = base[BASES[k].name]; });
     var ctrl = L.control.layers(menu, { 'Heat zones': LAY.heat, 'Your spots': LAY.spots, 'Suggested spots': LAY.cands, 'Public ramps': LAY.ramps, 'NOAA stations': LAY.stations, 'Zone labels': LAY.zones }, { collapsed: true, position: 'topright' }).addTo(MAP);
@@ -896,7 +896,6 @@
    * Zoomed out (below PIN_ZOOM) the zones stand alone; zoomed in, the numbered pins and "fish this side" arrows show. */
   var HEAT_HI = 90, PIN_ZOOM = 11, HALO_MIN_PX = 13;
   var HALO_MI = { cut: 0.3, structure: 0.3, drain_mouth: 0.35, shell_edge: 0.5, flat_edge: 0.5, lee_pocket: 0.4 };
-  function heatLinkMi() { var m = CONFIG.map && CONFIG.map.heatLinkMi; return typeof m === 'number' ? m : 2; }
   function heatMin() { return (CONFIG.map && CONFIG.map.heatMin) || 70; }
   function heatColor(v) {
     var lo = heatMin(), t = Math.max(0, Math.min(1, (v - lo) / Math.max(5, HEAT_HI - lo)));
@@ -928,32 +927,26 @@
     if (!MAP.hasLayer(LAY.heat)) return;
     var lo = heatMin();
     HOT = list.filter(function (r) { return r.score >= lo; });
-    // Hot spots within heatLinkMi of each other join one zone (DJ, Dec 7); one outline is drawn around each group.
-    var n = HOT.length, par = HOT.map(function (_, i) { return i; }), link = heatLinkMi();
-    function find(i) { while (par[i] !== i) i = par[i] = par[par[i]]; return i; }
-    // Padding in screen pixels: the type's size in miles, but never under HALO_MIN_PX so zones stay visible zoomed out.
+    // Each hot spot lights up the structure it was scored on (DJ, Dec 7: "not a square box or round bubble"): the reef or
+    // grass outline or the channel's dredged edge near the pin, with the side to fish drawn bold. Spots with no outline
+    // (drains, passes, narrows, points) or outlines too small to see at this zoom get a small round glow instead.
     var zm = MAP.getZoom(), mPerPx = 40075016.686 * Math.cos(MAP.getCenter().lat * Math.PI / 180) / Math.pow(2, zm + 8);
-    var at = HOT.map(function (r) { return SHOWN[r.spot.id] || r.spot; }), pt = at.map(function (a) { return MAP.project([a.lat, a.lng], zm); });
-    var rad = HOT.map(function (r) { return Math.max(HALO_MIN_PX, (HALO_MI[r.spot.type] || 0.35) * 1609.34 / mPerPx); });
-    for (var i = 0; i < n; i++) for (var j = i + 1; j < n; j++) if (miles([at[i].lat, at[i].lng], [at[j].lat, at[j].lng]) <= link) par[find(i)] = find(j);
-    var zones = {};
-    HOT.forEach(function (r, i) { var k = find(i), z = zones[k] || (zones[k] = { best: r, members: [] }); z.members.push(i); if (r.score > z.best.score) z.best = r; });
-    Object.keys(zones).forEach(function (k) {
-      var z = zones[k], best = z.best, v = Math.round(best.score), col = heatColor(v), side = fishSide(best);
-      var why = best.why.filter(function (w) { return !w.neg; }).slice(0, 2).map(function (w) { return '<li>' + esc(w.t) + '</li>'; }).join('');
-      var pop = '<b>' + v + '</b> ' + esc(P.SPECIES[best.species || cfg.species].label.toLowerCase()) + ' &middot; ' + esc(best.spot.name.split(',')[0]) +
-        (z.members.length > 1 ? ' <span class="meta">(best of ' + z.members.length + ' hot spots in this zone)</span>' : '') +
-        '<br><b>Why it is hot ' + esc(dayDate(state.day).label) + ' ' + WIN_LABEL[state.win] + ':</b><ul class="heatwhy">' + (side ? '<li><b>' + esc(side.why) + '</b></li>' : '') + why + '</ul>';
-      var opt = { pane: 'heatPane', color: col, fillColor: col, opacity: 1, fillOpacity: 1, lineJoin: 'round', lineCap: 'round', interactive: true };
-      var shapes = [];
-      if (z.members.length > 1) {
-        // Smooth outline: the group's convex hull, stroked as wide as the padding with round joins.
-        var hull = convexHull(z.members.map(function (i) { return pt[i]; })), pad = Math.max.apply(null, z.members.map(function (i) { return rad[i]; }));
-        var ll = hull.map(function (q) { return MAP.unproject(q, zm); });
-        shapes.push(ll.length > 2 ? L.polygon(ll, Object.assign({ weight: pad * 2 }, opt)) : L.polyline(ll, Object.assign({ weight: pad * 2 }, opt)));
+    HOT.forEach(function (r) {
+      var a = SHOWN[r.spot.id] || r.spot, v = Math.round(r.score), col = heatColor(v), sd = fishSide(r);
+      var why = r.why.filter(function (w) { return !w.neg; }).slice(0, 2).map(function (w) { return '<li>' + esc(w.t) + '</li>'; }).join('');
+      var pop = '<b>' + v + '</b> ' + esc(P.SPECIES[r.species || cfg.species].label.toLowerCase()) + ' &middot; ' + esc(r.spot.name.split(',')[0]) +
+        '<br><b>Why it is hot ' + esc(dayDate(state.day).label) + ' ' + WIN_LABEL[state.win] + ':</b><ul class="heatwhy">' + (sd ? '<li><b>' + esc(sd.why) + '</b></li>' : '') + why + '</ul>';
+      var tip = v + ' &middot; ' + esc(r.spot.name.split(',')[0]), shapes = [], sh = r.spot.shape;
+      var px = sh && sh.pts.length > 1 ? sh.pts.map(function (q) { return MAP.project(q, zm); }) : null;
+      var big = px && L.bounds(px).getSize().x + L.bounds(px).getSize().y >= 2 * HALO_MIN_PX;
+      if (big) {
+        if (sh.closed) shapes.push(L.polygon(sh.pts, { pane: 'heatPane', color: col, weight: 2, opacity: 0.9, fillColor: col, fillOpacity: 0.35 }));
+        var edge = sh.closed ? sideRun(px, sd) : sh.pts;
+        if (edge) shapes.push(L.polyline(edge.map ? edge.map(function (q) { return q.x != null ? MAP.unproject(q, zm) : q; }) : edge, { pane: 'heatPane', color: col, weight: sh.closed ? 6 : 8, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }));
+      } else {
+        shapes.push(L.circleMarker([a.lat, a.lng], { pane: 'heatPane', radius: Math.max(HALO_MIN_PX, (HALO_MI[r.spot.type] || 0.35) * 1609.34 / mPerPx), stroke: false, fillColor: col, fillOpacity: 0.55 }));
       }
-      z.members.forEach(function (i) { shapes.push(L.circleMarker([at[i].lat, at[i].lng], Object.assign({ radius: rad[i], stroke: false }, opt))); });
-      shapes.forEach(function (sh) { sh.bindPopup(pop, { autoPan: false }).bindTooltip(v + ' &middot; ' + esc(best.spot.name.split(',')[0]), { sticky: true }).addTo(LAY.heat); });
+      shapes.forEach(function (g) { g.bindPopup(pop, { autoPan: false }).bindTooltip(tip, { sticky: true }).addTo(LAY.heat); });
     });
     // "Fish this side" arrow on every numbered pin, zoomed in only (DJ, Dec 7). Hot spots use their zone color, the rest white.
     if (MAP.getZoom() >= PIN_ZOOM) list.slice(0, TOP_N).forEach(function (r) {
@@ -965,15 +958,19 @@
     });
   }
 
-  function convexHull(p) {
-    var q = p.slice().sort(function (a, b) { return a.x - b.x || a.y - b.y; });
-    if (q.length < 3) return q;
-    function cr(o, a, b) { return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x); }
-    var lo = [], up = [];
-    q.forEach(function (t) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], t) <= 0) lo.pop(); lo.push(t); });
-    q.slice().reverse().forEach(function (t) { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], t) <= 0) up.pop(); up.push(t); });
-    return lo.slice(0, -1).concat(up.slice(0, -1));
+  // The longest run of outline points that face the side to fish (within 70 degrees of it, seen from the middle).
+  function sideRun(px, sd) {
+    if (!sd) return null;
+    var n = px.length - 1, cx = 0, cy = 0, i; if (n < 3) return null;
+    for (i = 0; i < n; i++) { cx += px[i].x; cy += px[i].y; } cx /= n; cy /= n;
+    var ok = []; for (i = 0; i < n; i++) { var b = Math.atan2(px[i].x - cx, cy - px[i].y) * 180 / Math.PI, g = Math.abs(((b - sd.deg) % 360 + 540) % 360 - 180); ok.push(g <= 70); }
+    var best = null, start = ok.indexOf(false); if (start < 0) return px;
+    var run = [];
+    for (var k = 1; k <= n; k++) { var j = (start + k) % n; if (ok[j]) run.push(px[j]); else { if (!best || run.length > best.length) best = run; run = []; } }
+    if (run.length && (!best || run.length > best.length)) best = run;
+    return best && best.length > 1 ? best : null;
   }
+
 
   function renderMap(list) {
     if (!MAP) return;

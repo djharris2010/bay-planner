@@ -212,8 +212,6 @@
     "_esriKeyExpiresNote": "YYYY-MM-DD from the ArcGIS dashboard (API key > Expiration). The page and the keep-alive workflow warn 30 days ahead. null = not set yet.",
     "_esriNote": "Display only (Esri terms bar bulk tile export and automated analysis). Never use these tiles in the spot finder. Key: public ArcGIS Location Platform key, Basemaps privilege only.",
     "heatMin": 70,
-    "heatLinkMi": 2,
-    "_heatLinkMi": "Hot spots (heatMin+) within this many miles of each other join one zone with one outline (DJ, Dec 7).",
     "_heatMin": "Heat zones (DJ, Dec 7): a zone shows only where a spot scores at least this for the picked species, day and window. DJ: start at 70, keep the map uncluttered."
   },
   "stationSearchMiles": 30,

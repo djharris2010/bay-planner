@@ -13,7 +13,7 @@ import { readFile, writeFile, mkdir, stat, copyFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell, regionConfig, dropGuard } from './lib.mjs';
+import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell, regionConfig, dropGuard, shapeNear } from './lib.mjs';
 import { overpass, fallbacks } from './overpass.mjs';
 import { buildWaterIndex, fixPin, checkPoint, channelLip, passEdge, inLake, findNarrows, BANK_FT, MAX_MOVE_FT } from './water.mjs';
 import { DEM_SOURCE, BLUETOPO_SOURCE, ringPoints, depthsFromRing, datumStations, nearestDatum, sampleNavd, bluetopoSample, surveyLabel } from './dem.mjs';
@@ -50,6 +50,8 @@ export const LAYERS = [
 // Judgment calls, not sourced (tune with DJ's feedback): skip patches under 1 acre; candidates at least 0.75 mi apart;
 // at most 12 per zone so the map stays readable (largest habitat first).
 const SPACING_MI = 0.75, MIN_ACRES = 1, PER_ZONE = 12;
+// Heat zone outline: the structure within this many miles of the pin (judgment call; keeps the file small).
+const SHAPE_MI = 0.6;
 // Stations: up to 4 sides per patch, each facing open water at least 90 degrees away from the others and 0.15 mi apart.
 // Judgment-call thresholds, not sourced.
 const MAX_STATIONS = 4, STATION_MIN_TURN = 90, STATION_MIN_MI = 0.15;
@@ -257,6 +259,7 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
       perZone[cellOf(v.lat, v.lng)] = (perZone[cellOf(v.lat, v.lng)] || 0) + 1; kept.push(v);
       const b = bottomFor(v.lat, v.lng);
       out.push({ kind: 'channel', lat: v.pin.lat, lng: v.pin.lng, area, f16, label: v.name ? `Channel edge, ${v.name}` : 'Channel edge', type: 'cut', bottom: b ? b.bottom : 'mixed',
+        shape: shapeNear(v.ring, v.lat, v.lng, SHAPE_MI * 0.5), // the dredged edge (the drop) along the pin
         depthShallowFt: shallowFt, depthDeepFt: deepFt, depthKnown: true, depthQuality: 'chart', vintage: 'current', chartFt: [round1(d.atM[0] * M_TO_FT), round1(d.atM[1] * M_TO_FT)],
         basis: `Dredged channel ${round1(v.dM * M_TO_FT)} ft beside charted flats from ${shallowFt} ft (${round1(deepFt - shallowFt)} ft drop); pin ${CF.lipOffsetFt || 30} ft ${v.pin.inside ? 'inside the edge of the narrow cut' : 'outside the cut, on the lip'} (cut ${isFinite(v.pin.widthFt) ? Math.round(v.pin.widthFt) + ' ft' : 'wide'} across); ` + (b ? `chart bottom ${b.natsur} ${round1(b.mi)} mi away` : 'no charted bottom within 1 mi'),
         sources: [{ layer: 'NOAA ENC Dredged_Area', date: 'current' }, { layer: `NOAA ENC ${d.chart} Depth_Area`, date: 'current' }].concat(b ? [{ layer: 'NOAA ENC seabed soundings', date: 'current' }] : []) });
@@ -624,6 +627,8 @@ async function main() {
       vintage: c.layer.year,
       origin: 'candidate', status: 'unverified', confidence: 'low',
       basis: main.basis, stations,
+      // The reef or grass outline near the pin, so the map's heat zone traces the structure (DJ, Dec 7).
+      shape: shapeNear(c.ring, main.lat, main.lng, SHAPE_MI),
       sources: [{ layer: c.layer.label, date: String(c.layer.year) }].concat(depth ? [{ layer: `NOAA ENC ${depth.chart} Depth_Area`, date: 'current' }] : []).concat(shore ? [{ layer: 'OpenStreetMap coastline', date: 'weekly' }] : [])
     });
   }
@@ -641,7 +646,8 @@ async function main() {
       name: `${c.label}, ${placeName(lat, lng, ramps, zoneName[c.area])}`, lat, lng, type: c.type, bottom: c.bottom,
       depthShallowFt: c.depthShallowFt, depthDeepFt: c.depthDeepFt, depthKnown: c.depthKnown, depthQuality: c.depthQuality, chartFt: c.chartFt,
       orientationDeg: mx * 22.5, fetchMi: c.f16 ? c.f16[mx] : 3, drain: c.kind === 'narrows' ? c.current : c.kind === 'drain' || c.kind === 'pass' ? 1 : 0.5,
-      vintage: c.vintage, origin: 'candidate', status: 'unverified', confidence: 'low', basis: c.basis, sources: c.sources
+      vintage: c.vintage, origin: 'candidate', status: 'unverified', confidence: 'low', basis: c.basis, sources: c.sources,
+      ...(c.shape ? { shape: c.shape } : {})
     });
   }
 
