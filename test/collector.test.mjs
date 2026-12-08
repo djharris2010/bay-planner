@@ -222,18 +222,18 @@ test('data watch: stale data and Esri key expiry', async () => {
   assert.equal(problems('2026-12-05T11:00:00Z', now, '2027-06-01').length, 0);
 });
 
-test('overnight refresh every 4 h (DJ, Dec 8): watch allows the gap, cron keeps the pre-06:00 run', async () => {
+test('no overnight refresh (DJ, Dec 8): watch allows the gap, cron keeps the pre-06:00 run', async () => {
   const { problems } = await import('../collector/watch.mjs');
   const night = Date.parse('2026-12-05T08:00:00Z'); // 02:00 CST
-  assert.equal(problems('2026-12-05T03:30:00Z', night, null).length, 0, '4.5 h old at 02:00 is expected overnight');
-  assert.match(problems('2026-12-05T02:00:00Z', night, null)[0], /limit 5.5 h/);
+  assert.equal(problems('2026-12-05T03:30:00Z', night, null).length, 0, 'last 21:17 run is expected at 02:00');
+  assert.match(problems('2026-12-04T23:00:00Z', night, null)[0], /limit 8 h/);
   const yml = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
   const hours = yml.match(/cron: '17 ([0-9,-]+) \* \* \*'/)[1].split(',').flatMap((r) => { const [a, b] = r.split('-').map(Number); return b == null ? [a] : Array.from({ length: b - a + 1 }, (_, i) => a + i); });
   const local = hours.map((h) => (h + 18) % 24).sort((a, b) => a - b); // CST
   assert.ok(local.includes(4) && local.includes(5), 'runs before 06:00 for the lead-0 forecast check');
-  assert.ok(local.includes(21) && local.includes(1), 'last evening run and the overnight run');
+  assert.ok(local.includes(21) && !local.includes(1), 'last evening run at 21:17, none overnight');
   for (let h = 6; h <= 20; h++) assert.ok(local.includes(h), `hourly at ${h}:17`);
-  assert.equal(hours.length, 19);
+  assert.equal(hours.length, 18);
 });
 
 test('flounder run trigger: first 7 F daily drop on or after Oct 1', async () => {

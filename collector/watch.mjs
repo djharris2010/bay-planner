@@ -4,8 +4,8 @@
 import { readFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 const url = process.argv[2];
-const STALE_H = 3, STALE_NIGHT_H = 5.5, KEY_DAYS = 30; // overnight runs are 4 h apart (pages.yml cron)
-// 21:00-06:00 Central the refresh runs every 4 hours, so allow the longer gap then.
+const STALE_H = 3, STALE_NIGHT_H = 8, KEY_DAYS = 30; // no runs 21:17-04:17 Central (pages.yml cron)
+// 21:00-06:00 Central there is no refresh, so allow the overnight gap then.
 export const overnight = (now) => { const h = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hourCycle: 'h23', hour: 'numeric' }).format(new Date(now))); return h >= 21 || h < 6; };
 const repo = process.env.GITHUB_REPOSITORY;
 const gh = (args, input) => execFileSync('gh', args, { input, encoding: 'utf8' });

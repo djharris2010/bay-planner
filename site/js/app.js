@@ -216,7 +216,7 @@
   }
 
   /* ---------- alerts: stale data, Esri fallback, Esri key expiry ---------- */
-  var ESRI_FAILED = false, STALE_H = 2.5, STALE_NIGHT_H = 5.5, KEY_WARN_DAYS = 30; // refresh is every 4 h 21:00-06:00
+  var ESRI_FAILED = false, STALE_H = 2.5, STALE_NIGHT_H = 8, KEY_WARN_DAYS = 30; // no refresh 21:17-04:17
   function staleLimitH() { var h = Number(new Intl.DateTimeFormat('en-US', { timeZone: CONFIG.timeZone, hourCycle: 'h23', hour: 'numeric' }).format(new Date())); return h >= 21 || h < 6 ? STALE_NIGHT_H : STALE_H; }
   function renderAlerts() {
     var out = [], m = CONFIG.map || {};
