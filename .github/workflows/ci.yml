@@ -85,7 +85,7 @@ jobs:
       - run: npm test
       - name: Join the regions into the page's spot and shoreline files
         run: node collector/merge-regions.mjs
-      - name: Spot check (passes and narrows must carry a flow direction, or nothing is published)
+      - name: Spot check (passes and narrows must carry a flow direction, or the PR check fails)
         run: node collector/check-spots.mjs
       - name: Spots vs the main snapshot (added, removed, moved)
         if: always()

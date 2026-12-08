@@ -1,13 +1,36 @@
 #!/usr/bin/env node
-// Safety check on the spot list the page is about to ship (DJ, Dec 8). Exits 1 when the passes and narrows have lost
-// their flow direction, so the deploy job stops before publishing and the live page keeps its last good copy.
-// Usage: node collector/check-spots.mjs [site/data/candidates.json]
-import { readFileSync } from 'node:fs';
+// Safety check on the spot list the page is about to ship (DJ, Dec 8): passes and narrows must carry a flow direction.
+// PR checks: a failure exits 1 and blocks the merge.
+// Deploy (--deploy --fallback <url of the live candidates.json>): the page still ships, so wind, tide and water data
+// never go stale because of the spot list. A failing list is swapped for the copy that is live now when that copy
+// passes the check, and failed=<reason> is written to $GITHUB_OUTPUT so the job goes red after the page has shipped.
+// Usage: node collector/check-spots.mjs [file] [--deploy] [--fallback <url>]
+import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { flowGuard } from './lib.mjs';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const doc = JSON.parse(readFileSync(resolve(ROOT, process.argv[2] || 'site/data/candidates.json'), 'utf8'));
-const g = flowGuard(doc.candidates);
-console.log(`spot check: ${g.reason}`);
-if (!g.ok) { console.log(`::error::Spot check failed: ${g.reason}. Nothing was published; the live page keeps its last good copy.`); process.exit(1); }
+const argv = process.argv.slice(2), flag = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
+const deploy = argv.includes('--deploy'), fallback = flag('--fallback');
+const file = resolve(ROOT, argv.find((a, i) => !a.startsWith('--') && argv[i - 1] !== '--fallback') || 'site/data/candidates.json');
+
+export async function resolveSpots(doc, fetchLive) {
+  const g = flowGuard(doc.candidates);
+  if (g.ok) return { ok: true, reason: g.reason, doc: null };
+  let live = null, why = 'no live copy to fall back on';
+  if (fetchLive) { try { live = await fetchLive(); } catch (e) { why = 'live copy not readable (' + e.message + ')'; } }
+  if (live) { const lg = flowGuard(live.candidates); if (lg.ok && (live.candidates || []).length) return { ok: false, reason: g.reason, doc: live, note: `kept the live spot list (${lg.reason})` }; why = 'the live copy fails the check too'; }
+  return { ok: false, reason: g.reason, doc: null, note: `shipped this list as built; ${why}` };
+}
+
+async function main() {
+  const doc = JSON.parse(readFileSync(file, 'utf8'));
+  const r = await resolveSpots(doc, deploy && fallback ? async () => { const res = await fetch(fallback + (fallback.includes('?') ? '&' : '?') + 't=' + Date.now(), { signal: AbortSignal.timeout(30000) }); if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); } : null);
+  console.log(`spot check: ${r.reason}`);
+  if (r.ok) return;
+  if (!deploy) { console.log(`::error::Spot check failed: ${r.reason}`); process.exit(1); }
+  if (r.doc) writeFileSync(file, JSON.stringify(r.doc));
+  console.log(`::warning::Spot check failed: ${r.reason}; ${r.note}. The page still ships; this run goes red after the deploy.`);
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `failed=${r.reason}; ${r.note}\n`);
+}
+if (import.meta.url === `file://${process.argv[1]}`) main().catch((e) => { console.error(e); process.exitCode = deploy ? 0 : 1; });

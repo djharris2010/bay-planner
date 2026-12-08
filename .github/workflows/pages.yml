@@ -155,8 +155,9 @@ jobs:
           key: pip-rasterio-v1
       - name: Join the regions into the page's spot and shoreline files
         run: node collector/merge-regions.mjs
-      - name: Spot check (passes and narrows must carry a flow direction, or nothing is published)
-        run: node collector/check-spots.mjs
+      - name: Spot check (passes and narrows must carry a flow direction; a failing list is swapped for the live one and the job goes red after the deploy)
+        id: spotcheck
+        run: node collector/check-spots.mjs --deploy --fallback "https://djharris2010.github.io/bay-planner/data/candidates.json"
 
       # ---- Hourly data
       - name: Collect forecast, tides, water temp
@@ -253,6 +254,11 @@ jobs:
           (python3 -m http.server 8000 --directory site >/dev/null 2>&1 &)
           sleep 2
           node test/smoke.mjs http://localhost:8000/ | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Spot check problems (job goes red after the page has shipped)
+        if: steps.spotcheck.outputs.failed != ''
+        run: |
+          echo "Spot check failed this run: ${{ steps.spotcheck.outputs.failed }}" | tee -a "$GITHUB_STEP_SUMMARY"
+          exit 1
       - name: Region problems (job goes red so a failed region still shows, after the page has shipped)
         if: steps.spots.outputs.failed != ''
         run: |
