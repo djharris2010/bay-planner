@@ -63,23 +63,35 @@ export function prepareSpots({ config, data, candidates, shoreLines }) {
 
 /* Every (spot, species, day, window) at or over min on a go-wind day, best first. nowLocalH: windows that ended
  * before this local hour today are skipped. */
+// The zone's days, plus one build per extra tide gauge its spots read (tide gauge per spot, DJ Dec 8).
+export function zoneBuilds({ config, data, a, off, boat }) {
+  const d = data.areas && data.areas[a.id];
+  if (!d || !d.hourly) return null;
+  const opts = { boat, fishingWindow: config.fishingWindow, startDate: data.startDate, center: a.center, utcOffsetH: off, zone: a.id, riverHigh: (data.rivers || []).some((r) => (r.zones || []).includes(a.id) && r.pct != null && r.pct >= 90), flounderRun: d.flounderRun || null };
+  const base = { hourly: d.hourly, past: d.past || [], waterF: d.waterF || [null] };
+  const zone = P.buildDays({ ...base, tides: d.tides || [] }, opts), byKey = {};
+  for (const [k, g] of Object.entries(data.tideGauges || {})) if (g.zone === a.id) byKey[k] = P.buildDays({ ...base, tides: g.tides || [] }, opts);
+  // a spot's own day: its gauge's build when it has one, else the zone's
+  const dayFor = (s, di) => { const t = data.spotTide && data.spotTide[s.id]; return ((t && byKey[t.key]) || zone).days[di]; };
+  return { zone, dayFor };
+}
 export function findHits({ config, data, candidates, shoreLines, nowLocalH = 0, min = alertMin(config), days = alertDays(config) }) {
   const { off, boat, cfg, fetchFor, spots } = prepareSpots({ config, data, candidates, shoreLines });
   const hits = [];
   for (const a of config.areas) {
-    const d = data.areas && data.areas[a.id];
-    if (!d || !d.hourly) continue;
-    const built = P.buildDays({ hourly: d.hourly, past: d.past || [], tides: d.tides || [], waterF: d.waterF || [null] },
-      { boat, fishingWindow: config.fishingWindow, startDate: data.startDate, center: a.center, utcOffsetH: off, zone: a.id, riverHigh: (data.rivers || []).some((r) => (r.zones || []).includes(a.id) && r.pct != null && r.pct >= 90), flounderRun: d.flounderRun || null });
+    const zb = zoneBuilds({ config, data, a, off, boat });
+    if (!zb) continue;
+    const built = zb.zone;
     const zoneSpots = spots.filter((s) => s.area === a.id);
     built.days.slice(0, days).forEach((day, di) => {
       // Go days, plus borderline days just over the go limit (DJ, Dec 8: NWS wind ran ~3 mph high, 15-18 may be fishable).
       if (!goOrBorderline(day.summary)) return;
       for (const [win, [, endH]] of Object.entries(P.WINDOWS)) {
         if (di === 0 && endH < nowLocalH) continue;
-        const c = day.windows[win];
-        if (!c || c.waterF == null) continue;
+        const c0 = day.windows[win];
+        if (!c0 || c0.waterF == null) continue;
         for (const s of zoneSpots) for (const sp of ALERT_SPECIES) {
+          const c = zb.dayFor(s, di).windows[win];
           if (!P.fitsSpecies(s, sp, c.waterF)) continue;
           const r = scoreBest(s, c, { ...cfg, species: sp }, fetchFor, s.passMi);
           if (r.score >= min) hits.push({ id: s.id, name: s.name, zone: a.name, species: sp, day: di, date: c.month ? isoDay(data.startDate, di) : null, window: win, score: Math.round(r.score), windMph: Math.round(day.summary.windAvgMph), type: s.type, borderline: day.summary.boat !== 'go', early: di >= EARLY_LOOK_FROM_DAY });

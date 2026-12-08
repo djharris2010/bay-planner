@@ -97,6 +97,8 @@ The marine text forecast for Galveston Bay is NWS zone GMZ335; Matagorda Bay is 
 ### Gauge stations
 The collector picks the nearest CO-OPS station that answers for each zone every hour, from NOAA's station metadata (stations within 30 mi). Stations can be pinned per zone in `site/config.json` (`tideStation`, `waterTempStation`). DJ has not pinned any.
 
+**Tide gauge per spot (DJ, Dec 8).** Each spot reads the tide at the nearest NOAA prediction gauge it can see over open water (straight line to the gauge does not cross the shoreline, within 8 mi), so the pick follows which side of a restriction the pin is on: pins inside Clear Lake read Clear Lake 8770933, a bay-shore pin at Seabrook keeps the bay gauge. Gulf-side gauges are never picked (`tideGauges.exclude` plus names with Gulf or Pleasure Pier). The zone's weather and measured water-level offset still apply. A spot that sees no gauge over water (a back lake or bayou with no gauge of its own) keeps its zone gauge and its card says the times likely run early. Every spot card names the gauge its tide times come from. CI prints the list of spots that changed gauge.
+
 | Feed | Station | Zones |
 |---|---|---|
 | River flow | Trinity Rv at Liberty 08067000 | Trinity, Upper GB, East Bay |

@@ -580,3 +580,61 @@ export function linesNear(lines, lat, lng, mi = 0.25, maxParts = 3, maxPts = 30)
   }
   return out.sort((a, b) => a.d - b.d).slice(0, maxParts).map((x) => x.pts);
 }
+
+/* ---------- Tide gauge per spot (DJ, Dec 8) ----------
+ * Each spot reads the tide at the nearest NOAA prediction gauge it can see over open water, so the pick follows which
+ * side of a restriction the pin is on: pins inside Clear Lake get Clear Lake 8770933, a bay-shore pin at Seabrook does
+ * not (the line to that gauge crosses land). Gulf-side gauges are never picked (config exclude list plus names that
+ * say Gulf or Pleasure Pier). A spot that sees no gauge over water (a back lake or bayou with no gauge of its own) keeps
+ * the nearest gauge and is flagged backWater: its times likely run early.
+ * spots: [{id, area, lat, lng}]; zoneGauge: {area: stationId}; stations: CO-OPS tidepredictions [{id, name, lat, lng}];
+ * lines: shoreline polylines [[lat, lng], ...]. Returns {spotId: {id, name, miles, zoneId, zoneMiles, backWater}} for
+ * spots whose gauge differs from their zone's or that are backWater. */
+export function crossesLand(a, b, lines, { skipAMi = 0.05, skipBMi = 0.2 } = {}) {
+  const lat0 = (a[0] + b[0]) / 2, kx = 69.17 * Math.cos((lat0 * Math.PI) / 180), ky = 69.05;
+  const P = (p) => [(p[1] - a[1]) * kx, (p[0] - a[0]) * ky];
+  const [bx, by] = P(b), len = Math.hypot(bx, by);
+  if (len === 0) return false;
+  const minX = Math.min(0, bx), maxX = Math.max(0, bx), minY = Math.min(0, by), maxY = Math.max(0, by);
+  for (const l of lines || []) {
+    if (l._bb === undefined) { let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (const q of l) { x0 = Math.min(x0, q[1]); x1 = Math.max(x1, q[1]); y0 = Math.min(y0, q[0]); y1 = Math.max(y1, q[0]); } Object.defineProperty(l, '_bb', { value: [x0, x1, y0, y1] }); }
+    const [lx0, lx1, ly0, ly1] = l._bb;
+    if (lx1 < Math.min(a[1], b[1]) || lx0 > Math.max(a[1], b[1]) || ly1 < Math.min(a[0], b[0]) || ly0 > Math.max(a[0], b[0])) continue;
+    for (let i = 0; i < l.length - 1; i++) {
+      const [cx, cy] = P(l[i]), [dx, dy] = P(l[i + 1]);
+      if (Math.max(cx, dx) < minX || Math.min(cx, dx) > maxX || Math.max(cy, dy) < minY || Math.min(cy, dy) > maxY) continue;
+      const den = bx * (dy - cy) - by * (dx - cx);
+      if (den === 0) continue;
+      const t = (cx * (dy - cy) - cy * (dx - cx)) / den, u = (cx * by - cy * bx) / den;
+      if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+      const along = t * len;
+      if (along < skipAMi || along > len - skipBMi) continue; // pin sits just off the bank; gauges sit on piers at the shore
+      return true;
+    }
+  }
+  return false;
+}
+export function pickSpotGauges(spots, zoneGauge, stations, { maxMi = 8, exclude = [], excludeNames = /gulf|pleasure pier/i, lines = null } = {}) {
+  const ex = new Set(exclude.map(String));
+  const ok = stations.filter((s) => !ex.has(String(s.id)) && !excludeNames.test(s.name || ''));
+  const byId = new Map(stations.map((s) => [String(s.id), s]));
+  const out = {};
+  for (const sp of spots) {
+    if (sp.lat == null || sp.lng == null) continue;
+    const zid = zoneGauge[sp.area];
+    if (!zid) continue;
+    const near = ok.map((s) => ({ s, mi: milesBetween([sp.lat, sp.lng], [s.lat, s.lng]) })).filter((x) => x.mi <= maxMi).sort((x, y) => x.mi - y.mi);
+    let best = lines ? near.find((x) => !crossesLand([sp.lat, sp.lng], [x.s.lat, x.s.lng], lines)) : near[0];
+    let backWater = false;
+    if (!best) {
+      if (!lines || !near.length) continue; // nothing in range: the zone's gauge, as before
+      backWater = true;
+      // no gauge on its own water: the zone's gauge if it is in range, else the nearest
+      best = near.find((x) => String(x.s.id) === String(zid)) || near[0];
+    }
+    if (String(best.s.id) === String(zid) && !backWater) continue;
+    const z = byId.get(String(zid));
+    out[sp.id] = { id: String(best.s.id), name: best.s.name, miles: round1(best.mi), zoneId: String(zid), zoneMiles: z ? round1(milesBetween([sp.lat, sp.lng], [z.lat, z.lng])) : null, backWater };
+  }
+  return out;
+}

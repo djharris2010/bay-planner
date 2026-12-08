@@ -196,7 +196,26 @@
         startDate: DATA.startDate, center: a.center, utcOffsetH: off, zone: a.id, riverHigh: (DATA.rivers || []).some(function (r) { return (r.zones || []).indexOf(a.id) >= 0 && r.pct != null && r.pct >= 90; }), flounderRun: d.flounderRun || null
       }) : null;
     });
+    // Tide gauge per spot (DJ, Dec 8): the zone's weather with the tides of the gauge on the spot's own water.
+    Object.keys(DATA.tideGauges || {}).forEach(function (k) {
+      var g = DATA.tideGauges[k], z = zoneById[g.zone], d = DATA.areas && DATA.areas[g.zone];
+      built[k] = z && d && d.hourly ? P.buildDays({ hourly: d.hourly, past: d.past || [], tides: g.tides || [], waterF: d.waterF || [null] }, {
+        boat: cfg.boat, fishingWindow: CONFIG.fishingWindow,
+        startDate: DATA.startDate, center: z.center, utcOffsetH: off, zone: g.zone, riverHigh: (DATA.rivers || []).some(function (r) { return (r.zones || []).indexOf(g.zone) >= 0 && r.pct != null && r.pct >= 90; }), flounderRun: d.flounderRun || null
+      }) : null;
+    });
   }
+  // A spot's own tide key: zone@gauge when it reads another gauge than its zone's, else the zone.
+  function tkey(s) { var t = DATA.spotTide && s && DATA.spotTide[s.id]; return t && built[t.key] ? t.key : s.area; }
+  function bfor(s) { return built[tkey(s)]; }
+  // The zone's data with the spot's own gauge tides swapped in (spot card chart and notes).
+  function areaFor(s) {
+    var a = areaData(s.area), k = tkey(s), g = DATA.tideGauges && DATA.tideGauges[k];
+    if (!a || !g || k === s.area) return a;
+    var t = DATA.spotTide[s.id];
+    return Object.assign({}, a, { tides: g.tides || [], sources: Object.assign({}, a.sources, { tides: { name: 'NOAA CO-OPS predictions (hilo, MLLW)', station: g.id, stationName: g.name, miles: t.miles, pinned: false, perSpot: true, subordinate: !!g.subordinate } }) });
+  }
+  function condOf(s) { var b = bfor(s); return b ? b.days[state.day].windows[state.win] : null; }
   // Gulf pass points (config gulfPasses): coordinates from the current or tide station named there.
   var PASSES = null;
   function passes() {
@@ -314,15 +333,15 @@
     var key = zone + '|' + cfg.species + '|' + JSON.stringify(feedback).length + '|' + log.length + '|' + SPOTS.length + '|' + DATA.generatedAt;
     if (DS_CACHE[key]) return DS_CACHE[key];
     var L = learnLog(), spots = SPOTS.filter(function (s) { return s.area === zone && verdictOf(s.id) !== 'down'; });
-    var res = b.days.map(function (day) {
+    var res = b.days.map(function (day, di) {
       var hrs = Object.keys(day.hours || {}).map(Number); if (!hrs.length) return null;
       var w = day.hours[hrs[0]].waterF; if (w == null) return null;
       var bests = [];
       spots.forEach(function (s) {
         var sps = speciesFor(s, w); sps = cfg.species === 'both' ? sps : sps.indexOf(cfg.species) >= 0 ? [cfg.species] : [];
-        var top = null;
+        var top = null, sd = (bfor(s) || b).days[di] || day;
         sps.forEach(function (k) { var conf = Object.assign({}, cfg, { species: k }), bias = P.typeBias(L, k);
-          hrs.forEach(function (h) { var sc = scoreBest(s, day.hours[h], conf, bias).score; if (top == null || sc > top) top = sc; }); });
+          hrs.forEach(function (h) { var sc = scoreBest(s, (sd.hours || day.hours)[h] || day.hours[h], conf, bias).score; if (top == null || sc > top) top = sc; }); });
         if (top != null) bests.push(top);
       });
       if (!bests.length) return null;
@@ -497,7 +516,7 @@
   function ranked() {
     var out = [], L = learnLog(); SHOWN = {};
     inView().forEach(function (s) {
-      var c = cond(s.area); if (!c || c.waterF == null) return;
+      var c = condOf(s); if (!c || c.waterF == null) return;
       var sps = speciesFor(s, c.waterF);
       if (cfg.species === 'both') {
         if (!sps.length) return;
@@ -645,7 +664,7 @@
     var el = $('curve'); if (!el) return;
     var idx = -1; list.some(function (x, i) { if (x.spot.id === state.spot) { idx = i; return true; } return false; });
     var r = idx >= 0 ? list[idx] : list[0]; if (idx < 0) idx = 0;
-    var b = r && built[r.spot.area], day = b && b.days[state.day], a = r && areaData(r.spot.area);
+    var b = r && bfor(r.spot), day = b && b.days[state.day], a = r && areaFor(r.spot);
     if (!r || !day || !day.hours) { el.innerHTML = ''; return; }
     var cv = curvePoints(r, day, state.day); if (!cv) { el.innerHTML = ''; return; }
     var pts = cv.pts, sp = cv.sp, bw = bestWindow(pts, cv.now), d = state.day, s = r.spot;
@@ -666,7 +685,7 @@
     el.innerHTML = head + best + '<div class="tl-chart">' + timelineSvg(r, a, day, pts, bw) + '</div>' +
       '<p class="tl-tap num" id="tltap"></p>' +
       (cardView === 'detail' ? '<div class="tl-legend"><span><i class="lb"></i>bite by hour (' + BAR_MIN + '-100)</span><span><i class="lb best"></i>best</span><span><i class="lb dip"></i>dip</span><span><i class="ll"></i>tide, ft</span></div>' + stripSvg(a, d) : '') +
-      footLine(s, d, a) +
+      footLine(s, d, a) + tideSourceLine(s, a) +
       '<div class="tl-tog" role="group" aria-label="Card view"><button type="button" data-cv="basic" aria-pressed="' + (cardView !== 'detail') + '">Basic</button><button type="button" data-cv="detail" aria-pressed="' + (cardView === 'detail') + '">Detail</button></div>';
     el.onclick = function (e) {
       var t = e.target.closest('[data-cv]'); if (t) { cardView = t.getAttribute('data-cv'); writeLS(CARD_VIEW, cardView); renderCurve(list); return; }
@@ -739,6 +758,14 @@
     out += '<text class="tl2" x="0" y="80">Air ' + Math.round(row(h0).airF) + ' / ' + Math.round(row(mid).airF) + ' / ' + Math.round(row(hz).airF) + ' F (' + hhs(h0) + ' / ' + hhs(mid) + ' / ' + hhs(hz) + ')</text>' + line('airF', 95, 10, 'aline');
     return out + '</svg></div>';
   }
+  // Which NOAA gauge the tide times come from (DJ, Dec 8), and a caution where the spot's water has no gauge of its own.
+  function tideSourceLine(s, a) {
+    var t = a && a.sources && a.sources.tides; if (!t || !(a.tides || []).length) return '';
+    var own = DATA.spotTide && DATA.spotTide[s.id], mi = own ? own.miles : null;
+    var txt = 'Tide times: NOAA ' + esc(t.stationName || t.station) + ' (' + esc(String(t.station)) + (mi != null ? ', ' + mi + ' mi' : '') + ')' + (t.subordinate ? ', predicted from a reference gauge' : '') + '.';
+    if (own && own.backWater) txt += ' This water has no gauge of its own, so these times are from the nearest bay gauge and likely run early: inside, highs and lows usually come later with a smaller swing.';
+    return '<p class="meta tl-tide">' + txt + '</p>';
+  }
   function footLine(s, d, a) {
     var z = zoneById[s.area]; if (!z) return '';
     var st = P.sunTimes(dayMs(d), z.center[0], z.center[1]), m = P.moonPhase(dayMs(d) + 18 * 3600000), w = (a && a.waterF) ? a.waterF[Math.min(d, a.waterF.length - 1)] : null;
@@ -760,7 +787,7 @@
   // Header headline (DJ, Dec 7): best hour of the picked day at the top-ranked spot in view (same math as the bite curve).
   function renderBest(list) {
     var el = $('best'); if (!el) return;
-    var r = list[0], b = r && built[r.spot.area], day = b && b.days[state.day];
+    var r = list[0], b = r && bfor(r.spot), day = b && b.days[state.day];
     var cv = r && day && day.hours && curvePoints(r, day, state.day);
     if (!cv) { el.hidden = true; return; }
     // Same rule as the spot card (DJ, Dec 7): a time is named only when 2 hours beat the rest of the day by BEST_DELTA+.
@@ -877,13 +904,13 @@
     return e;
   }
   function conditionsAt(s, when, species) {
-    if (!DATA.startDate || !built[s.area]) return null;
+    if (!DATA.startDate || !bfor(s)) return null;
     var h = (when.getTime() - dayMs(0)) / 3600000 + utcOffsetH(); // hours since local midnight of the forecast start (offset is negative)
-    if (!(h >= 0) || h >= built[s.area].days.length * 24) return null;
+    if (!(h >= 0) || h >= bfor(s).days.length * 24) return null;
     var day = Math.floor(h / 24), hr = h - day * 24, win = null;
     Object.keys(P.WINDOWS).forEach(function (k) { var w = P.WINDOWS[k]; if (!win && hr >= w[0] && hr < w[1] + 1) win = k; });
     if (!win) return null;
-    var c = built[s.area].days[day].windows[win], a = areaData(s.area) || {};
+    var c = bfor(s).days[day].windows[win], a = areaFor(s) || {};
     // A bare map pin has no spot features to score, so it saves the weather and tide without a score.
     var r = s.bare ? null : P.scoreSpot(Object.assign({}, s, { passMi: passMiOf(s) }), c, Object.assign({}, cfg, { species: species }), null);
     return {
@@ -1120,7 +1147,7 @@
   // 2) wind over 15 mph: the sheltered (upwind) side. 3) wind 8-15 mph: the wind-blown edge, the side the wind blows
   //    onto (DJ's rule, not yet proven in the net data). 4) lighter wind: the patch's best-scoring side.
   function fishSide(r) {
-    var at = SHOWN[r.spot.id] || r.spot, c = cond(r.spot.area) || {};
+    var at = SHOWN[r.spot.id] || r.spot, c = condOf(r.spot) || {};
     var moving = c.tideStage === 'falling' || c.tideStage === 'rising';
     if (r.spot.type === 'drain_mouth' && at.orientationDeg != null && moving) {
       var out = c.tideStage === 'falling', tdeg = out ? at.orientationDeg : (at.orientationDeg + 180) % 360;
