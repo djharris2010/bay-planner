@@ -29,7 +29,7 @@ test('crossesLand: blocked through the shore, clear through the mouth', () => {
 });
 
 test('pins inside the lake get the lake gauge; the bay-shore pin does not; back lake is flagged', () => {
-  const p = pickSpotGauges(spots, zone, stations, { lines, maxMi: 12 });
+  const p = pickSpotGauges(spots, zone, stations, { lines, maxMi: 12, enclosed: (sp) => sp.id === 'back' });
   assert.equal(p.in_lake.id, '8770933'); assert.equal(p.in_lake.backWater, false);
   assert.ok(!p.seabrook || p.seabrook.id !== '8770933', 'Seabrook pin must not read Clear Lake');
   assert.equal(p.back.backWater, true); assert.equal(p.back.id, '8770613'); // keeps the zone gauge, flagged
@@ -50,4 +50,15 @@ test('zoneBuilds: a spot with its own gauge reads that gauge\'s tide stage', () 
   const zb = zoneBuilds({ config: { fishingWindow: [6, 17] }, data, a, off: -6, boat: { greenMph: 15, amberMph: 20 } });
   const zoneDawn = zb.dayFor({ id: 'seabrook' }, 0).windows.dawn, lakeDawn = zb.dayFor({ id: 'in_lake' }, 0).windows.dawn;
   assert.equal(zoneDawn.tideStage, 'falling'); assert.equal(lakeDawn.tideStage, 'rising'); assert.notEqual(lakeDawn.tideStage, zoneDawn.tideStage);
+});
+
+test('review fixes: bay-shore drain with only the lake gauge in range keeps the zone gauge; open-bay pins are not flagged', () => {
+  // DJ's screenshot drain north of Kemah: Morgans Point and Eagle Point just past 8 mi, Clear Lake ~3 mi across land.
+  const drain = { id: 'cand-drain-29_5656--95_0152', area: 'upper_gb', lat: 29.5648, lng: -95.0154 };
+  const st = [{ id: '8770933', name: 'Clear Lake', lat: 29.5625, lng: -95.0667 }, { id: '8770613', name: 'Morgans Point', lat: 29.6817, lng: -94.985 }];
+  const shore = [[[29.54, -95.04], [29.59, -95.04]]]; // land between the drain and the lake gauge
+  const p = pickSpotGauges([drain], zone, st, { lines: shore, maxMi: 8, enclosed: () => false });
+  assert.equal(p[drain.id], undefined); // zone gauge (Morgans Point), no flag
+  const q = pickSpotGauges([drain], zone, st, { lines: shore, maxMi: 8, enclosed: () => true });
+  assert.equal(q[drain.id].id, '8770613'); assert.equal(q[drain.id].backWater, true); // never the across-land gauge
 });

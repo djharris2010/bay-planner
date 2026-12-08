@@ -8,6 +8,8 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+const P = createRequire(import.meta.url)('../site/js/engine.js');
 import {
   flowStats, currentEvents, dailyMeans, flounderRunStart,
   localDate, localMidnightMs, nearestStations, nwsToHourly, coopsHilo, projectWater, round1, round2, parseRamps,
@@ -310,7 +312,9 @@ async function main() {
     const zoneGauge = {};
     Object.values(out.areas).forEach((a) => { if (a.sources.tides && a.tides && a.tides.length) zoneGauge[a.id] = a.sources.tides.station; });
     let lines = null; try { lines = JSON.parse(await readFile(resolve(ROOT, 'site/data/shoreline.json'), 'utf8')).lines; } catch { console.warn('tide gauge per spot: no shoreline, straight-line nearest gauge'); }
-    const picks = pickSpotGauges(spots, zoneGauge, tideStations, { maxMi: tg.maxMi ?? 8, exclude: tg.exclude || [], lines });
+    // Enclosed = the engine's back-lake test: open water under 1.5 mi in all 16 directions.
+    const enclosed = (sp) => { const f = P.fetchByDir(sp.lat, sp.lng, lines, 15); return f.length === 16 && Math.max(...f) <= 1.5; };
+    const picks = pickSpotGauges(spots, zoneGauge, tideStations, { maxMi: tg.maxMi ?? 8, exclude: tg.exclude || [], lines, enclosed: lines ? enclosed : null });
     const fadeH = config.tideOffset && Number.isFinite(config.tideOffset.fadeHours) ? config.tideOffset.fadeHours : 48;
     const raw = {};
     for (const gid of [...new Set(Object.values(picks).filter((p) => p.id !== p.zoneId).map((p) => p.id))]) {

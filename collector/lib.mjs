@@ -586,7 +586,7 @@ export function linesNear(lines, lat, lng, mi = 0.25, maxParts = 3, maxPts = 30)
  * side of a restriction the pin is on: pins inside Clear Lake get Clear Lake 8770933, a bay-shore pin at Seabrook does
  * not (the line to that gauge crosses land). Gulf-side gauges are never picked (config exclude list plus names that
  * say Gulf or Pleasure Pier). A spot that sees no gauge over water (a back lake or bayou with no gauge of its own) keeps
- * the nearest gauge and is flagged backWater: its times likely run early.
+ * its zone's gauge (never one across land); if its water is enclosed (options.enclosed) it is flagged backWater: its times likely run early.
  * spots: [{id, area, lat, lng}]; zoneGauge: {area: stationId}; stations: CO-OPS tidepredictions [{id, name, lat, lng}];
  * lines: shoreline polylines [[lat, lng], ...]. Returns {spotId: {id, name, miles, zoneId, zoneMiles, backWater}} for
  * spots whose gauge differs from their zone's or that are backWater. */
@@ -614,7 +614,7 @@ export function crossesLand(a, b, lines, { skipAMi = 0.05, skipBMi = 0.2 } = {})
   }
   return false;
 }
-export function pickSpotGauges(spots, zoneGauge, stations, { maxMi = 8, exclude = [], excludeNames = /gulf|pleasure pier/i, lines = null } = {}) {
+export function pickSpotGauges(spots, zoneGauge, stations, { maxMi = 8, exclude = [], excludeNames = /gulf|pleasure pier/i, lines = null, enclosed = null } = {}) {
   const ex = new Set(exclude.map(String));
   const ok = stations.filter((s) => !ex.has(String(s.id)) && !excludeNames.test(s.name || ''));
   const byId = new Map(stations.map((s) => [String(s.id), s]));
@@ -624,17 +624,17 @@ export function pickSpotGauges(spots, zoneGauge, stations, { maxMi = 8, exclude 
     const zid = zoneGauge[sp.area];
     if (!zid) continue;
     const near = ok.map((s) => ({ s, mi: milesBetween([sp.lat, sp.lng], [s.lat, s.lng]) })).filter((x) => x.mi <= maxMi).sort((x, y) => x.mi - y.mi);
-    let best = lines ? near.find((x) => !crossesLand([sp.lat, sp.lng], [x.s.lat, x.s.lng], lines)) : near[0];
-    let backWater = false;
+    const best = lines ? near.find((x) => !crossesLand([sp.lat, sp.lng], [x.s.lat, x.s.lng], lines)) : near[0];
+    const z = byId.get(String(zid)), zoneMiles = z ? round1(milesBetween([sp.lat, sp.lng], [z.lat, z.lng])) : null;
     if (!best) {
-      if (!lines || !near.length) continue; // nothing in range: the zone's gauge, as before
-      backWater = true;
-      // no gauge on its own water: the zone's gauge if it is in range, else the nearest
-      best = near.find((x) => String(x.s.id) === String(zid)) || near[0];
+      // No gauge seen over water: always the zone's gauge (never one across land; review, Dec 8). Flag "likely runs
+      // early" only for truly enclosed water (back lake or bayou: open water under 1.5 mi in every direction), not
+      // for open-bay pins that merely sit behind a reef, spoil island or point.
+      if (lines && enclosed && enclosed(sp)) out[sp.id] = { id: String(zid), name: z ? z.name : null, miles: zoneMiles, zoneId: String(zid), zoneMiles, backWater: true };
+      continue;
     }
-    if (String(best.s.id) === String(zid) && !backWater) continue;
-    const z = byId.get(String(zid));
-    out[sp.id] = { id: String(best.s.id), name: best.s.name, miles: round1(best.mi), zoneId: String(zid), zoneMiles: z ? round1(milesBetween([sp.lat, sp.lng], [z.lat, z.lng])) : null, backWater };
+    if (String(best.s.id) === String(zid)) continue;
+    out[sp.id] = { id: String(best.s.id), name: best.s.name, miles: round1(best.mi), zoneId: String(zid), zoneMiles, backWater: false };
   }
   return out;
 }
