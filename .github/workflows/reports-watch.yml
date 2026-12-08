@@ -1,0 +1,23 @@
+name: Fishing report watch
+
+# Monthly: has TPWD resumed its weekly coastal fishing reports (on hold since Feb 25, 2026)? Opens one issue
+# assigned to the owner the first time a newer week appears; silent otherwise.
+on:
+  schedule:
+    - cron: '7 14 1 * *'   # 1st of each month, 08:07 CST
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check TPWD weekly report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node collector/reports-watch.mjs | tee -a "$GITHUB_STEP_SUMMARY"
