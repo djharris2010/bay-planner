@@ -2,12 +2,9 @@ name: S18 TPWD net-data fit (one-off)
 
 # One-off research job (thread "Fit species curves to TPWD net data", Dec 8 2026). Pulls the public TPWD gill net /
 # bag seine archives (BCO-DMO) and the TPWD/HARC Matagorda + San Antonio gill-net sets (GBIF/OBIS), fits species
-# curves, and commits results to analysis/s18/out on this branch. Never runs on main; no effect on the live site.
+# curves, and commits results to analysis/s18/out on this branch. Manual only; no effect on the live site.
 on:
-  push:
-    branches: ['claude/**']
-    paths: ['analysis/s18/*.py', 'analysis/s18/*.sh', 'analysis/s18/STAGE', '.github/workflows/s18-tpwd-fit.yml']
-  workflow_dispatch:
+  workflow_dispatch:   # run by hand from the Actions tab (or the API) on a branch; results are committed to that branch
 
 permissions:
   contents: write

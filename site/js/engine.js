@@ -387,6 +387,54 @@
   const MID_ZONES = ['espiritu_santo', 'san_antonio', 'guadalupe', 'mesquite'];
   // Phase 2 zones (research pt 5). Sabine is the freshest bay on the coast: salinity, not tide or season, moves trout.
   const SABINE_ZONES = ['sabine_north', 'sabine_south', 'sabine_pass'];
+
+  // S18 (DJ picked "all three from the data", Dec 8 2026): TPWD gill nets 1976-2019 (BCO-DMO 828794 + HARC), bag
+  // seines 1982-2016 (BCO-DMO 773137). analysis/s18 fits catch vs salinity and turbidity per region with a same-place
+  // (6-mi cell) model; multipliers are vs the region's median water. R0 Galveston, R1 Matagorda/San Antonio, R2 Sabine.
+  // salMonth / ntuMonth: per-zone monthly medians (all gears, all years). sal: species salinity curves [ppt, mult]
+  // (p<0.05 only). clar: species multipliers at clarNtu (clear, normal, stained, muddy). Regenerate with
+  // analysis/s18/to-engine.py; do not hand-edit.
+  // S18-DATA-START
+  const S18 = {"zoneRegion":{"bolivar_east":"R0","lower_gb":"R0","upper_gb":"R0","trinity":"R0","west_bay":"R0","san_luis":"R0","christmas":"R0","east_mat":"R1","mat_east":"R1","mat_west":"R1","tres_palacios":"R1","lavaca":"R1","espiritu_santo":"R1","san_antonio":"R1","guadalupe":"R1","mesquite":"R1","sabine_north":"R2","sabine_south":"R2","sabine_pass":"R2"},"salMonth":{"bolivar_east":[12.0,13.0,12.0,11.0,13.0,13.2,12.9,15.0,16.0,15.4,16.0,15.0],"lower_gb":[18.7,18.0,20.0,17.4,18.0,16.0,20.5,22.8,21.0,20.2,19.2,18.9],"upper_gb":[11.6,7.2,7.8,9.0,11.0,6.0,10.0,17.0,16.0,15.6,14.5,12.6],"trinity":[6.0,5.0,5.0,2.0,5.0,5.0,5.0,6.0,10.0,11.4,10.0,5.0],"west_bay":[20.0,20.4,20.0,21.0,21.2,23.0,25.0,28.6,26.4,24.0,22.9,22.0],"san_luis":[25.1,24.8,24.4,25.0,26.0,26.5,31.1,32.0,28.7,26.9,25.2,24.8],"christmas":[19.4,20.0,22.0,21.9,21.4,21.0,24.9,26.6,26.0,22.2,20.6,22.0],"east_mat":[16.7,14.5,16.8,18.0,20.0,15.0,13.0,16.5,11.5,19.0,19.0,18.0],"mat_east":[17.0,19.0,20.0,20.8,21.2,21.2,22.4,24.0,25.0,23.7,21.8,20.0],"mat_west":[26.8,27.0,26.2,27.0,27.0,26.0,26.6,29.1,29.0,27.0,27.0,26.7],"tres_palacios":[21.1,22.0,22.2,20.2,20.0,20.0,18.0,22.0,22.0,23.0,20.6,20.0],"lavaca":[18.0,20.0,20.0,18.6,18.0,15.0,15.0,17.0,18.0,20.0,20.0,20.3],"espiritu_santo":[27.8,28.0,26.9,27.0,26.6,24.0,20.0,25.0,30.0,28.0,27.8,27.3],"san_antonio":[20.0,18.2,21.6,19.6,18.0,14.5,15.0,15.0,20.0,20.0,19.0,18.0],"guadalupe":[6.0,6.6,5.0,4.0,6.0,0.6,1.9,2.0,5.6,6.0,6.0,8.6],"mesquite":[17.5,19.0,21.6,20.5,18.7,22.0,21.0,23.0,20.0,23.0,20.3,16.0],"sabine_north":[5.0,3.0,3.0,3.0,5.4,6.0,5.9,8.0,10.0,10.0,9.7,8.0],"sabine_south":[5.0,3.0,3.0,3.0,5.4,6.0,5.9,8.0,10.0,10.0,9.7,8.0],"sabine_pass":[5.0,3.0,3.0,3.0,5.4,6.0,5.9,8.0,10.0,10.0,9.7,8.0]},"ntuMonth":{"bolivar_east":[31,24,30,24,24,22,28,20,15,17,16,16],"lower_gb":[18,16,17,20,22,19,24,19,16,15,18,18],"upper_gb":[32,25,38,30,24,32,27,20,20,14,20,22],"trinity":[24,29,37,36,28,30,26,27,16,16,23,20],"west_bay":[10,10,15,15,17,16,16,15,16,13,10,8],"san_luis":[8,10,12,17,15,16,16,16,14,14,8,12],"christmas":[16,19,22,24,21,22,27,22,18,18,14,17],"east_mat":[14,17,22,26,29,28,26,24,23,19,16,13],"mat_east":[15,19,24,24,27,28,30,25,23,19,18,13],"mat_west":[9,8,10,12,15,17,12,11,12,10,11,9],"tres_palacios":[13,19,26,36,42,36,46,34,24,21,18,17],"lavaca":[18,18,24,26,30,38,25,24,23,22,16,11],"espiritu_santo":[7,6,7,9,12,15,12,12,9,6,7,9],"san_antonio":[8,10,8,14,15,20,19,17,11,9,10,9],"guadalupe":[14,22,33,37,36,40,44,33,24,21,18,14],"mesquite":[8,10,10,15,11,18,23,23,13,14,12,10],"sabine_north":[22,29,30,26,23,20,22,19,13,13,14,20],"sabine_south":[22,29,30,26,23,20,22,19,13,13,14,20],"sabine_pass":[22,29,30,26,23,20,22,19,13,13,14,20]},"sal":{"R0":{"trout":[[2.0,0.62],[5.0,0.75],[8.0,0.88],[10.0,0.95],[12.0,1.0],[15.0,1.02],[20.0,0.96],[25.0,0.9],[30.0,0.94]],"redfish":[[2.0,0.84],[5.0,0.92],[8.0,0.98],[10.0,1.01],[12.0,1.02],[15.0,1.02],[20.0,0.96],[25.0,0.92],[30.0,0.93]],"drum":[[2.0,0.66],[5.0,0.79],[8.0,0.92],[10.0,0.99],[12.0,1.03],[15.0,1.03],[20.0,0.94],[25.0,0.87],[30.0,0.9]],"flounder":[[2.0,0.91],[5.0,0.89],[8.0,0.88],[10.0,0.89],[12.0,0.91],[15.0,0.95],[20.0,1.09],[25.0,1.25],[30.0,1.43]]},"R1":{"trout":[[2.0,0.49],[5.0,0.6],[8.0,0.71],[10.0,0.78],[12.0,0.85],[15.0,0.94],[20.0,1.0],[25.0,0.95],[30.0,0.82],[35.0,0.64]],"redfish":[[2.0,1.17],[5.0,1.14],[8.0,1.12],[10.0,1.1],[12.0,1.09],[15.0,1.06],[20.0,1.01],[25.0,0.98],[30.0,0.97],[35.0,1.0]],"drum":[[2.0,0.77],[5.0,0.88],[8.0,0.99],[10.0,1.05],[12.0,1.1],[15.0,1.11],[20.0,1.03],[25.0,0.94],[30.0,0.96],[35.0,1.1]],"flounder":[[2.0,0.6],[5.0,0.69],[8.0,0.79],[10.0,0.85],[12.0,0.9],[15.0,0.96],[20.0,1.0],[25.0,1.0],[30.0,1.01],[35.0,1.06]],"sheepshead":[[2.0,0.65],[5.0,0.73],[8.0,0.82],[10.0,0.87],[12.0,0.92],[15.0,0.97],[20.0,1.0],[25.0,0.97],[30.0,0.91],[35.0,0.83]]},"R2":{"trout":[[2.0,0.79],[5.0,0.91],[8.0,1.01],[10.0,1.04],[12.0,1.05],[15.0,1.05],[20.0,1.14]],"redfish":[[2.0,0.92],[5.0,0.96],[8.0,1.01],[10.0,1.04],[12.0,1.07],[15.0,1.1],[20.0,1.11]],"drum":[[2.0,0.65],[5.0,0.84],[8.0,1.02],[10.0,1.11],[12.0,1.17],[15.0,1.18],[20.0,1.1]],"sheepshead":[[2.0,1.21],[5.0,1.08],[8.0,0.99],[10.0,0.94],[12.0,0.91],[15.0,0.89],[20.0,0.94]]}},"clarNtu":[4,20,60,100],"clar":{"R0":{"trout":[0.89,1.0,0.86,0.76],"drum":[1.2,0.96,0.8,0.74]},"R1":{"trout":[0.98,1.0,0.9,0.83],"redfish":[1.15,0.99,0.98,1.02],"drum":[1.21,0.99,0.92,0.93],"sheepshead":[1.09,0.99,0.82,0.73]},"R2":{"redfish":[1.07,0.98,0.87,0.83],"drum":[1.27,0.97,0.85,0.8]}}};
+  // S18-DATA-END
+  const S18_SPECIES = { trout: 'trout', redfish: 'redfish', drum: 'black drum', flounder: 'flounder', sheepshead: 'sheepshead' };
+  const S18_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function interp(pts, xv) {
+    if (xv <= pts[0][0]) return pts[0][1];
+    for (let i = 1; i < pts.length; i++) if (xv <= pts[i][0]) { const [a, va] = pts[i - 1], [b, vb] = pts[i]; return va + (vb - va) * (xv - a) / (b - a); }
+    return pts[pts.length - 1][1];
+  }
+  // Salinity for a zone and month: a live reading (c.salinityPpt) when the collector has one, else the TPWD normal.
+  function s18Salinity(c) {
+    if (c.salinityPpt != null) return { ppt: c.salinityPpt, live: true };
+    const row = c.zone && S18.salMonth[c.zone];
+    return row && c.month ? { ppt: row[c.month - 1], live: false } : null;
+  }
+  // Salinity multiplier on species fit (S3-S5, S7, R2 replaced by fitted curves). Clamped 0.6-1.25; under 3% ignored.
+  function s18SalinityRule(species, c) {
+    const reg = c.zone && S18.zoneRegion[c.zone], curve = reg && S18.sal[reg] && S18.sal[reg][species], s = s18Salinity(c);
+    if (!curve || !s || s.ppt == null) return null;
+    const m = Math.min(1.25, Math.max(0.6, interp(curve, s.ppt)));
+    if (Math.abs(m - 1) < 0.03) return null;
+    const pct = Math.round(Math.abs(m - 1) * 100), name = S18_SPECIES[species];
+    const src = s.live ? `Salinity here is ${s.ppt.toFixed(0)} ppt` : `${S18_MONTHS[c.month - 1]} salinity here is usually about ${Math.round(s.ppt)} ppt`;
+    return { mult: m, why: `${src}: TPWD nets catch ${pct}% ${m < 1 ? 'fewer' : 'more'} ${name} in water like that than in typical water for this bay.` };
+  }
+  // Clarity (S12/S13/R17): zone-month normal NTU, stirred up by onshore wind over soft bottom (x5 at full wind on mud;
+  // a pick, to be tuned against the forecast-check and catch log), scored on the species' fitted curve relative to its
+  // best water. null = zone outside the fitted regions (old claritySens formula); 1 = no measured clarity effect.
+  function s18Clarity(species, c, dirt, soft, x) {
+    const reg = c.zone && S18.zoneRegion[c.zone], row = c.zone && S18.ntuMonth[c.zone];
+    if (!reg || !row || !c.month) return null;
+    const ntu = row[c.month - 1] * (1 + 4 * dirt * soft);
+    x.ntu = Math.round(ntu);
+    const v = S18.clar[reg] && S18.clar[reg][species];
+    if (!v) return 1;
+    const pts = S18.clarNtu.map((n, i) => [Math.log(n), v[i]]);
+    const m = interp(pts, Math.log(Math.max(1, ntu)));
+    x.clarityMult = m;
+    return clamp(m / Math.max(...v));
+  }
   // Enclosed water: no more than 1.5 mi of open water in any direction (back lakes, coves). A pick, not sourced.
   function enclosed(spot) { return Array.isArray(spot.fetchByDir) && spot.fetchByDir.length === 16 && Math.max(...spot.fetchByDir) <= 1.5; }
   // R8 low water: 15+ mph north wind a day or more after the front. Stands in for "2+ days of north wind" until wind
@@ -506,7 +554,8 @@
     // clarity
     const dirt = onshore * clamp(c.windMph / 18);
     const soft = spot.bottom === 'mud' ? 1 : spot.bottom === 'sand' || spot.bottom === 'mixed' ? 0.7 : 0.3;
-    f.clarity = clamp(1 - 0.7 * sp.claritySens * dirt * soft);
+    const s18c = s18Clarity((cfg && cfg.species) || 'redfish', c, dirt, soft, x);
+    f.clarity = s18c != null ? s18c : clamp(1 - 0.7 * sp.claritySens * dirt * soft);
 
     // species fit: feature type plus bottom, for the chosen species
     const spKey = (cfg && cfg.species) || 'redfish';
@@ -596,6 +645,8 @@
     // P2 season
     const row = (SEASON[species] || []).find((r) => r.months.indexOf(mo) >= 0);
     if (row && row.mult[type]) add('species', row.mult[type], row.why);
+    const sal = s18SalinityRule(species, c);
+    if (sal) add('species', sal.mult, sal.why);
     if (species === 'trout') {
       // Q1 dusk spawn window, Apr-Sep: deep channel edges and deep grass-bed edges.
       if (mo >= 4 && mo <= 9 && c.duskOverlap && ((type === 'cut' && deep >= 6) || (type === 'flat_edge' && spot.bottom === 'grass' && deep >= 4))) add('species', 1.15, 'Dusk spawn window: trout gather on deep channel and grass-bed edges from an hour before sunset.');
@@ -788,7 +839,12 @@
     if (f.depth >= 0.75) out.push({ k: 'depth', t: `${spot.depthDeepFt} ft on the deep side next to ${spot.depthShallowFt} ft shallows, a good fit for ${Math.round(c.waterF)}°F water.` });
     else if (f.depth < 0.4) out.push({ k: 'depth', t: `Depth is a poor match for ${Math.round(c.waterF)}°F water (model prefers about ${x.target} ft on the deep side).`, neg: true });
     if (c.waterF < 64 && f.thermal >= 0.55) out.push({ k: 'thermal', t: `Dark ${spot.bottom} bottom in shallow water warms first in the sun.` });
-    if (f.clarity < 0.55) out.push({ k: 'clarity', t: `Onshore wind will stain the water over ${spot.bottom}.`, neg: true });
+    if (x.ntu != null) {
+      const state = x.ntu < 10 ? 'clear' : x.ntu < 35 ? 'normal' : x.ntu < 80 ? 'stained' : 'muddy';
+      const name = S18_SPECIES[(cfg && cfg.species) || 'redfish'];
+      if (f.clarity < 0.85) out.push({ k: 'clarity', t: `Water likely ${state} here (about ${x.ntu} NTU): TPWD nets catch fewer ${name} in water this ${x.ntu < 15 ? 'clear' : 'dirty'}.`, neg: true });
+      else if (x.clarityMult >= 1.1) out.push({ k: 'clarity', t: `Water likely ${state} here (about ${x.ntu} NTU): TPWD nets catch more ${name} in water like that.` });
+    } else if (f.clarity < 0.55) out.push({ k: 'clarity', t: `Onshore wind will stain the water over ${spot.bottom}.`, neg: true });
     const ph = { pre: 'Pre-front feeding window.', post: 'Right after a front: fish tend to hold deep and sheltered.', warming: 'Warming trend after a front: shallow edges next to deep water.', stable: 'Stable pattern; edges and flats are fair game.' }[c.phase];
     if (f.front >= 0.8 || f.front <= 0.4) out.push({ k: 'front', t: ph, neg: f.front <= 0.4 });
     if (f.access != null && f.access < 0.4) out.push({ k: 'access', t: `Long run (${spot.launch.miles} mi from ${spot.launch.name}).`, neg: true });
