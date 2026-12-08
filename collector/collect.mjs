@@ -13,7 +13,7 @@ const P = createRequire(import.meta.url)('../site/js/engine.js');
 import {
   flowStats, currentEvents, dailyMeans, flounderRunStart,
   localDate, localMidnightMs, nearestStations, milesBetween, nwsToHourly, coopsHilo, projectWater, round1, round2, parseRamps,
-  waterLevelOffset, pressureToHourly, openMeteoRows, pickSpotGauges, frontLines, applyTideOffset, localStampToH
+  waterLevelOffset, pressureToHourly, openMeteoRows, pickSpotGauges, crossesLand, frontLines, applyTideOffset, localStampToH
 } from './lib.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -318,6 +318,9 @@ async function main() {
     // Enclosed = the engine's back-lake test: open water under 1.5 mi in all 16 directions.
     const enclosed = (sp) => { const f = P.fetchByDir(sp.lat, sp.lng, lines, 15); return f.length === 16 && Math.max(...f) <= 1.5; };
     const picks = pickSpotGauges(spots, zoneGauge, tideStations, { maxMi: tg.maxMi ?? 8, exclude: tg.exclude || [], lines, enclosed: lines ? enclosed : null });
+    // Check print: every spot within 3 mi of the Clear Lake gauge (DJ's example) and where its line to the gauge hits land.
+    const cl = tideStations.find((s) => String(s.id) === '8770933');
+    if (cl && lines) for (const sp of spots) { const mi = milesBetween([sp.lat, sp.lng], [cl.lat, cl.lng]); if (mi <= 3) { const x = crossesLand([sp.lat, sp.lng], [cl.lat, cl.lng], lines, { detail: true }); console.log(`  clear-lake check: ${sp.id} ${round1(mi)} mi -> ${picks[sp.id] ? picks[sp.id].id + (picks[sp.id].backWater ? ' (back water)' : '') : 'zone gauge'}; line ${x ? 'hits land ' + x.atMi + ' of ' + x.ofMi + ' mi at ' + x.lat.toFixed(4) + ',' + x.lng.toFixed(4) : 'clear'}`); } }
     const fadeH = config.tideOffset && Number.isFinite(config.tideOffset.fadeHours) ? config.tideOffset.fadeHours : 48;
     const raw = {};
     for (const gid of [...new Set(Object.values(picks).filter((p) => p.id !== p.zoneId).map((p) => p.id))]) {

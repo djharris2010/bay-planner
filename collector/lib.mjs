@@ -590,7 +590,7 @@ export function linesNear(lines, lat, lng, mi = 0.25, maxParts = 3, maxPts = 30)
  * spots: [{id, area, lat, lng}]; zoneGauge: {area: stationId}; stations: CO-OPS tidepredictions [{id, name, lat, lng}];
  * lines: shoreline polylines [[lat, lng], ...]. Returns {spotId: {id, name, miles, zoneId, zoneMiles, backWater}} for
  * spots whose gauge differs from their zone's or that are backWater. */
-export function crossesLand(a, b, lines, { skipAMi = 0.05, skipBMi = 0.2 } = {}) {
+export function crossesLand(a, b, lines, { skipAMi = 0.05, skipBMi = 0.5, detail = false } = {}) {
   const lat0 = (a[0] + b[0]) / 2, kx = 69.17 * Math.cos((lat0 * Math.PI) / 180), ky = 69.05;
   const P = (p) => [(p[1] - a[1]) * kx, (p[0] - a[0]) * ky];
   const [bx, by] = P(b), len = Math.hypot(bx, by);
@@ -608,8 +608,9 @@ export function crossesLand(a, b, lines, { skipAMi = 0.05, skipBMi = 0.2 } = {})
       const t = (cx * (dy - cy) - cy * (dx - cx)) / den, u = (cx * by - cy * bx) / den;
       if (t < 0 || t > 1 || u < 0 || u > 1) continue;
       const along = t * len;
-      if (along < skipAMi || along > len - skipBMi) continue; // pin sits just off the bank; gauges sit on piers at the shore
-      return true;
+      // pin sits just off the bank; gauges sit on piers, in marinas or up short canals off the water they measure
+      if (along < skipAMi || along > len - skipBMi) continue;
+      return detail ? { atMi: Math.round(along * 100) / 100, ofMi: Math.round(len * 100) / 100, lat: a[0] + (b[0] - a[0]) * t, lng: a[1] + (b[1] - a[1]) * t } : true;
     }
   }
   return false;
