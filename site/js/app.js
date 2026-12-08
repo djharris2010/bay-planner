@@ -1062,6 +1062,7 @@
     if (key) BASES.esri = { name: 'Aerial (Esri World Imagery)', url: 'https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token=' + encodeURIComponent(key), opts: { maxZoom: 19, referrerPolicy: 'no-referrer-when-downgrade', attribution: 'Imagery: <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>, Maxar, Earthstar Geographics' } };
     MAP = L.map('map', { zoomControl: false, tap: true }); window.__bpMap = MAP; // for the CI smoke check
     L.control.zoom({ position: 'bottomleft' }).addTo(MAP);
+    addLocate();
     var base = {};
     Object.keys(BASES).forEach(function (k) { var b = BASES[k]; base[b.name] = b.wms ? L.tileLayer.wms(b.url, b.opts) : L.tileLayer(b.url, b.opts); });
     var pick = readLS(LS.base, key ? 'esri' : (CONFIG.map && CONFIG.map.defaultBase) || 'chart');
@@ -1351,6 +1352,46 @@
         openCatchForm({ lat: p.coords.latitude, lng: p.coords.longitude });
       }, function (er) { msg.textContent = 'Could not get your location (' + er.message + '). Tap the map instead.'; }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
     });
+  }
+  // My location (DJ, Dec 8): a button under the zoom buttons. Off on every page load. A tap turns on a blue dot that
+  // follows the phone while the page is open; a second tap turns it off. It never moves or zooms the map, draws no
+  // heading and keeps no track. The watch stops while the page is in the background and nothing is saved or sent.
+  var LOC = { on: false, id: null, dot: null, ring: null, btn: null };
+  function locDraw(p) {
+    if (!LOC.on || !MAP) return;
+    var ll = [p.coords.latitude, p.coords.longitude], acc = Math.min(p.coords.accuracy || 0, 2000);
+    if (!LOC.dot) {
+      if (!MAP.getPane('me')) { MAP.createPane('me'); MAP.getPane('me').style.zIndex = 450; MAP.getPane('me').style.pointerEvents = 'none'; }
+      LOC.ring = L.circle(ll, { pane: 'me', radius: acc, stroke: false, fillColor: '#2f8bff', fillOpacity: 0.15, interactive: false }).addTo(MAP);
+      LOC.dot = L.circleMarker(ll, { pane: 'me', radius: 7, color: '#fff', weight: 2.5, fillColor: '#2f8bff', fillOpacity: 1, interactive: false, className: 'me-dot' }).addTo(MAP);
+    } else { LOC.ring.setLatLng(ll).setRadius(acc); LOC.dot.setLatLng(ll); }
+    locState('on');
+  }
+  function locState(st) { if (LOC.btn) { LOC.btn.dataset.state = st; LOC.btn.setAttribute('aria-pressed', LOC.on ? 'true' : 'false'); } }
+  function locWatch() {
+    if (LOC.id != null || !LOC.on) return;
+    LOC.id = navigator.geolocation.watchPosition(locDraw, function (er) { if (er && er.code === 1) { locOff(); locState('denied'); } }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
+  }
+  function locUnwatch() { if (LOC.id != null) { navigator.geolocation.clearWatch(LOC.id); LOC.id = null; } }
+  function locOff() {
+    LOC.on = false; locUnwatch();
+    if (LOC.dot) { MAP.removeLayer(LOC.dot); MAP.removeLayer(LOC.ring); LOC.dot = LOC.ring = null; }
+    locState('off');
+  }
+  function addLocate() {
+    if (!navigator.geolocation) return;
+    var c = L.control({ position: 'bottomleft' });
+    c.onAdd = function () {
+      var d = L.DomUtil.create('div', 'leaflet-bar locate'), b = L.DomUtil.create('button', '', d);
+      b.type = 'button'; b.id = 'locate'; b.setAttribute('aria-label', 'My location'); b.dataset.state = 'off'; b.setAttribute('aria-pressed', 'false');
+      b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+      L.DomEvent.disableClickPropagation(d);
+      b.addEventListener('click', function () { if (LOC.on) { locOff(); return; } LOC.on = true; locState('wait'); locWatch(); });
+      LOC.btn = b; return d;
+    };
+    c.addTo(MAP);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) locUnwatch(); else locWatch(); });
+    window.__bpLoc = LOC; // for tests
   }
   // Step 2: the catch form at a pin. A spot (suggested or yours) logs against that spot; a bare map pin logs against the
   // spot within 0.15 mi if there is one, else against the pin itself (weather and tide saved, no score).

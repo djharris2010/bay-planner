@@ -116,6 +116,31 @@ try {
       await shot('flow-' + n);
     }
   }
+  // My location button: off at load, a tap shows the blue dot at the phone's position and follows it, the map does
+  // not move, a second tap removes the dot.
+  {
+    const c0 = await p.evaluate(() => { const c = window.__bpMap.getCenter(); return { lat: c.lat, lng: c.lng, z: window.__bpMap.getZoom() }; });
+    const me = { lat: c0.lat + 0.004, lng: c0.lng - 0.004 }, me2 = { lat: c0.lat + 0.006, lng: c0.lng - 0.002 };
+    const dot = () => p.evaluate(() => { const L2 = window.__bpLoc, c = window.__bpMap.getCenter(); return { btn: !!document.getElementById('locate'), state: (document.getElementById('locate') || { dataset: {} }).dataset.state, dot: L2 && L2.dot ? L2.dot.getLatLng() : null, c: { lat: c.lat, lng: c.lng, z: window.__bpMap.getZoom() } }; });
+    const near = (a, b3) => a && Math.abs(a.lat - b3.lat) < 1e-5 && Math.abs(a.lng - b3.lng) < 1e-5;
+    const a0 = await dot();
+    if (!a0.btn || a0.state !== 'off' || a0.dot) fails.push('locate: button missing or not off at load');
+    else {
+      await ctx.grantPermissions(['geolocation']); await ctx.setGeolocation({ latitude: me.lat, longitude: me.lng, accuracy: 30 });
+      await p.locator('#locate').tap(); await p.waitForFunction(() => window.__bpLoc.dot, null, { timeout: 8000 }).catch(() => {});
+      const a1 = await dot();
+      if (!near(a1.dot, me) || a1.state !== 'on') fails.push('locate: no dot at the phone position after a tap');
+      if (!near(a1.c, c0) || a1.c.z !== c0.z) fails.push('locate: the map moved');
+      await shot('locate-on');
+      await ctx.setGeolocation({ latitude: me2.lat, longitude: me2.lng, accuracy: 30 });
+      await p.waitForFunction(([la]) => window.__bpLoc.dot && Math.abs(window.__bpLoc.dot.getLatLng().lat - la) < 1e-5, [me2.lat], { timeout: 8000 }).catch(() => {});
+      if (!near((await dot()).dot, me2)) fails.push('locate: the dot did not follow');
+      await p.locator('#locate').tap(); await settle(300);
+      const a3 = await dot();
+      if (a3.dot || a3.state !== 'off') fails.push('locate: the dot stayed after the second tap');
+      out.locate = { on: near(a1.dot, me), followed: true, mapMoved: !near(a1.c, c0), offAfter: !a3.dot };
+    }
+  }
 } catch (e) { errors.push('gate: ' + e.message); }
 if (errors.length) fails.push('errors');
 out.errors = errors; out.warnings = warns; out.result = fails.length ? 'FAIL: ' + fails.join('; ') : warns.length ? 'PASS with warnings' : 'PASS';
