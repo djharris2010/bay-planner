@@ -381,9 +381,11 @@
     $('summary').innerHTML =
       (s.tide ? tideTag(s.tide, false) : '') + waterLevelLine(a) + riverLine(state.zone) + currentLine(state.zone) +
       (turns ? '<span class="notice num">Tides (' + esc(t ? t.stationName : '') + ', ft MLLW' + offNote + '): ' + turns + '</span>' : '<span class="notice">Tide not loaded for this zone, so tide is left out of the score.</span>') +
-      skyLine(z, c) + frontLine(a, b) + gigLine(a, z) + baitLine() +
-      '<span class="notice">' + esc(P.SPECIES[cfg.species === 'both' ? ORDER[0] : cfg.species].caveat) + '</span>' +
-      '<span class="notice">Go/stay: the <a href="https://forecast.weather.gov/shmrn.php?mz=' + z.marineZone.toLowerCase() + '" target="_blank" rel="noopener">NWS marine forecast ' + esc(z.marineZone) + '</a> wins over this page.</span>';
+      skyLine(z, c) + frontLine(a, b) + gigLine(a, z);
+    // Bottom of the page (DJ, Dec 8): what the NWS forecasters wrote about fronts sits under a closed "Notes" line.
+    // No fixed text on the page (DJ: "if it's stagnant text, it needs to go"): the bait, species and go/stay
+    // paragraphs are no longer shown. Labels, units and live data stay.
+    if ($('notesbody')) { var afdH = afdBlock(a); $('notesbody').innerHTML = afdH; $('notes').hidden = !afdH; }
     $('water').value = c && c.waterF != null ? Math.round(c.waterF) : '';
     $('waterlbl').textContent = 'Water temp (F), ' + z.name;
   }
@@ -433,25 +435,24 @@
     var g = P.gigNight(hrs, m.illum, off); if (!g) return '';
     var why = [(g.dark ? '' : 'moon ') + Math.round(g.illum * 100) + '% lit', (g.calm ? '' : 'wind ') + Math.round(g.windMph) + ' mph'];
     if (g.level != null) why.push(g.level ? 'water near the table' : 'water running high');
-    return '<span class="notice"><b>Gig night 20-23:</b> ' + (g.ok ? 'good, dark and calm' : 'poor') + ' (' + why.join(', ') + '). Flounder are easiest to see on dark, calm nights with the water not blown in.' +
+    return '<span class="notice"><b>Gig night 20-23:</b> ' + (g.ok ? 'good, dark and calm' : 'poor') + ' (' + why.join(', ') + ').' +
       (function () { var d = new Date(dayMs(state.day)); return P.seasonNote('flounder', d.getUTCMonth() + 1, d.getUTCDate(), state.zone) ? (/^sabine_/.test(state.zone || '') ? ' Closed season on at least one side of the state line (Louisiana Oct 15 to Nov 30, Texas Nov 1 to Dec 14).' : ' Closed season: none can be kept, so no gigging.') : ''; })() + '</span>';
   }
-  function baitLine() {
-    if (!DATA.startDate) return '';
-    var d = new Date(dayMs(state.day)), notes = P.baitNote(d.getUTCMonth() + 1, d.getUTCDate(), state.zone);
-    return notes.length ? '<span class="notice"><b>Bait:</b> ' + esc(notes.join(' ')) + '</span>' : '';
-  }
-  // Front check: the computed front (wind shift + temperature drop), the pressure jump behind it, and what the NWS forecasters wrote.
+  // Front check: the computed front (wind shift + temperature drop) and the pressure jump behind it. What the NWS
+  // forecasters wrote (afdBlock) goes in the Notes at the bottom of the page.
   function frontLine(a, b) {
     var day = state.day, out = '';
     var fs = b.fronts.filter(function (h) { return h >= day * 24 - 12 && h < day * 24 + 36; });
     var checks = P.frontChecks(a.hourly || [], fs, a.past || []);
     checks.forEach(function (k) {
       var d = Math.floor(k.h / 24), dd = dayDate(d);
-      out += '<span class="front-tag">Front ~' + dd.label + ' ' + fmtH(k.h) + '</span><span class="notice">Computed from the wind shift and temperature drop. ' +
+      out += '<span class="front-tag">Front ~' + dd.label + ' ' + fmtH(k.h) + '</span><span class="notice">' +
         (k.confirmed == null ? 'No pressure data to check it.' : k.confirmed ? 'Pressure jumps ' + (k.riseHpa * 0.02953).toFixed(2) + ' inHg behind it, which backs it up.' : 'Pressure only moves ' + (k.riseHpa * 0.02953).toFixed(2) + ' inHg, so it may be weak.') + '</span>';
     });
-    var off = a.sources && a.sources.forecast && a.sources.forecast.office, afd = DATA.afd && off && DATA.afd[off];
+    return out;
+  }
+  function afdBlock(a) {
+    var out = '', off = a.sources && a.sources.forecast && a.sources.forecast.office, afd = DATA.afd && off && DATA.afd[off];
     if (afd) {
       out += '<details class="afd"><summary>NWS forecasters on fronts (' + esc(afd.office) + ', ' + esc(hhmm(afd.issued)) + ')</summary>' +
         (afd.lines.length ? '<ul>' + afd.lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' : '<p class="notice">No mention of a front in the latest discussion.</p>') +
@@ -815,7 +816,7 @@
     }
     if (!list.length) {
       var sp = cfg.species === 'both' ? null : P.SPECIES[cfg.species];
-      $('spots').innerHTML = '<p class="empty">No spots in this map view' + (sp ? ' fit ' + esc(sp.label.toLowerCase()) + '. Suggested spots come from mapped reefs, grass, channel edges, drain mouths and passes' : '') + '. Zoom out, pan, or pick another species.</p>';
+      $('spots').innerHTML = '<p class="empty">No spots in this map view' + (sp ? ' fit ' + esc(sp.label.toLowerCase()) + '. Spots come from mapped reefs, grass, channel edges, drain mouths and passes' : '') + '. Zoom out, pan, or pick another species.</p>';
       return;
     }
     $('spots').innerHTML = list.slice(0, TOP_N).map(function (r, i) {
@@ -832,9 +833,9 @@
         '<span><h3>' + esc(s.name) + '</h3><span class="meta">' + (cfg.species === 'both' ? '<b>' + P.SPECIES[r.species].label + '</b> &middot; ' : '') + esc(zoneById[s.area].name) + ' &middot; ' + P.TYPE_LABEL[s.type] + ' &middot; ' + s.depthShallowFt + '-' + s.depthDeepFt + ' ft</span>' +
         (function () { var dt = new Date(dayMs(state.day)), sn = P.seasonNote(r.species, dt.getUTCMonth() + 1, dt.getUTCDate(), r.spot.area); return sn ? '<br><span class="meta season-tag">' + esc(sn) + '</span>' : ''; })() +
         (s.source === 'candidate' && s.depthNote ? (function () { var low = depthLowNote(s.area); return '<br><span class="meta depth-tag' + (s.depthMeasured && !low ? ' measured' : '') + '">Depth ' + esc(s.depthNote) + (s.depthSurvey && s.depthSurvey.uncM != null ? ' (&plusmn;' + (s.depthSurvey.uncM * 3.28084).toFixed(1) + ' ft)' : '') + (low ? '. Low confidence: ' + esc(low) : '') + '</span>'; })() : '') +
-        (s.source === 'candidate' ? '<br><span class="meta cand-tag">Suggested, unverified' + (open && s.basis ? ': ' + esc(s.basis) : '') + '</span>' +
+        (s.source === 'candidate' ? (open && s.basis ? '<br><span class="meta">Why here: ' + esc(s.basis) + '</span>' : '') +
           (open && s.sources ? '<br><span class="meta">Sources: ' + s.sources.map(function (x) { return esc(x.layer) + (x.date ? ' (' + esc(x.date) + ')' : ''); }).join('; ') + '</span>' : '') : '') +
-        (s.stations && s.stations.length > 1 ? '<br><span class="meta">Best side for this window: <b>' + esc(s.side || '') + ' edge</b> (' + s.stations.length + ' sides mapped; the pin moves when wind, water temp or front timing favors another side)</span>' : '') +
+        (s.stations && s.stations.length > 1 ? '<br><span class="meta">Best side for this window: <b>' + esc(s.side || '') + ' edge</b></span>' : '') +
         (nr ? '<br><span class="meta">Nearest public ramp: ' + esc(nr.ramp.name) + ' (' + nr.miles.toFixed(1) + ' mi straight line)</span>' : '') +
         (s.source === 'mine' && !(s.species && s.species.length) ? '<br><span class="alt">Species not set. Open this spot and tap Edit spot and species.</span>' : '') +
         (r.fits && r.fits.length > 1 && !(s.source === 'mine' && !(s.species && s.species.length)) ? '<br><span class="alt">' + (s.species && s.species.length ? 'Also holds ' : 'Also fits ') + r.fits.filter(function (k) { return k !== r.species; }).map(function (k) { return P.SPECIES[k].label.toLowerCase(); }).join(', ') + '.</span>' : '') + '</span>' +
@@ -886,7 +887,7 @@
       if (a.sources.waterTemp && a.sources.waterTemp.station === s.id) used.push('water temp');
       return '<tr><td class="mono">' + esc(s.id) + '</td><td>' + esc(s.name) + '</td><td class="num">' + s.miles + '</td><td>' + (s.tidePredictions ? (s.subordinate ? 'sub' : 'yes') : '') + '</td><td>' + (s.waterLevel ? 'yes' : '') + '</td><td>' + used.join(', ') + '</td></tr>';
     }).join('');
-    $('stations').innerHTML = rows ? '<div class="tbl"><table><thead><tr><th>ID</th><th>Station</th><th>mi</th><th>Tides</th><th>Gauge</th><th>Used</th></tr></thead><tbody>' + rows + '</tbody></table></div><p class="notice">Pin a station for this zone with <code>tideStation</code> / <code>waterTempStation</code> in config.json.</p>' : '';
+    $('stations').innerHTML = rows ? '<div class="tbl"><table><thead><tr><th>ID</th><th>Station</th><th>mi</th><th>Tides</th><th>Gauge</th><th>Used</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '';
   }
 
   function catchId(e) { return e.id || ((e.at || '') + '|' + (e.spotId || '')); }
@@ -916,7 +917,8 @@
   }
   // Rule names saved on catches: wind-blown (8-15 mph, side the wind blows onto), windward-reef (reef face into the
   // wind, lee face dim backup), sheltered (above 15 mph), tide (drain mouths; passes/narrows name no compass side),
-  // patch-side (light wind, the reef/grass side the score picked).
+  // patch-side (the reef/grass side the score picked). Since the 8-15 mph wind side was retired (DJ, Dec 8), new
+  // catches no longer get wind-blown or windward-reef; passes and narrows with a saved flow direction name a side.
   function sideRule(sd) { return sd.tide ? 'tide' : sd.sheltered ? 'sheltered' : sd.windward ? 'windward-reef' : sd.patch ? 'patch-side' : 'wind-blown'; }
   function sideRecord(sd, fished) {
     var o = { sideRule: sideRule(sd), sideSuggested: sd.deg != null ? P.dirName(sd.deg) : null, sideSuggestedDeg: sd.deg != null ? Math.round(sd.deg) : null,
@@ -1105,7 +1107,7 @@
     MAP.createPane('heatPane'); MAP.getPane('heatPane').style.zIndex = 390; 
     LAY.heat = L.layerGroup().addTo(MAP);
     var menu = {}; Object.keys(BASES).forEach(function (k) { if (k !== 'aerial') menu[BASES[k].name] = base[BASES[k].name]; });
-    var ctrl = L.control.layers(menu, { 'Heat zones': LAY.heat, 'Your spots': LAY.spots, 'Suggested spots': LAY.cands, 'Public ramps': LAY.ramps, 'NOAA stations': LAY.stations, 'Zone labels': LAY.zones }, { collapsed: true, position: 'topright' }).addTo(MAP);
+    var ctrl = L.control.layers(menu, { 'Heat zones': LAY.heat, 'Your spots': LAY.spots, 'Spots': LAY.cands, 'Public ramps': LAY.ramps, 'NOAA stations': LAY.stations, 'Zone labels': LAY.zones }, { collapsed: true, position: 'topright' }).addTo(MAP);
     addReefs(ctrl);
     addSatellite(ctrl);
     addBottom(ctrl);
@@ -1171,10 +1173,11 @@
   }
   var DIRS = { N: 0, NNE: 22.5, NE: 45, ENE: 67.5, E: 90, ESE: 112.5, SE: 135, SSE: 157.5, S: 180, SSW: 202.5, SW: 225, WSW: 247.5, W: 270, WNW: 292.5, NW: 315, NNW: 337.5 };
   // Which side of a spot to fish, in the same order the score weighs things (DJ, Dec 8: "fix the conflicts"):
-  // 1) drain mouths and cuts while the tide is moving: the tide side, because the score gives the tide full weight there
-  //    (engine tideWeight). Falling: the open-water side, where the current carries bait out. Rising: the inside.
-  // 2) wind over 15 mph: the sheltered (upwind) side. 3) wind 8-15 mph: the wind-blown edge, the side the wind blows
-  //    onto (DJ's rule, not yet proven in the net data). 4) lighter wind: the patch's best-scoring side.
+  // 1) drain mouths, passes and narrows while the tide is moving: the tide side, because the score gives the tide full
+  //    weight there (engine tideWeight). Falling: the out end, where the current carries bait out. Rising: the inside.
+  // 2) wind over 15 mph: the sheltered (upwind) side (TPWD net data: less catch on exposed water in that much wind).
+  // 3) otherwise: the patch's best-scoring side when it has more than one; else no side, and the fish sits on the pin.
+  // The old 8-15 mph "wind-blown edge" side is retired (DJ, Dec 8): the net data showed no lift on wind-blown shores.
   // cAt: conditions for another time (a catch); r.spot is then already the station scored for that time.
   function fishSide(r, cAt) {
     var at = cAt ? r.spot : SHOWN[r.spot.id] || r.spot, c = cAt || condOf(r.spot) || {};
@@ -1185,28 +1188,27 @@
         ? 'Tide side: the open-water (' + P.dirName(tdeg) + ') side, where the falling tide carries bait out of the drain. The tide decides here, not the wind.'
         : 'Tide side: the inside (' + P.dirName(tdeg) + ') end, where the rising tide pushes bait in through the mouth. The tide decides here, not the wind.' };
     }
-    // Passes and narrows: the tide decides too, but the finder saves no flow direction for them (orientationDeg is only
-    // the most open water, which is the bay side at some passes and the Gulf side at others). So no side is claimed:
-    // the glow sits on the pin and the text says which end the current sets up. Dredged channel edges are not funnels;
-    // they follow the wind rules below like any bank.
-    if (/^cand-(pass|narrows)/.test(r.spot.id) && moving)
-      return { deg: null, tide: true, why: 'The tide decides here, not the wind: fish the down-current end, ' + (c.tideStage === 'falling' ? 'the side the falling tide runs out toward.' : 'the side the rising tide runs in toward.') };
-    if (c.windMph >= 8 && c.windFromDeg != null) {
+    // Passes and narrows: the finder saves flowOutDeg, the way the falling tide runs out (toward the Gulf by water).
+    // orientationDeg is NOT used: it is only the most open water (the bay side at some passes, the Gulf side at
+    // others). Where the finder could not tell (no flowOutDeg), no side is claimed and the fish sits on the pin.
+    // Dredged channel edges are not funnels; they follow the rules below like any bank.
+    if (/^cand-(pass|narrows)/.test(r.spot.id) && moving) {
+      var fo = r.spot.flowOutDeg;
+      if (fo == null) return { deg: null, tide: true, why: 'The tide decides here, not the wind: fish the down-current end, ' + (c.tideStage === 'falling' ? 'the side the falling tide runs out toward.' : 'the side the rising tide runs in toward.') };
+      var ebb = c.tideStage === 'falling', fdeg = ebb ? fo : (fo + 180) % 360;
+      return { deg: fdeg, tide: true, why: ebb
+        ? 'Tide side: the out (' + P.dirName(fdeg) + ') end, where the falling tide runs out toward the Gulf and carries bait with it. The tide decides here, not the wind.'
+        : 'Tide side: the inside (' + P.dirName(fdeg) + ') end, where the rising tide pushes bait in. The tide decides here, not the wind.' };
+    }
+    if (c.windMph > WIND_FLIP_MPH && c.windFromDeg != null) {
       var onto = (c.windFromDeg + 180) % 360;
       var w = Math.round(c.windMph), from = P.dirName(c.windFromDeg), to = P.dirName(onto), reef = r.spot.type === 'shell_edge';
-      // Above 15 mph the glow flips to the sheltered side (DJ, Dec 8): TPWD net data shows less catch on exposed water
-      // in that much wind, and no lift on wind-blown shores at 8-15 mph. So the 8-15 mph rule is labeled as DJ's rule.
-      if (c.windMph > WIND_FLIP_MPH) {
-        if (reef) return { deg: onto, dimDeg: c.windFromDeg, sheltered: true, why: 'Fish the lee (' + to + ') face: at ' + w + ' mph, TPWD net data shows less catch on exposed water. The windward (' + from + ') face is the backup.' };
-        return { deg: c.windFromDeg, sheltered: true, why: 'Fish the sheltered (' + from + ') side: at ' + w + ' mph, TPWD net data shows less catch on exposed water.' };
-      }
-      // Reefs (DJ, Dec 8, option C): the windward face glows bright and the lee face dim. Banks, drains and channels
-      // light the side the wind blows onto.
-      if (reef) return { deg: c.windFromDeg, dimDeg: onto, windward: true, why: 'Wind-blown edge: the windward (' + from + ') face first in this ' + w + ' mph wind, the lee (' + to + ') face as the backup. Your rule, not yet proven in the net data.' };
-      return { deg: onto, why: 'Wind-blown edge: the ' + to + ' side, where the ' + w + ' mph ' + from + ' wind blows onto. Your rule, not yet proven in the net data.' };
+      // Reefs: the lee face glows bright and the windward face dim, as the backup.
+      if (reef) return { deg: onto, dimDeg: c.windFromDeg, sheltered: true, why: 'Fish the lee (' + to + ') face: at ' + w + ' mph, TPWD net data shows less catch on exposed water. The windward (' + from + ') face is the backup.' };
+      return { deg: c.windFromDeg, sheltered: true, why: 'Fish the sheltered (' + from + ') side: at ' + w + ' mph, TPWD net data shows less catch on exposed water.' };
     }
     if (at.side && DIRS[at.side] != null && r.spot.stations && r.spot.stations.length > 1)
-      return { deg: DIRS[at.side], patch: true, why: 'Light wind: fish the ' + at.side + ' side, the best of this patch\'s sides for this window (tide ' + c.tideStage + ').' };
+      return { deg: DIRS[at.side], patch: true, why: 'Fish the ' + at.side + ' side, the best of this patch\'s sides for this window (tide ' + c.tideStage + ').' };
     return null;
   }
   var HOT = []; // hot results this render
@@ -1284,7 +1286,7 @@
     if (el.hidden) return;
     var w = Math.round(c.windMph), dir = c.windFromDeg != null ? P.dirName(c.windFromDeg) : '';
     el.innerHTML = '<div class="wb-top">' + (c.windFromDeg != null ? arrow(c.windFromDeg, 16) : '') + '<b>Wind ' + esc(dir) + ' ' + w + ' mph</b></div>' +
-      '<div class="wb-note">' + (w > WIND_FLIP_MPH ? 'Glow = sheltered side (over ' + WIND_FLIP_MPH + ' mph)' : w >= 8 ? 'Glow = wind-blown edge (your rule, not yet proven)' : 'Light wind: tide sets the glow') + '</div>' +
+      '<div class="wb-note">' + (w > WIND_FLIP_MPH ? 'Glow = sheltered side (over ' + WIND_FLIP_MPH + ' mph)' : 'Under ' + WIND_FLIP_MPH + ' mph: wind picks no side') + '</div>' +
       '<div class="wb-scale"><span class="wb-fish">' + FISH_SVG + '</span><span class="lg-grad"><b>' + heatMin() + '</b><i></i><b>90+</b></span></div>';
   }
 
@@ -1341,7 +1343,7 @@
   // Step 1 of "+ Log a catch": where did you fish?
   function openWhere() {
     var box = document.createElement('div');
-    box.innerHTML = '<p class="notice">Pin it once, then log the catch right there.</p><div class="choice">' +
+    box.innerHTML = '<div class="choice">' +
       '<button type="button" data-where="gps"><b>&#128205; Use my location</b><span>Pins where your phone is now.</span></button>' +
       '<button type="button" data-where="map"><b>Tap the map</b><span>Drop the pin where you fished.</span></button>' +
       '<button type="button" data-where="pick"><b>Pick a spot on the map</b><span>Tap a numbered pin.</span></button></div>' +

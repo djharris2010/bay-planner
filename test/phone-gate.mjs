@@ -99,6 +99,23 @@ try {
     await centerOn(+la, +ln, +z || 13);
     await p.evaluate(([la2, ln2]) => { window.__gateRing && window.__gateRing.remove(); window.__gateRing = L.circleMarker([la2, ln2], { radius: 22, color: '#ff2d95', weight: 4, fill: false }).addTo(window.__bpMap); }, [+la, +ln]);
     await shot('view-' + name); }
+  // GATE_FLOW="<id regex>" (CI runs it on the passes): each matching spot, with a ring on the pin and
+  // a line from it toward the out end (the dot), so the direction can be checked against the imagery.
+  if (process.env.GATE_FLOW) {
+    const all = await p.evaluate(() => fetch('data/candidates.json').then((r) => r.json()).then((j) => j.candidates || []));
+    const rx = new RegExp(process.env.GATE_FLOW); let n = 0;
+    for (const sp of all.filter((c) => rx.test(c.id))) {
+      await centerOn(sp.lat, sp.lng, 14);
+      await p.evaluate(([la, ln, deg]) => {
+        (window.__gateFlow || []).forEach((l) => l.remove()); window.__gateFlow = [L.circleMarker([la, ln], { radius: 16, color: '#ff2d95', weight: 4, fill: false }).addTo(window.__bpMap)];
+        if (deg == null) return;
+        const r = (deg * Math.PI) / 180, e = [la + (0.3 * Math.cos(r)) / 69.05, ln + (0.3 * Math.sin(r)) / (69.17 * Math.cos((la * Math.PI) / 180))];
+        window.__gateFlow.push(L.polyline([[la, ln], e], { color: '#ff2d95', weight: 5 }).addTo(window.__bpMap), L.circleMarker(e, { radius: 8, color: '#fff', weight: 2, fillColor: '#ff2d95', fillOpacity: 1 }).addTo(window.__bpMap));
+      }, [sp.lat, sp.lng, sp.flowOutDeg == null ? null : sp.flowOutDeg]);
+      console.log(`GATE_FLOW ${++n} ${sp.name} @${sp.lat},${sp.lng}: ${sp.flowOutDeg == null ? 'no side' : 'out ' + sp.flowOutDeg + ' deg'}`);
+      await shot('flow-' + n);
+    }
+  }
 } catch (e) { errors.push('gate: ' + e.message); }
 if (errors.length) fails.push('errors');
 out.errors = errors; out.warnings = warns; out.result = fails.length ? 'FAIL: ' + fails.join('; ') : warns.length ? 'PASS with warnings' : 'PASS';

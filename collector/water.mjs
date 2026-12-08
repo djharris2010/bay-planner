@@ -291,3 +291,176 @@ export function findNarrows(idx, opts = {}) {
   stats.found = kept.length;
   return { narrows: kept.map(({ p, ...c }) => c), stats };
 }
+
+// ---- Flow direction at passes and narrows (DJ, Dec 8) ----
+// Which way the falling tide runs out through a pass or narrows, so the map can light a tide side there the way it
+// does at drain mouths. orientationDeg can't say: it is only the most open water (the bay side at Brown Cedar Cut,
+// Matagorda Ship Channel and Sabine Pass). The falling tide runs toward the Gulf, so the out end is the end from which
+// the Gulf is nearer BY WATER. From the full-detail water outline:
+//   1. Gulf field, once per region: 1 km blocks whose center sees 15 mi of open water to the SE, S and SW (the finder's
+//      open-Gulf test) are Gulf. From their edge, a flood through the water on a 50 m grid (8 neighbors, a step only
+//      counts when no bank lies between the two cell centers) gives every bay cell its distance to the Gulf by water.
+//   2. At the pin: a fine flood (12 m grid, 0.5 mi by water) finds the way toward lower Gulf distance; the bearing
+//      from the pin to the point 0.25 mi down that way is the out direction. The inside end is the opposite way.
+//   3. No direction (null, and the map claims no side) when the water never reaches the Gulf on the outline, the pin
+//      already sits at the Gulf end, or no way out gains on the Gulf.
+// Returns { deg, why, gulfMi }. Judgment calls, not sourced: block and grid sizes, 0.5 and 0.25 mi.
+function rayIndex(idx) {
+  if (idx._ray) return idx._ray;
+  const lat0 = idx.segs.length ? idx.segs[0].a[0] : 29, kx = 111320 * Math.cos((lat0 * Math.PI) / 180), ky = 110540;
+  // Banks shared by two touching water polygons (a lake's mouth on the coastline) are not banks: drop them.
+  const key = (a, b) => { const f = (q) => q[0].toFixed(6) + ',' + q[1].toFixed(6), A = f(a), B = f(b); return A < B ? A + '|' + B : B + '|' + A; };
+  const count = new Map(); for (const s of idx.segs) { const k = key(s.a, s.b); count.set(k, (count.get(k) || 0) + 1); }
+  const G = 150, grid = new Map(), segs = [];
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  // A lake ring's edge with water on both sides is not a bank either: OSM closes a tidal lake's polygon with a line
+  // across its mouth, which would wall the lake off from the bay (The Narrows on West Bay read 19 mi from the Gulf).
+  // Water on the far side = inside another lake ring, or on the water side of a coastline within ~1 mi.
+  const wet = (la, ln) => { if (inLake(idx, la, ln)) return true; const c = nearest(idx, la, ln, ['coast']); return !!c && c.side > 0; };
+  let mouths = 0;
+  for (const s of idx.segs) {
+    if (count.get(key(s.a, s.b)) > 1) continue;
+    if (s.kind === 'lake' && s.ring >= 0) {
+      const ex = (s.b[1] - s.a[1]) * kx, ey = (s.b[0] - s.a[0]) * ky, L = Math.hypot(ex, ey);
+      if (L > 0) {
+        const my = (s.a[0] + s.b[0]) / 2, mx = (s.a[1] + s.b[1]) / 2, ox = (-ey / L) * 8, oy = (ex / L) * 8; // 8 m to each side
+        if (wet(my + oy / ky, mx + ox / kx) && wet(my - oy / ky, mx - ox / kx)) { mouths++; continue; }
+      }
+    }
+    const g = [s.a[1] * kx, s.a[0] * ky, s.b[1] * kx, s.b[0] * ky]; segs.push(g);
+    x0 = Math.min(x0, g[0], g[2]); x1 = Math.max(x1, g[0], g[2]); y0 = Math.min(y0, g[1], g[3]); y1 = Math.max(y1, g[1], g[3]);
+  }
+  segs.forEach((s, i) => {
+    const a0 = Math.floor(Math.min(s[0], s[2]) / G), a1 = Math.floor(Math.max(s[0], s[2]) / G), b0 = Math.floor(Math.min(s[1], s[3]) / G), b1 = Math.floor(Math.max(s[1], s[3]) / G);
+    for (let x = a0; x <= a1; x++) for (let y = b0; y <= b1; y++) { const k = x * 1000003 + y; let c = grid.get(k); if (!c) grid.set(k, (c = [])); c.push(i); }
+  });
+  // Distance from p along unit d to the first bank, or cap when none. Walks grid cells in order (DDA).
+  const cast = (p, d, cap) => {
+    let cx = Math.floor(p[0] / G), cy = Math.floor(p[1] / G);
+    const sx = d[0] > 0 ? 1 : -1, sy = d[1] > 0 ? 1 : -1;
+    const tdx = d[0] ? Math.abs(G / d[0]) : Infinity, tdy = d[1] ? Math.abs(G / d[1]) : Infinity;
+    let tmx = d[0] ? ((d[0] > 0 ? (cx + 1) * G - p[0] : p[0] - cx * G) / Math.abs(d[0])) : Infinity;
+    let tmy = d[1] ? ((d[1] > 0 ? (cy + 1) * G - p[1] : p[1] - cy * G) / Math.abs(d[1])) : Infinity;
+    let tCell = 0;
+    while (tCell <= cap) {
+      let best = Infinity;
+      for (const i of grid.get(cx * 1000003 + cy) || []) {
+        const s = segs[i], ex = s[2] - s[0], ey = s[3] - s[1], den = d[0] * ey - d[1] * ex;
+        if (Math.abs(den) < 1e-12) continue;
+        const wx = s[0] - p[0], wy = s[1] - p[1], t = (wx * ey - wy * ex) / den, u = (wx * d[1] - wy * d[0]) / den;
+        if (t > 1e-6 && u >= 0 && u <= 1 && t < best) best = t;
+      }
+      const tExit = Math.min(tmx, tmy);
+      if (best <= tExit + 1e-9) return Math.min(best, cap);
+      tCell = tExit;
+      if (tmx < tmy) { tmx += tdx; cx += sx; } else { tmy += tdy; cy += sy; }
+    }
+    return cap;
+  };
+  return (idx._ray = { kx, ky, cast, box: [x0, y0, x1, y1], mouths });
+}
+
+const N8 = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]]
+  .map(([x, y, l]) => ({ x, y, l, d: [x / l, y / l] }));
+// Smallest-first queue of [dist, ...] entries.
+function heap() {
+  const h = [];
+  return {
+    get size() { return h.length; },
+    push(e) { let i = h.length; h.push(e); while (i > 0) { const j = (i - 1) >> 1; if (h[j][0] <= e[0]) break; h[i] = h[j]; i = j; } h[i] = e; },
+    pop() {
+      const top = h[0], e = h.pop(), n = h.length;
+      if (n) { let i = 0; for (;;) { let j = 2 * i + 1; if (j >= n) break; if (j + 1 < n && h[j + 1][0] < h[j][0]) j++; if (h[j][0] >= e[0]) break; h[i] = h[j]; i = j; } h[i] = e; }
+      return top;
+    }
+  };
+}
+
+// Distance to the Gulf by water, meters, on a 50 m grid: { C, at(x, y) } (at -> meters or undefined), plus stats.
+export function gulfField(idx, opts = {}) {
+  if (idx._gulf) return idx._gulf;
+  const o = { blockM: 1000, cellM: 50, gulfM: 24000, maxCells: 6e6, ...opts };
+  const { cast, box } = rayIndex(idx), B = o.blockM, C = o.cellM, t0 = Date.now();
+  const dir = (deg) => [Math.sin((deg * Math.PI) / 180), Math.cos((deg * Math.PI) / 180)];
+  const SEA = [135, 180, 225].map(dir), LAND = [315, 0, 45].map(dir);
+  const bx0 = Math.floor(box[0] / B), bx1 = Math.floor(box[2] / B), by0 = Math.floor(box[1] / B), by1 = Math.floor(box[3] / B);
+  const gulfBlock = new Map(), bk = (i, j) => i * 100003 + j;
+  const isGulfBlock = (i, j) => {
+    if (i < bx0 || i > bx1 || j < by0 || j > by1) return false;
+    const k = bk(i, j); let v = gulfBlock.get(k);
+    if (v === undefined) {
+      const p = [(i + 0.5) * B, (j + 0.5) * B];
+      // Open Gulf: 15 mi clear to the SE, S and SW, and a shore somewhere to the north (not a hole in the data).
+      const sea = SEA.every((d) => cast(p, d, o.gulfM) >= o.gulfM - 1);
+      v = !sea ? 0 : LAND.some((d) => cast(p, d, 120000) < 119999) ? 1 : 2; // 2 = open water with no shore in the data: never walked
+      gulfBlock.set(k, v);
+    }
+    return v;
+  };
+  const dist = new Map(), ck = (i, j) => i * 1000003 + j, q = heap();
+  let seeds = 0; const edgeBlock = new Set();
+  for (let i = bx0; i <= bx1; i++) for (let j = by0; j <= by1; j++) {
+    if (isGulfBlock(i, j) !== 1) continue;
+    let edge = false; for (const n of N8) if (isGulfBlock(i + n.x, j + n.y) === 0 && i + n.x >= bx0 && i + n.x <= bx1 && j + n.y >= by0 && j + n.y <= by1) edge = true;
+    if (!edge) continue;
+    edgeBlock.add(bk(i, j));
+    const ci = Math.floor(((i + 0.5) * B) / C), cj = Math.floor(((j + 0.5) * B) / C);
+    dist.set(ck(ci, cj), 0); q.push([0, ci, cj]); seeds++;
+  }
+  const cx0 = Math.floor(box[0] / C), cx1 = Math.floor(box[2] / C), cy0 = Math.floor(box[1] / C), cy1 = Math.floor(box[3] / C);
+  let done = 0;
+  while (q.size && done < o.maxCells) {
+    const [d, i, j] = q.pop(); if (d > dist.get(ck(i, j))) continue; done++;
+    const p = [(i + 0.5) * C, (j + 0.5) * C];
+    for (const n of N8) {
+      const ni = i + n.x, nj = j + n.y; if (ni < cx0 || ni > cx1 || nj < cy0 || nj > cy1) continue;
+      const bi = Math.floor(((ni + 0.5) * C) / B), bj = Math.floor(((nj + 0.5) * C) / B), gb = isGulfBlock(bi, bj), inGulf = gb !== 0;
+      // Only the Gulf's edge blocks are walked (from their centers), never the open Gulf behind them.
+      if (gb === 2 || (inGulf && !edgeBlock.has(bk(bi, bj)))) continue;
+      const nd = d + n.l * C, k = ck(ni, nj), old = dist.get(k);
+      if (old !== undefined && old <= nd) continue;
+      if (cast(p, n.d, n.l * C + 0.01) < n.l * C) continue;
+      dist.set(k, nd); q.push([nd, ni, nj]);
+    }
+  }
+  const at = (x, y) => dist.get(ck(Math.floor(x / C), Math.floor(y / C)));
+  return (idx._gulf = { C, at, stats: { seeds, cells: dist.size, ms: Date.now() - t0, full: !q.size } });
+}
+
+export function flowOut(idx, lat, lng, opts = {}) {
+  const o = { localMi: 0.5, aimMi: 0.25, minRunM: 100, gulfEndM: 500, fineM: 12, maxFine: 60000, ...opts };
+  const { kx, ky, cast } = rayIndex(idx), F = gulfField(idx, o.field), MI = 1609.34, C = o.fineM;
+  const p0 = [lng * kx, lat * ky], ck = (i, j) => i * 1000003 + j;
+  // Fine flood from the pin through the water, remembering each cell's way back.
+  const seen = new Map([[ck(0, 0), { d: 0, x: p0[0], y: p0[1], from: null }]]), q = heap(); q.push([0, 0, 0]);
+  let n = 0, best = null, here = Infinity;
+  while (q.size && n < o.maxFine) {
+    const [d, i, j] = q.pop(), c = seen.get(ck(i, j)); if (d > c.d) continue; n++;
+    // The 50 m cell's value counts only when no bank lies between here and that cell's center.
+    let g = F.at(c.x, c.y);
+    if (g !== undefined) {
+      const mx = (Math.floor(c.x / F.C) + 0.5) * F.C - c.x, my = (Math.floor(c.y / F.C) + 0.5) * F.C - c.y, L = Math.hypot(mx, my);
+      if (L > 0.5 && cast([c.x, c.y], [mx / L, my / L], L + 0.01) < L) g = undefined; else g += L;
+    }
+    if (g !== undefined) {
+      if (d <= 60) here = Math.min(here, g + d);
+      const v = g + 0.9 * d; if (!best || v < best.v) best = { v, g, c };
+    }
+    if (d >= o.localMi * MI) continue;
+    for (const nb of N8) {
+      const k = ck(i + nb.x, j + nb.y), nd = d + nb.l * C, old = seen.get(k);
+      if ((old && old.d <= nd) || cast([c.x, c.y], nb.d, nb.l * C + 0.01) < nb.l * C) continue;
+      seen.set(k, { d: nd, x: c.x + nb.x * C, y: c.y + nb.y * C, from: c }); q.push([nd, i + nb.x, j + nb.y]);
+    }
+  }
+  const mi = (m) => Math.round((m / MI) * 100) / 100;
+  if (!best) return { deg: null, why: 'the water here does not reach the Gulf on the outline' };
+  const gulfM = isFinite(here) ? here : best.g + best.c.d;
+  // Within gulfEndM of the Gulf's edge the field only measures to a 1 km block's center, not a direction: no side.
+  if (gulfM < o.gulfEndM) return { deg: null, why: 'the pin is at the Gulf end already', gulfMi: mi(gulfM) };
+  // The way out has to gain on the Gulf: at least half of what was walked, over minRunM or more.
+  if (best.c.d < o.minRunM || gulfM - best.g < 0.5 * best.c.d) return { deg: null, why: 'no clear way out from the pin', gulfMi: mi(gulfM) };
+  let c = best.c; while (c.from && c.from.d >= o.aimMi * MI) c = c.from;
+  const deg = Math.round(((Math.atan2(c.x - p0[0], c.y - p0[1]) * 180) / Math.PI + 360) % 360);
+  return { deg, why: `the Gulf is ${mi(gulfM)} mi by water, this way`, gulfMi: mi(gulfM) };
+}

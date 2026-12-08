@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell, regionConfig, dropGuard, spotRegion, shapeNear, linesNear, clockwiseRing, openBayWithin } from './lib.mjs';
 import { overpass, fallbacks } from './overpass.mjs';
-import { buildWaterIndex, fixPin, checkPoint, channelLip, passEdge, inLake, findNarrows, BANK_FT, MAX_MOVE_FT } from './water.mjs';
+import { buildWaterIndex, fixPin, checkPoint, channelLip, passEdge, inLake, findNarrows, flowOut, BANK_FT, MAX_MOVE_FT } from './water.mjs';
 import { DEM_SOURCE, BLUETOPO_SOURCE, ringPoints, depthsFromRing, datumStations, nearestDatum, sampleNavd, bluetopoSample, surveyLabel } from './dem.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -663,6 +663,7 @@ async function main() {
   // Flounder structure, kept apart from habitat patches (0.5 mi) so a drain beside a reef still shows as its own spot.
   try { WATER = buildWaterIndex(JSON.parse(await readFile(finePath, 'utf8'))); } catch { WATER = null; }
   const struct = await structureCandidates(cfg, shore, enc, problems, sources);
+  const flowLog = [];
   for (const c of struct) {
     // Passes always stay (option 4: Matagorda Ship Channel was being dropped next to a channel-edge pin).
     if (c.kind !== 'pass' && !thinBySpacing(out, c, SPACING_MI * 0.5)) continue;
@@ -674,15 +675,24 @@ async function main() {
     }
     const mx = c.f16 ? c.f16.indexOf(Math.max(...c.f16)) : 0;
     const lat = Math.round(c.lat * 1e5) / 1e5, lng = Math.round(c.lng * 1e5) / 1e5;
+    // DJ, Dec 8: passes and narrows save which way the falling tide runs out (toward the Gulf by water), so the map
+    // can light a tide side there. Not orientationDeg, which is only the most open water. null = no side claimed.
+    let flow = null;
+    if ((c.kind === 'pass' || c.kind === 'narrows') && WATER) {
+      try { flow = flowOut(WATER, lat, lng); } catch (e) { problems.push(`Flow direction: ${e.message}`); }
+      if (flow) flowLog.push(`${c.label}, ${placeName(lat, lng, ramps, zoneName[c.area])} @${lat},${lng}: ${flow.deg == null ? 'no side' : 'out ' + P.dirName(flow.deg) + ' (' + flow.deg + ')'}; ${flow.why}`);
+    }
     out.push({
       id: `cand-${c.kind}-${lat.toFixed(4)}-${lng.toFixed(4)}`.replace(/\./g, '_'),
       name: `${c.label}, ${placeName(lat, lng, ramps, zoneName[c.area])}`, lat, lng, type: c.type, bottom: c.bottom,
       depthShallowFt: c.depthShallowFt, depthDeepFt: c.depthDeepFt, depthKnown: c.depthKnown, depthQuality: c.depthQuality, chartFt: c.chartFt,
       orientationDeg: mx * 22.5, fetchMi: c.f16 ? c.f16[mx] : 3, drain: c.kind === 'narrows' ? c.current : c.kind === 'drain' || c.kind === 'pass' ? 1 : 0.5,
       vintage: c.vintage, origin: 'candidate', status: 'unverified', confidence: 'low', basis: c.basis, sources: c.sources,
+      ...(flow && flow.deg != null ? { flowOutDeg: flow.deg } : {}),
       ...(c.shape ? { shape: c.shape } : {})
     });
   }
+  if (flowLog.length) console.log(`flow direction (${flowLog.length} passes and narrows):\n  ` + flowLog.join('\n  '));
 
   const nAll = out.length;
   if (cfg.region.id) out = out.filter((c) => spotRegion(cfg, c.lat, c.lng) === cfg.region.id);

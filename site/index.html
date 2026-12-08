@@ -36,11 +36,11 @@
     <summary>Map key</summary>
     <ul>
       <li><span class="lg-pin top">1</span>Top 3 today (color = species)</li>
-      <li><span class="lg-pin cand">4</span>Suggested spot, ranked for this view</li>
+      <li><span class="lg-pin cand">4</span>Spot, ranked for this view</li>
       <li><span class="lg-pin sel">2</span>The spot you have open</li>
       <li><span class="lg-sp"><i class="dot trout"></i><i class="dot redfish"></i><i class="dot flounder"></i><i class="dot drum"></i><i class="dot sheepshead"></i></span>Trout, red, flounder, drum, sheepshead</li>
       <li class="lg-heat" id="heatlegend"><span class="lg-grad"><b id="heatlo">70</b><i></i><b>90+</b></span>Zone color = spot score (thin line = the structure)</li>
-      <li><span class="lg-edge"></span>Glow: wind-blown edge at 8-15 mph (your rule, not yet proven), sheltered side above 15. Reefs: bright face first, dim face backup. Drain mouths, passes and narrows: the tide decides while it is moving</li>
+      <li><span class="lg-edge"></span>Glow: the side to fish. Drain mouths, passes and narrows: the tide side while it is moving (falling = the out end, rising = the inside end). Wind above 15 mph: the sheltered side (reefs: bright face first, dim face backup). Otherwise the patch's best side, or no side and the fish sits on the pin</li>
       <li><span class="lg-fish"><svg width="22" height="14" viewBox="-11 -7 22 14"><path d="M-9 0 C-4 -6.5 3 -6.5 6 0 C3 6.5 -4 6.5 -9 0Z M6 0 L10.5 -5 L10.5 5Z" fill="#fff" stroke="#0b171c" stroke-width="1.2"/></svg></span>Fish here: always within 0.3 mi of its pin. Spots under the cutoff get a pin only</li>
       <li><span class="lg-reef"></span>Oyster reef (TPWD restoration site)</li>
       <li><span class="lg-ramp">&#9650;</span>Public boat ramp (zoom in)</li>
@@ -71,6 +71,11 @@
     <h2 class="listhead">Best spots in view</h2>
     <section class="spots" id="spots" aria-label="Ranked spots in the map view"></section>
 
+    <details class="more-panel" id="notes">
+      <summary>Notes</summary>
+      <div class="summary" id="notesbody"></div>
+    </details>
+
     <details class="more-panel" id="myspots">
       <summary>My spots</summary>
       <div class="acct" id="acct" hidden>
@@ -85,7 +90,6 @@
           <button class="act alt-act" id="acctout" type="button" hidden>Sign out</button>
         </div>
       </div>
-      <p class="notice">Spots you drop are saved in this browser. Export the file and send it to Claude to make them permanent (or commit it as <code>site/data/spots.json</code>).</p>
       <div class="row">
         <button class="act" id="export" type="button">Export spots</button>
         <label class="act alt-act" for="import">Import spots</label><input id="import" type="file" accept="application/json" hidden>
@@ -100,13 +104,10 @@
         <div class="ctl"><label class="label" for="a">Too windy, stay home above (mph)</label><input id="a" type="number" min="5" max="35" step="1"></div>
         <div class="ctl"><label class="label" for="water" id="waterlbl">Water temp (F)</label><input id="water" type="number" min="40" max="90" step="1"></div>
       </div>
-      <p class="notice">Boat status is information only, not part of the score. It uses the day's average sustained wind (not gusts) from 06:00 to 17:00. At or below the first number: "Good to run". Between: "Rough, be careful". Above the second: "Too windy, stay home". Wind only. Changes here save to this browser.</p>
     </details>
 
     <details class="more-panel">
       <summary>Catch log</summary>
-      <p class="notice">Log each trip, skunks included. The ranking learns from it a little at a time (at most 15% per spot type). The conditions at the spot are saved with each entry. Stored in this browser, and on your account when signed in.</p>
-      <p class="notice">To log a catch: tap <b>+ Log a catch</b> on the map, or <b>+ Log a catch here</b> on a spot card.</p>
       <div class="row"><button class="act alt-act" id="lcsv" type="button">Export CSV</button></div>
       <ol class="catches" id="lcatches"></ol>
       <p class="notice" id="lsum"></p>
@@ -117,8 +118,6 @@
       <div class="honest" id="pills"></div>
       <div id="stations"></div>
     </details>
-
-    <p class="notice">Advisory only. The NWS marine forecast wins on go/stay. Spots are not promises; unmarked pipelines, shell and shallows are real hazards. Check TPWD regulations before keeping fish.</p>
   </aside>
 </main>
 
