@@ -42,7 +42,7 @@ async function main() {
       let tidal = { lines: [], names: [], rings: [] }, tidalFailed = false;
       try {
         const wq = `[out:json][timeout:180];(way["natural"="water"](${s},${w},${n},${e});relation["natural"="water"](${s},${w},${n},${e}););out geom;`;
-        tidal = tidalWaterLines((await overpass(wq, 'tidal water')).elements, lines);
+        tidal = tidalWaterLines((await overpass(wq, 'tidal water')).elements, lines, config.region.shoreline || {});
         console.log(`shoreline: ${tidal.lines.length} tidal back-lake edges added (${tidal.names.slice(0, 40).join(', ')})`);
       } catch (err) { tidalFailed = true; console.warn(`shoreline: tidal water fetch failed (${err.message}); coastline only`); }
       // Incomplete or stale this run (back lakes missing, or a last good copy was used): keep last week's shoreline if
