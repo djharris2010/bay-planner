@@ -315,10 +315,10 @@ test('tidal water, wholeRelations (Sabine): a lake drawn in pieces joins whole, 
   assert.equal(cfg.regions.find((r) => r.id === 'sabine').shoreline.wholeRelations, true);
 });
 
-test('spot alert: threshold and lookahead from config (DJ, Dec 8: on at 90, 5 days)', async () => {
+test('spot alert: threshold and lookahead from config (DJ, Dec 8: 90, 5 days; DJ turned it off Dec 8 08:02 CT)', async () => {
   const { alertMin, alertDays } = await import('../collector/alert.mjs');
   const cfg = JSON.parse(readFileSync(new URL('../site/config.json', import.meta.url), 'utf8'));
-  assert.equal(cfg.alert.enabled, true); assert.equal(alertMin(cfg), 90); assert.equal(alertDays(cfg), 5);
+  assert.equal(cfg.alert.enabled, false); assert.equal(alertMin(cfg), 90); assert.equal(alertDays(cfg), 5);
   assert.equal(alertMin({ alert: { minScore: 90 } }), 90); assert.equal(alertDays({}), 5);
 });
 
