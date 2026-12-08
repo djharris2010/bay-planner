@@ -1,0 +1,40 @@
+name: TPWD wind test (one-off, branch only)
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['analysis/windtest/*.py', 'analysis/windtest/*.mjs', '.github/workflows/windtest.yml']
+permissions:
+  contents: write
+jobs:
+  windtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/cache@v4
+        with:
+          path: .cache/windtest
+          key: windtest-${{ hashFiles('analysis/windtest/fetch.py') }}
+          restore-keys: windtest-
+      - run: pip install -q pandas numpy statsmodels scipy requests tabulate
+      - name: Sets + airport wind
+        run: mkdir -p analysis/windtest/out && python -I analysis/windtest/fetch.py .cache/windtest analysis/windtest/out 2>&1 | tee analysis/windtest/out/log.txt
+      - name: Shoreline exposure
+        run: |
+          curl -sf https://djharris2010.github.io/bay-planner/data/shoreline.json -o /tmp/shoreline.json
+          node analysis/windtest/exposure.mjs analysis/windtest/out/events.csv /tmp/shoreline.json analysis/windtest/out/events_exposure.csv 2>&1 | tee -a analysis/windtest/out/log.txt
+      - name: Stats
+        run: python -I analysis/windtest/stats.py analysis/windtest/out/events_exposure.csv analysis/windtest/out 2>&1 | tee -a analysis/windtest/out/log.txt
+      - name: Commit
+        if: always()
+        run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          rm -f analysis/windtest/out/events.csv
+          git add -f analysis/windtest/out; git commit -qm "Wind test: results ($GITHUB_RUN_ID)" || exit 0
+          for i in 1 2 3; do git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin HEAD:"$GITHUB_REF_NAME" && break; sleep 5; done
