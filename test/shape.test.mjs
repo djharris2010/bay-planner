@@ -25,3 +25,16 @@ test('linesNear: banks within reach come back as open pieces, nearest first; far
   assert.equal(short.closed, false);
   assert.deepEqual(short.pts[0], [29.0005, -95.002]);
 });
+
+test('openBayWithin: a mouth on the bay passes, a bayou 3 mi up does not, a bend in the bayou is followed', async () => {
+  const { openBayWithin } = await import('../collector/lib.mjs');
+  // Bay: big open square 10 mi wide south of lat 29.5. Bayou: 0.1 mi wide channel running north from the bay shore.
+  const kx = 69.17 * Math.cos(29.5 * Math.PI / 180), ky = 69.05, P = (x, y) => [29.5 + y / ky, -95 + x / kx];
+  const bay = [P(-5, 0), P(-0.05, 0), P(-0.05, 4), P(0.05, 4), P(0.05, 0), P(5, 0), P(5, -10), P(-5, -10), P(-5, 0)];
+  assert.equal(openBayWithin(...P(0, -0.1), [bay]), 0);
+  assert.ok(openBayWithin(...P(0, 0.6), [bay]) <= 1);
+  assert.equal(openBayWithin(...P(0, 3), [bay]), null);
+  // Dog-leg: the bayou goes north 0.5 mi, then east 0.5 mi; a pin at its end is 1 mi of water from the bay.
+  const leg = [P(-5, 0), P(-0.05, 0), P(-0.05, 0.55), P(0.5, 0.55), P(0.5, 0.45), P(0.05, 0.45), P(0.05, 0), P(5, 0), P(5, -10), P(-5, -10), P(-5, 0)];
+  assert.ok(openBayWithin(...P(0.45, 0.5), [leg], { mi: 1.25 }) != null);
+});
