@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { planRegion } from '../collector/spots-all.mjs';
 
 const DAY = 86400000;
-const base = { candAgeMs: 2 * DAY, candStamp: 'v19', shoreStamp: 'v5', candVersion: 'v19', shoreVersion: 'v5' };
+const base = { candAgeMs: 2 * DAY, candStamp: 'v20', shoreStamp: 'v5', candVersion: 'v20', shoreVersion: 'v5' };
 
 test('spot plan: fresh cache with matching stamps is reused', () => {
   assert.deepEqual(planRegion(base), { shoreReset: false, force: false, rebuild: false });
@@ -14,7 +14,7 @@ test('spot plan: 7+ days old or missing rebuilds without --force', () => {
   assert.equal(planRegion({ ...base, candAgeMs: Infinity }).rebuild, true);
 });
 test('spot plan: version bump forces a rebuild and a shoreline refetch', () => {
-  assert.deepEqual(planRegion({ ...base, candVersion: 'v20', shoreVersion: 'v6' }), { shoreReset: true, force: true, rebuild: true });
+  assert.deepEqual(planRegion({ ...base, candVersion: 'v21', shoreVersion: 'v6' }), { shoreReset: true, force: true, rebuild: true });
 });
 test('spot plan: a missing stamp (carried over from the old per-region caches) counts as current', () => {
   assert.deepEqual(planRegion({ ...base, candStamp: null, shoreStamp: null }), { shoreReset: false, force: false, rebuild: false });

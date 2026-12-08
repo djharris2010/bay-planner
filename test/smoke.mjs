@@ -28,6 +28,11 @@ try {
     await p.click(`[data-sp="${sp}"]`); await p.waitForTimeout(500);
     out[sp] = { cards: await p.locator('#spots .spot').count(), pins: await p.locator('.spotpin').count(), curveBars: await p.locator('#curve .cb').count(), curve: (await p.locator('#curve .tl-best').textContent().catch(() => '')) || '', dayScores: await p.locator('#days .dscore').count(), curveScores: await p.evaluate(() => [...document.querySelectorAll('#curve .cb')].map((e) => ((e.querySelector('title') || {}).textContent || '').match(/score (\d+)/)?.[1] || null).join(' ')) };
   }
+  // Heat zones (DJ, Dec 7): pins hide below zoom 11 while zones are on, so count the zone shapes, then zoom in for pins.
+  await p.click('[data-sp="trout"]'); await p.waitForTimeout(400);
+  out.heat = { shapes: await p.locator('.leaflet-heat-pane path').count(), legend: await p.locator('#maplegend').count() };
+  await p.evaluate(() => { const m = window.__bpMap; if (m) m.setZoom(Math.max(11, m.getZoom())); }); await p.waitForTimeout(800);
+  out.heat.pinsZoom11 = await p.locator('.spotpin').count(); out.heat.arrows = await p.locator('.sidearrow').count();
   // Night 20-06 tab (DJ, Dec 8): trout ranked and the night card drawn.
   const nightBtn = p.locator('#win [data-w="night"]');
   if (await nightBtn.isVisible().catch(() => false)) {

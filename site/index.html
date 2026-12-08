@@ -31,6 +31,21 @@
 <main class="stage">
   <div id="map" role="region" aria-label="Map, Crystal Beach to Tres Palacios"></div>
   <button class="act addpin" id="addpin" type="button">+ Drop a spot</button>
+  <details class="maplegend" id="maplegend">
+    <summary>Map key</summary>
+    <ul>
+      <li><span class="lg-pin top">1</span>Top 3 today (color = species)</li>
+      <li><span class="lg-pin cand">4</span>Suggested spot, ranked for this view</li>
+      <li><span class="lg-pin sel">2</span>The spot you have open</li>
+      <li><span class="lg-sp"><i class="dot trout"></i><i class="dot redfish"></i><i class="dot flounder"></i><i class="dot drum"></i><i class="dot sheepshead"></i></span>Trout, red, flounder, drum, sheepshead</li>
+      <li class="lg-heat" id="heatlegend"><span class="lg-grad"><b id="heatlo">70</b><i></i><b>90+</b></span>Heat zone: the reef, grass or channel edge scoring hot (projected)</li>
+      <li><span class="lg-edge"></span>Bold edge: the side of the structure to fish</li>
+      <li><span class="lg-chev"><svg width="16" height="16" viewBox="-8 -8 16 16"><path d="M-6 3 L0 -4 L6 3" fill="none" stroke="#0b171c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M-6 3 L0 -4 L6 3" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Fish this side (wind side, or off a drain on the fall)</li>
+      <li><span class="lg-reef"></span>Oyster reef (TPWD restoration site)</li>
+      <li><span class="lg-ramp">&#9650;</span>Public boat ramp (zoom in)</li>
+      <li><span class="lg-noaa"></span>NOAA tide / water station</li>
+    </ul>
+  </details>
   <div class="pinhint" id="pinhint" hidden>Tap the map where the spot is. <button type="button" id="pincancel">Cancel</button></div>
 
   <aside class="panel side" id="side" aria-label="Plan">
