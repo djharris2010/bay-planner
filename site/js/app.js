@@ -896,6 +896,7 @@
    * Zoomed out (below PIN_ZOOM) the zones stand alone; zoomed in, the numbered pins and "fish this side" arrows show. */
   var HEAT_HI = 90, PIN_ZOOM = 11, HALO_MIN_PX = 13;
   var HALO_MI = { cut: 0.3, structure: 0.3, drain_mouth: 0.35, shell_edge: 0.5, flat_edge: 0.5, lee_pocket: 0.4 };
+  function heatLinkMi() { var m = CONFIG.map && CONFIG.map.heatLinkMi; return typeof m === 'number' ? m : 2; }
   function heatMin() { return (CONFIG.map && CONFIG.map.heatMin) || 70; }
   function heatColor(v) {
     var lo = heatMin(), t = Math.max(0, Math.min(1, (v - lo) / Math.max(5, HEAT_HI - lo)));
@@ -906,16 +907,18 @@
   // Which side to fish, only from data the score already uses (nothing new is guessed):
   // 1) reef/grass patches scored on several sides: the side the score picked; 2) drain mouths on a falling tide: off the
   // mouth on the bay side, where the drain flushes bait; 3) otherwise, wind 8 mph or more: the lee (downwind) side.
+  // Which side of a spot to fish. Texas rule (DJ, Dec 7): fish the wind. At 8 mph or more the wind decides at every
+  // spot type, because it stacks bait on the side it blows onto. Only on calmer days do the tide or the station side decide.
   function fishSide(r) {
     var at = SHOWN[r.spot.id] || r.spot, c = cond(r.spot.area) || {};
-    if (at.side && DIRS[at.side] != null && r.spot.stations && r.spot.stations.length > 1)
-      return { deg: DIRS[at.side], why: 'Fish the ' + at.side + ' side: it scores best of this patch\'s sides for this window' + (c.windMph != null ? ' (' + Math.round(c.windMph) + ' mph ' + P.dirName(c.windFromDeg) + ' wind, tide ' + c.tideStage + ')' : '') + '.' };
-    if (r.spot.type === 'drain_mouth' && c.tideStage === 'falling' && at.orientationDeg != null)
-      return { deg: at.orientationDeg, why: 'Set up off the mouth on the bay side (' + P.dirName(at.orientationDeg) + '): the falling tide pulls bait out of the drain.' };
     if (c.windMph >= 8 && c.windFromDeg != null) {
-      var lee = (c.windFromDeg + 180) % 360;
-      return { deg: lee, why: 'Fish the ' + P.dirName(lee) + ' (lee) side, out of the ' + Math.round(c.windMph) + ' mph ' + P.dirName(c.windFromDeg) + ' wind.' };
+      var onto = (c.windFromDeg + 180) % 360;
+      return { deg: onto, why: 'Fish the ' + P.dirName(onto) + ' side: the ' + Math.round(c.windMph) + ' mph ' + P.dirName(c.windFromDeg) + ' wind stacks bait there.' };
     }
+    if (r.spot.type === 'drain_mouth' && c.tideStage === 'falling' && at.orientationDeg != null)
+      return { deg: at.orientationDeg, why: 'Light wind: set up off the mouth on the bay side (' + P.dirName(at.orientationDeg) + '), where the falling tide pulls bait out of the drain.' };
+    if (at.side && DIRS[at.side] != null && r.spot.stations && r.spot.stations.length > 1)
+      return { deg: DIRS[at.side], why: 'Light wind: fish the ' + at.side + ' side, the best of this patch\'s sides for this window (tide ' + c.tideStage + ').' };
     return null;
   }
   var HOT = []; // hot results this render, for the pins and arrows
@@ -925,14 +928,14 @@
     if (!MAP.hasLayer(LAY.heat)) return;
     var lo = heatMin();
     HOT = list.filter(function (r) { return r.score >= lo; });
-    // Merge touching halos (union-find on halo overlap).
-    var n = HOT.length, par = HOT.map(function (_, i) { return i; });
+    // Hot spots within heatLinkMi of each other join one zone (DJ, Dec 7); one outline is drawn around each group.
+    var n = HOT.length, par = HOT.map(function (_, i) { return i; }), link = heatLinkMi();
     function find(i) { while (par[i] !== i) i = par[i] = par[par[i]]; return i; }
-    // Halo radius in screen pixels: the type's size in miles, but never under HALO_MIN_PX so zones stay visible zoomed out.
+    // Padding in screen pixels: the type's size in miles, but never under HALO_MIN_PX so zones stay visible zoomed out.
     var zm = MAP.getZoom(), mPerPx = 40075016.686 * Math.cos(MAP.getCenter().lat * Math.PI / 180) / Math.pow(2, zm + 8);
     var at = HOT.map(function (r) { return SHOWN[r.spot.id] || r.spot; }), pt = at.map(function (a) { return MAP.project([a.lat, a.lng], zm); });
     var rad = HOT.map(function (r) { return Math.max(HALO_MIN_PX, (HALO_MI[r.spot.type] || 0.35) * 1609.34 / mPerPx); });
-    for (var i = 0; i < n; i++) for (var j = i + 1; j < n; j++) if (pt[i].distanceTo(pt[j]) < rad[i] + rad[j]) par[find(i)] = find(j);
+    for (var i = 0; i < n; i++) for (var j = i + 1; j < n; j++) if (miles([at[i].lat, at[i].lng], [at[j].lat, at[j].lng]) <= link) par[find(i)] = find(j);
     var zones = {};
     HOT.forEach(function (r, i) { var k = find(i), z = zones[k] || (zones[k] = { best: r, members: [] }); z.members.push(i); if (r.score > z.best.score) z.best = r; });
     Object.keys(zones).forEach(function (k) {
@@ -941,18 +944,35 @@
       var pop = '<b>' + v + '</b> ' + esc(P.SPECIES[best.species || cfg.species].label.toLowerCase()) + ' &middot; ' + esc(best.spot.name.split(',')[0]) +
         (z.members.length > 1 ? ' <span class="meta">(best of ' + z.members.length + ' hot spots in this zone)</span>' : '') +
         '<br><b>Why it is hot ' + esc(dayDate(state.day).label) + ' ' + WIN_LABEL[state.win] + ':</b><ul class="heatwhy">' + (side ? '<li><b>' + esc(side.why) + '</b></li>' : '') + why + '</ul>';
-      z.members.forEach(function (i) {
-        L.circleMarker([at[i].lat, at[i].lng], { radius: rad[i], pane: 'heatPane', stroke: false, fillColor: col, fillOpacity: 1, interactive: true })
-          .bindPopup(pop, { autoPan: false }).bindTooltip(v + ' &middot; ' + esc(best.spot.name.split(',')[0]), { sticky: true }).addTo(LAY.heat);
-      });
+      var opt = { pane: 'heatPane', color: col, fillColor: col, opacity: 1, fillOpacity: 1, lineJoin: 'round', lineCap: 'round', interactive: true };
+      var shapes = [];
+      if (z.members.length > 1) {
+        // Smooth outline: the group's convex hull, stroked as wide as the padding with round joins.
+        var hull = convexHull(z.members.map(function (i) { return pt[i]; })), pad = Math.max.apply(null, z.members.map(function (i) { return rad[i]; }));
+        var ll = hull.map(function (q) { return MAP.unproject(q, zm); });
+        shapes.push(ll.length > 2 ? L.polygon(ll, Object.assign({ weight: pad * 2 }, opt)) : L.polyline(ll, Object.assign({ weight: pad * 2 }, opt)));
+      }
+      z.members.forEach(function (i) { shapes.push(L.circleMarker([at[i].lat, at[i].lng], Object.assign({ radius: rad[i], stroke: false }, opt))); });
+      shapes.forEach(function (sh) { sh.bindPopup(pop, { autoPan: false }).bindTooltip(v + ' &middot; ' + esc(best.spot.name.split(',')[0]), { sticky: true }).addTo(LAY.heat); });
     });
-    // "Fish this side" arrows next to each hot spot, only when zoomed in.
-    if (MAP.getZoom() >= PIN_ZOOM) HOT.forEach(function (r, i) {
+    // "Fish this side" arrow on every numbered pin, zoomed in only (DJ, Dec 7). Hot spots use their zone color, the rest white.
+    if (MAP.getZoom() >= PIN_ZOOM) list.slice(0, TOP_N).forEach(function (r) {
       var sd = fishSide(r); if (!sd) return;
-      // A small chevron in the zone's color, 24 px out from the pin toward the side to fish (not a ramp-style triangle).
-      var svg = '<svg width="16" height="16" viewBox="-8 -8 16 16" style="transform:rotate(' + sd.deg + 'deg) translateY(-24px)"><path d="M-6 3 L0 -4 L6 3" fill="none" stroke="#0b171c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M-6 3 L0 -4 L6 3" fill="none" stroke="' + heatColor(r.score) + '" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-      L.marker([at[i].lat, at[i].lng], { icon: L.divIcon({ className: 'sidearrow', html: svg, iconSize: [16, 16], iconAnchor: [8, 8] }), interactive: false, keyboard: false, zIndexOffset: -50 }).addTo(LAY.heat);
+      var a = SHOWN[r.spot.id] || r.spot, c = r.score >= lo ? heatColor(r.score) : '#ffffff';
+      // A small chevron 24 px out from the pin toward the side to fish (not a ramp-style triangle).
+      var svg = '<svg width="16" height="16" viewBox="-8 -8 16 16" style="transform:rotate(' + sd.deg + 'deg) translateY(-24px)"><path d="M-6 3 L0 -4 L6 3" fill="none" stroke="#0b171c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M-6 3 L0 -4 L6 3" fill="none" stroke="' + c + '" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      L.marker([a.lat, a.lng], { icon: L.divIcon({ className: 'sidearrow', html: svg, iconSize: [16, 16], iconAnchor: [8, 8] }), interactive: false, keyboard: false, zIndexOffset: -50 }).addTo(LAY.heat);
     });
+  }
+
+  function convexHull(p) {
+    var q = p.slice().sort(function (a, b) { return a.x - b.x || a.y - b.y; });
+    if (q.length < 3) return q;
+    function cr(o, a, b) { return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x); }
+    var lo = [], up = [];
+    q.forEach(function (t) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], t) <= 0) lo.pop(); lo.push(t); });
+    q.slice().reverse().forEach(function (t) { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], t) <= 0) up.pop(); up.push(t); });
+    return lo.slice(0, -1).concat(up.slice(0, -1));
   }
 
   function renderMap(list) {
