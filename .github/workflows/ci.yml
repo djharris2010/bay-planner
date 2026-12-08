@@ -125,7 +125,7 @@ jobs:
       - name: Phone-size gate (iPhone Pro Max, this build, live data, screenshots)
         run: |
           set -o pipefail
-          GATE_VIEWS="colorado-river,28.62789,-96.00566,14;lavaca-river,28.83228,-96.57795,13;carancahua-bayou,29.24074,-95.01383,14;big-boggy-creek,28.7366,-95.8258,14;live-oak-bayou,28.7491,-95.7665,14;mud-bayou,29.5957,-94.4085,14;cow-bayou,29.1942,-95.0696,14;unnamed-cedar-bayou,29.7398,-94.9283,14;unnamed-bastrop,29.0040,-95.3120,14;narrows-lavaca-bay,28.7566,-96.6061,14" GATE_STRICT=1 node test/phone-gate.mjs http://localhost:8000/ gate-shots | tee /tmp/gate.log | awk '/^GATE_SHOT_BEGIN/{f=1} !f{print} /^GATE_SHOT_END/{f=0}' | tee -a "$GITHUB_STEP_SUMMARY"
+          GATE_STRICT=1 node test/phone-gate.mjs http://localhost:8000/ gate-shots | tee /tmp/gate.log | awk '/^GATE_SHOT_BEGIN/{f=1} !f{print} /^GATE_SHOT_END/{f=0}' | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Phone-size gate screenshots (log copy for cloud sessions)
         if: always()
         run: awk '/^GATE_SHOT_BEGIN/{f=1} f{print} /^GATE_SHOT_END/{f=0}' /tmp/gate.log || true
