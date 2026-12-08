@@ -230,3 +230,24 @@ test('bite curve: per-hour conditions 06-20 with the window each hour falls in',
   assert.equal(hrs[6].window, 'dawn'); assert.equal(hrs[12].window, 'midday'); assert.equal(hrs[20].window, 'evening');
   assert.equal(hrs[8].windMph, 6); assert.equal(hrs[15].windMph, 16); // single-hour wind, not the window mean
 });
+
+test('night 20-06 window: built from the next morning, dawn-level heating, moon light, low confidence (DJ, Dec 8)', async () => {
+  const { buildDays, scoreSpot, moonAltitude, WINDOWS, DEFAULT_CONFIG } = (await import('../site/js/engine.js')).default || await import('../site/js/engine.js');
+  const hourly = Array.from({ length: 72 }, (_, h) => ({ h, windMph: 6, windFrom: 180, airF: 60, cloud: 0, pressure: 1016 }));
+  const tides = [{ h: 2, type: 'H', ft: 1.2 }, { h: 14, type: 'L', ft: 0.1 }, { h: 26, type: 'H', ft: 1.2 }, { h: 38, type: 'L', ft: 0.1 }, { h: 50, type: 'H', ft: 1.2 }, { h: 62, type: 'L', ft: 0.1 }];
+  const b = buildDays({ hourly, tides, waterF: [58, 58, 58] }, { startDate: '2026-12-07', center: [29.3, -94.9], utcOffsetH: -6 });
+  assert.ok(!('night' in WINDOWS), 'night stays out of WINDOWS (day scores, alerts, archive)');
+  assert.ok(b.days[0].windows.night && b.days[1].night[29], 'days with a next morning have a night');
+  assert.equal(b.days[2].windows.night, undefined, 'last day has no next morning');
+  const n = b.days[0].windows.night;
+  assert.equal(n.night, true); assert.ok(n.moonLight >= 0 && n.moonLight <= 1);
+  const spot = { id: 'x', type: 'flat_edge', bottom: 'mud', depthShallowFt: 2, depthDeepFt: 5, orientationDeg: 180, fetchMi: 1, vintage: 2026 };
+  const cfg = Object.assign({}, DEFAULT_CONFIG, { species: 'flounder', year: 2026 });
+  const rn = scoreSpot(spot, n, cfg), rd = scoreSpot(spot, b.days[0].windows.dawn, cfg);
+  assert.ok(rn.parts.thermal.value <= rd.parts.thermal.value + 1e-9, 'no more sun heating at night than at dawn');
+  assert.ok(rn.confidenceValue < rd.confidenceValue);
+  assert.ok(rn.why.some((w) => /Dark, calm night/.test(w.t)), 'flounder dark calm rule fires near new moon');
+  // Moon altitude sanity: full moon (Dec 24, 2026) is up at local midnight and down at local noon.
+  assert.ok(moonAltitude(Date.UTC(2026, 11, 24, 6), 29.3, -94.9) > 30);
+  assert.ok(moonAltitude(Date.UTC(2026, 11, 24, 18), 29.3, -94.9) < 0);
+});

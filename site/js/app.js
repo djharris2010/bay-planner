@@ -15,7 +15,8 @@
   var FIRM_FROM = 3; // days 4-5: full plan, tagged "firming up" (wind forecasts get shakier past ~3 days)
   var TOP_N = 10;    // suggestions drawn on the map (DJ, Dec 5: top 10 for the species, day and window)
   var LS = { fb: 'bayplanner.feedback.v1', log: 'bayplanner.log.v1', boat: 'bayplanner.boat.v2', mine: 'bayplanner.myspots.v1', base: 'bayplanner.base.v3', view: 'bayplanner.view.v1' };
-  var WIN_LABEL = { dawn: '06-09', midday: '10-13', afternoon: '14-17', evening: '17-20' };
+  var WIN_LABEL = { dawn: '06-09', midday: '10-13', afternoon: '14-17', evening: '17-20', night: '20-06' };
+  var WIN_END = { dawn: 9, midday: 13, afternoon: 17, evening: 20, night: 30 }; // night ends 06:00 next morning
 
   var CONFIG, DATA, cfg, built = {}, zoneById = {}, SPOTS = [], RAMPS = [], SPOTS_FILE = { spots: [] }, CANDS_FILE = { candidates: [] };
   var ORDER = P.SPECIES_LIST;
@@ -177,10 +178,18 @@
     var h = (Date.now() - (dayMs(d) - utcOffsetH() * 3600000)) / 3600000;
     return h >= 0 && h < 24 ? h : null;
   }
-  function firstHour(d) { var n = liveH(d); return n == null ? 6 : Math.max(6, Math.min(16, Math.floor(n) - BACK_H)); }
+  function firstHour(d) {
+    var n = liveH(d), lo = state.win === 'night' ? 20 : 6, hi = state.win === 'night' ? 24 : 16;
+    return n == null ? lo : Math.max(lo, Math.min(hi, Math.floor(n) - BACK_H));
+  }
+  function hoursOf(day) { return (state.win === 'night' ? day.night : day.hours) || {}; } // chart hours for the picked tab
   function syncWin() {
     var n = liveH(state.day), btns = [].slice.call(document.querySelectorAll('#win button')), open = [];
-    btns.forEach(function (x) { var over = n != null && WIN_LABEL[x.dataset.w] && n >= +WIN_LABEL[x.dataset.w].split('-')[1]; x.hidden = !!over; if (!over) open.push(x.dataset.w); });
+    var bd = built[state.zone] && built[state.zone].days[state.day];
+    btns.forEach(function (x) {
+      var w = x.dataset.w, over = (n != null && WIN_END[w] != null && n >= WIN_END[w]) || (w === 'night' && bd && !bd.windows.night);
+      x.hidden = !!over; if (!over) open.push(w);
+    });
     if (!open.length && btns.length) { btns[btns.length - 1].hidden = false; open.push(btns[btns.length - 1].dataset.w); }
     if (open.length && open.indexOf(state.win) < 0) state.win = open[0];
     btns.forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.w === state.win); });
@@ -473,7 +482,7 @@
     best.lo = Math.min.apply(null, steady); best.hi = Math.max.apply(null, steady);
     return best;
   }
-  function hhs(h) { return (h < 10 ? '0' : '') + h; }
+  function hhs(h) { h = h % 24; return (h < 10 ? '0' : '') + h; }
   function spans(hours) { // [11,12,20] -> "11-13, 20"
     var out = [], i = 0;
     while (i < hours.length) { var j = i; while (j + 1 < hours.length && hours[j + 1] === hours[j] + 1) j++; out.push(j > i ? hhs(hours[i]) + '-' + hhs(hours[j] + 1) : hhs(hours[i])); i = j + 1; }
@@ -500,7 +509,7 @@
   }
   function whyFor(r, a, d, h0, h1, day) {
     var parts = [tideNote(a, d, h0, h1)];
-    var wn = windNote(a, d, h0), c = day.hours[h0], sc = c ? scoreBest(SPOTS.filter(function (x) { return x.id === r.spot.id; })[0] || r.spot, c, Object.assign({}, cfg, { species: r.species || cfg.species })) : null;
+    var wn = windNote(a, d, h0), c = hoursOf(day)[h0], sc = c ? scoreBest(SPOTS.filter(function (x) { return x.id === r.spot.id; })[0] || r.spot, c, Object.assign({}, cfg, { species: r.species || cfg.species })) : null;
     var why = sc ? sc.why : [];
     var shel = why.filter(function (w) { return w.k === 'shelter'; })[0];
     if (wn) parts.push(wn + (shel ? (shel.neg ? ', and it blows onto this spot.' : ', and this spot is in its lee.') : '.'));
@@ -512,19 +521,20 @@
   }
   // Steady day: describe the whole day (wind over the day, lee or exposed), not one window.
   function steadyWhy(r, a, d, day) {
-    var hr = a && a.hourly; if (!hr || !hr[d * 24 + 20]) return '';
-    var w0 = hr[d * 24 + 6], w1 = hr[d * 24 + 20], mid = day.hours[13];
+    var nt = state.win === 'night', e0 = nt ? 20 : 6, e1 = nt ? 29 : 20;
+    var hr = a && a.hourly; if (!hr || !hr[d * 24 + e1]) return '';
+    var w0 = hr[d * 24 + e0], w1 = hr[d * 24 + e1], mid = hoursOf(day)[nt ? 24 : 13];
     var base = SPOTS.filter(function (x) { return x.id === r.spot.id; })[0] || r.spot;
     var sc = mid ? scoreBest(base, mid, Object.assign({}, cfg, { species: r.species || cfg.species })) : null;
     var shel = sc && sc.why.filter(function (w) { return w.k === 'shelter'; })[0];
     var a0 = Math.round(w0.windMph), a1 = Math.round(w1.windMph);
-    return P.dirName(w0.windFrom) + ' wind ' + (Math.abs(a0 - a1) >= 4 ? a0 + ' to ' + a1 + ' mph' : 'about ' + Math.round((a0 + a1) / 2) + ' mph') + ' over the day' +
+    return P.dirName(w0.windFrom) + ' wind ' + (Math.abs(a0 - a1) >= 4 ? a0 + ' to ' + a1 + ' mph' : 'about ' + Math.round((a0 + a1) / 2) + ' mph') + ' over the ' + (nt ? 'night' : 'day') +
       (shel ? (shel.neg ? ', blowing onto this spot.' : ', and this spot is in its lee.') : '.');
   }
   // Name the cause only where we know it: slack-tide hours. Other dips point to the bars (Detail) for the score.
   function dipNote(dips, day) {
     if (!dips.length) return '';
-    var slack = dips.filter(function (h) { return day.hours[h] && day.hours[h].tideStage === 'slack'; });
+    var hs = hoursOf(day), slack = dips.filter(function (h) { return hs[h] && hs[h].tideStage === 'slack'; });
     var other = dips.filter(function (h) { return slack.indexOf(h) < 0; });
     if (!other.length) return ' Dips are slack tide.';
     return (slack.length ? ' ' + spans(slack) + ' is slack tide.' : '') + ' Tap the bars in Detail to see ' + spans(other) + '.';
@@ -537,17 +547,20 @@
     if (!r || !day || !day.hours) { el.innerHTML = ''; return; }
     var cv = curvePoints(r, day, state.day); if (!cv) { el.innerHTML = ''; return; }
     var pts = cv.pts, sp = cv.sp, bw = bestWindow(pts, cv.now), d = state.day, s = r.spot;
-    X0 = cv.from === 6 ? 5 : cv.from; NOW = cv.now;
+    var night = state.win === 'night';
+    X0 = night ? cv.from - 0.5 : cv.from === 6 ? 5 : cv.from; X1 = night ? 30 : 21; NOW = cv.now;
     var depth = s.depthShallowFt != null && s.depthDeepFt != null ? ', ' + Math.round(s.depthShallowFt) + '-' + Math.round(s.depthDeepFt) + ' ft' : '';
     var head = '<div class="tl-head"><div class="tl-id"><b class="tl-name">' + esc(s.name.split(',')[0]) + '</b>' +
       '<span class="tl-sub">' + esc((zoneById[s.area] || {}).name || '') + ' &middot; ' + esc((P.TYPE_LABEL[s.type] || s.type || '').toLowerCase()) + (s.bottom ? ' &middot; ' + esc(s.bottom) : '') + depth + ' &middot; ' + esc(P.SPECIES[sp].label.toLowerCase()) + '</span>' +
       '<span class="tl-rank">#' + (idx + 1) + ' of ' + list.length + ' spots in view for ' + WIN_LABEL[state.win] + ' (' + Math.round(r.score) + ')</span></div>' +
       '<div class="tl-ring" title="Spot score: its best 2 hours of the day"><b class="num">' + Math.round(bw ? bw.s : r.score) + '</b><small>spot</small></div></div>';
     var best = '';
-    if (bw && bw.clear) best = '<div class="tl-best"><div class="bt"><b>Best ' + hhs(bw.h0) + ':00-' + hhs(bw.h1) + ':00</b><span class="chip go">' + Math.round(bw.s) + ', +' + Math.round(bw.delta) + ' over ' + (cv.now != null ? 'the rest' : 'the day') + '</span></div><p>' + esc(whyFor(r, a, d, bw.h0, bw.h1, day)) + '</p></div>';
-    else if (bw) best = '<div class="tl-best steady"><div class="bt"><b>Steady ' + (cv.now != null ? 'rest of today' : 'all day') + ', ' + Math.round(bw.lo) + (bw.hi !== bw.lo ? '-' + Math.round(bw.hi) : '') + '</b>' + (bw.dips.length ? '<span class="chip dip">dips ' + spans(bw.dips) + '</span>' : '') + '</div>' +
-      '<p>No 2 hours beat the rest of the day by ' + BEST_DELTA + '+ points (best ' + Math.round(bw.s) + ', typical ' + Math.round(bw.typical) + '). ' + esc(steadyWhy(r, a, d, day)) +
+    if (bw && bw.clear) best = '<div class="tl-best"><div class="bt"><b>Best ' + hhs(bw.h0) + ':00-' + hhs(bw.h1) + ':00</b><span class="chip go">' + Math.round(bw.s) + ', +' + Math.round(bw.delta) + ' over ' + (cv.now != null ? 'the rest' : night ? 'the night' : 'the day') + '</span></div><p>' + esc(whyFor(r, a, d, bw.h0, bw.h1, day)) + '</p></div>';
+    else if (bw) best = '<div class="tl-best steady"><div class="bt"><b>Steady ' + (cv.now != null ? (night ? 'rest of tonight' : 'rest of today') : night ? 'all night' : 'all day') + ', ' + Math.round(bw.lo) + (bw.hi !== bw.lo ? '-' + Math.round(bw.hi) : '') + '</b>' + (bw.dips.length ? '<span class="chip dip">dips ' + spans(bw.dips) + '</span>' : '') + '</div>' +
+      '<p>No 2 hours beat the rest of the ' + (night ? 'night' : 'day') + ' by ' + BEST_DELTA + '+ points (best ' + Math.round(bw.s) + ', typical ' + Math.round(bw.typical) + '). ' + esc(steadyWhy(r, a, d, day)) +
       dipNote(bw.dips, day) + '</p></div>';
+    if (night) { var mn = P.moonPhase(dayMs(d) + 24 * 3600000), wc = day.windows.night;
+      best += '<p class="tl-conf"><b>Night score is new, low confidence.</b> Day model plus night rules: moon, trout over bare bottom, flounder on dark calm shallows. Moon ' + Math.round(mn.illum * 100) + '% lit' + (wc && wc.moonUp != null ? ', up ' + Math.round(wc.moonUp * 10) + ' of 10 hours' : '') + '. Your catch log will tune it.</p>'; }
     el.innerHTML = head + best + '<div class="tl-chart">' + timelineSvg(r, a, day, pts, bw) + '</div>' +
       '<p class="tl-tap num" id="tltap"></p>' +
       (cardView === 'detail' ? '<div class="tl-legend"><span><i class="lb"></i>bite by hour (' + BAR_MIN + '-100)</span><span><i class="lb best"></i>best</span><span><i class="lb dip"></i>dip</span><span><i class="ll"></i>tide, ft</span></div>' + stripSvg(a, d) : '') +
@@ -561,11 +574,11 @@
   }
   function showTap(h, pts, day, a, d) {
     var el = document.getElementById('tltap'), p = pts.filter(function (x) { return x.h === h; })[0]; if (!el || !p) return;
-    tapH = h; var c = day.hours[h], hr = a && a.hourly && a.hourly[d * 24 + h];
+    tapH = h; var c = hoursOf(day)[h], hr = a && a.hourly && a.hourly[d * 24 + h];
     el.textContent = hhs(h) + ':00  score ' + (p.s == null ? 'n/a' : p.s) + (c ? '  tide ' + c.tideStage : '') + (hr ? '  ' + Math.round(hr.windMph) + ' mph ' + P.dirName(hr.windFrom) : '');
   }
-  var X0 = 5, X1 = 21, TLW = 360, NOW = null; // X0/NOW set per card: today starts BACK_H hours before now
-  function axisHours() { var f = Math.ceil(X0), step = X1 - f <= 9 ? 1 : 2, out = []; if (step === 2 && f % 2) f++; for (var h = f; h <= 20; h += step) out.push(h); return out; }
+  var X0 = 5, X1 = 21, TLW = 360, NOW = null; // X1 is 30 (06:00 next day) on the night tab // X0/NOW set per card: today starts BACK_H hours before now
+  function axisHours() { var f = Math.ceil(X0), step = X1 - f <= 9 ? 1 : 2, out = []; if (step === 2 && f % 2) f++; for (var h = f; h <= X1 - 1; h += step) out.push(h); return out; }
   function tx(h) { return ((h - X0) / (X1 - X0)) * TLW; }
   function timelineSvg(r, a, day, pts, bw) {
     var d = state.day, H = 176, top = 30, bot = H - 20, tides = (a && a.tides) || [], z = zoneById[r.spot.area];
@@ -597,15 +610,20 @@
     if (rise != null) [[rise, 'Sunrise ' + clock(st.riseMs)], [set, 'Sunset ' + clock(st.setMs)]].forEach(function (q) { var x = tx(q[0]);
       if (q[0] <= X0 || q[0] >= X1) return;
       out += '<line class="sunl" x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + (top - 14) + '" y2="' + bot + '"/><text class="sunt" x="' + (q[0] < 12 ? x + 3 : x - 3).toFixed(1) + '" y="' + (top - 17) + '" text-anchor="' + (q[0] < 12 ? 'start' : 'end') + '">' + q[1] + '</text>'; });
+    if (state.win === 'night' && z) { var base = dayMs(d) - off * 3600000, prevA = null;
+      for (var mt = X0; mt <= X1; mt += 1 / 12) { var al = P.moonAltitude(base + mt * 3600000, z.center[0], z.center[1]);
+        if (prevA != null && (prevA > 0) !== (al > 0)) { var mx = tx(mt), up = al > 0, lab = (up ? 'Moonrise ' : 'Moonset ') + fmtH(mt), rgt = mx > TLW - 80;
+          out += '<line class="moonl" x1="' + mx.toFixed(1) + '" x2="' + mx.toFixed(1) + '" y1="' + (top - 14) + '" y2="' + bot + '"/><text class="moont" x="' + (rgt ? mx - 3 : mx + 3).toFixed(1) + '" y="' + (top - 17) + '" text-anchor="' + (rgt ? 'end' : 'start') + '">' + lab + '</text>'; }
+        prevA = al; } }
     axisHours().forEach(function (h) { out += '<text class="ax" x="' + tx(h + 0.5).toFixed(1) + '" y="' + (H - 5) + '" text-anchor="middle">' + hhs(h) + '</text>'; });
     if (NOW != null && NOW > X0 && NOW < X1) { var nx = tx(NOW), nearSun = rise != null && [rise, set].some(function (v) { return Math.abs(tx(v) - nx) < 44; }), rt = nx > TLW - 60;
       out += '<line class="nowl" x1="' + nx.toFixed(1) + '" x2="' + nx.toFixed(1) + '" y1="' + (top - 14) + '" y2="' + bot + '"/><text class="nowt" x="' + (rt ? nx - 3 : nx + 3).toFixed(1) + '" y="' + (nearSun ? top - 4 : top - 17) + '" text-anchor="' + (rt ? 'end' : 'start') + '">Now ' + fmtH(NOW) + '</text>'; }
     return out + '<line class="base" x1="0" x2="' + TLW + '" y1="' + bot + '" y2="' + bot + '"/></svg>';
   }
   function stripSvg(a, d) {
-    var hr = a && a.hourly; if (!hr || hr.length < d * 24 + 22) return '';
-    var H = 96, row = function (h) { return hr[d * 24 + h]; }, out = '<div class="tl-strip"><span class="tl-k">Wind, mph (arrow points where it blows; amber over 15)</span><svg viewBox="0 0 ' + TLW + ' ' + H + '" class="tl-svg" aria-label="Wind, pressure and air temperature by hour">';
-    var ah = axisHours(), mid = ah[Math.floor(ah.length / 2)], h0 = ah[0];
+    var hr = a && a.hourly; if (!hr || hr.length < d * 24 + X1) return '';
+    var H = 96, row = function (h) { return hr[d * 24 + h] || {}; }, out = '<div class="tl-strip"><span class="tl-k">Wind, mph (arrow points where it blows; amber over 15)</span><svg viewBox="0 0 ' + TLW + ' ' + H + '" class="tl-svg" aria-label="Wind, pressure and air temperature by hour">';
+    var ah = axisHours(), mid = ah[Math.floor(ah.length / 2)], h0 = ah[0], hz = ah[ah.length - 1];
     ah.forEach(function (h) { var w = row(h), x = tx(h + 0.5), hot = w.windMph > 15;
       out += '<g transform="translate(' + x.toFixed(1) + ',10) rotate(' + ((w.windFrom + 180) % 360) + ')"><path class="warr' + (hot ? ' hot' : '') + '" d="M0,-7 L4,3 L0,0.5 L-4,3Z"/></g><text class="wn' + (hot ? ' hot' : '') + '" x="' + x.toFixed(1) + '" y="30" text-anchor="middle">' + Math.round(w.windMph) + '</text>'; });
     var line = function (key, y0, span, cls) {
@@ -615,8 +633,8 @@
     };
     var pr = function (h) { var q = row(h).pressure; return q == null ? '?' : inHg(q); };
     if (h0 === 6) mid = 13;
-    out += '<text class="pl" x="0" y="48">Pressure ' + pr(h0) + ' / ' + pr(mid) + ' / ' + pr(20) + ' inHg</text>' + line('pressure', 64, 10, 'pline');
-    out += '<text class="tl2" x="0" y="80">Air ' + Math.round(row(h0).airF) + ' / ' + Math.round(row(mid).airF) + ' / ' + Math.round(row(20).airF) + ' F (' + hhs(h0) + ' / ' + hhs(mid) + ' / 20)</text>' + line('airF', 95, 10, 'aline');
+    out += '<text class="pl" x="0" y="48">Pressure ' + pr(h0) + ' / ' + pr(mid) + ' / ' + pr(hz) + ' inHg</text>' + line('pressure', 64, 10, 'pline');
+    out += '<text class="tl2" x="0" y="80">Air ' + Math.round(row(h0).airF) + ' / ' + Math.round(row(mid).airF) + ' / ' + Math.round(row(hz).airF) + ' F (' + hhs(h0) + ' / ' + hhs(mid) + ' / ' + hhs(hz) + ')</text>' + line('airF', 95, 10, 'aline');
     return out + '</svg></div>';
   }
   function footLine(s, d, a) {
@@ -629,8 +647,9 @@
     var sp = r.species || cfg.species, conf = Object.assign({}, cfg, { species: sp }), bias = P.typeBias(learnLog(), sp);
     var base = SPOTS.filter(function (x) { return x.id === r.spot.id; })[0] || r.spot;
     var now = liveH(d), from = firstHour(d);
-    var pts = Object.keys(day.hours).map(Number).filter(function (h) { return h >= from; }).sort(function (a, b) { return a - b; }).map(function (h) {
-      var c = day.hours[h]; if (!c || c.waterF == null) return { h: h, s: null };
+    var hs = hoursOf(day);
+    var pts = Object.keys(hs).map(Number).filter(function (h) { return h >= from; }).sort(function (a, b) { return a - b; }).map(function (h) {
+      var c = hs[h]; if (!c || c.waterF == null) return { h: h, s: null };
       return { h: h, s: Math.round(scoreBest(base, c, conf, bias).score) };
     });
     var ok = pts.filter(function (p) { return p.s != null; }); if (!ok.length) return null;
@@ -646,7 +665,7 @@
     var bw = bestWindow(cv.pts, cv.now);
     var hh = bw && bw.clear ? hhs(bw.h0) + ':00-' + hhs(bw.h1) + ':00' : 'Steady';
     el.hidden = false;
-    el.innerHTML = '<span class="best-k">Best bite ' + esc(dayDate(state.day).label) + '</span><b class="num">' + hh + '</b><span class="best-at">' + esc(r.spot.name.split(',')[0]) + ' &middot; ' + esc(P.SPECIES[cv.sp].label.toLowerCase()) + ' &middot; ' + (bw && bw.clear ? Math.round(bw.s) : bw ? Math.round(bw.lo) + '-' + Math.round(bw.hi) : cv.best.s) + '</span>';
+    el.innerHTML = '<span class="best-k">Best bite ' + esc(dayDate(state.day).label) + (state.win === 'night' ? ' night' : '') + '</span><b class="num">' + hh + '</b><span class="best-at">' + esc(r.spot.name.split(',')[0]) + ' &middot; ' + esc(P.SPECIES[cv.sp].label.toLowerCase()) + ' &middot; ' + (bw && bw.clear ? Math.round(bw.s) : bw ? Math.round(bw.lo) + '-' + Math.round(bw.hi) : cv.best.s) + '</span>';
     el.onclick = function () { state.spot = r.spot.id; render(); var c = $('curve'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
   }
 
