@@ -63,7 +63,7 @@ const ls = (p, k) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'nu
 // 1. Signed out: account box shows the sign-in form, the page works.
 const A0 = await page(null, '');
 await A0.p.waitForTimeout(800);
-check(/Sign in to keep/.test(await A0.p.textContent('#acctmsg')), 'signed-out message');
+check((await A0.p.textContent('#acctbtn')).trim() === 'Sign in' && !(await A0.p.textContent('#acctmsg')).trim(), 'signed out: header says Sign in, no fixed sentence');
 check(await A0.p.$eval('#acctgoogle', (e) => e.href.includes('/auth/v1/authorize?provider=google')), 'google link');
 // 1b. Match the map (DJ, Dec 8): a catch at a glowing spot saves the side the glow shows for that time. Needs forecast
 // data (CI has the run's latest.json); skipped with a note when the page has none.
@@ -158,7 +158,7 @@ check((await ls(B.p, 'bayplanner.log.v1')).length === 2, 'device B has the resul
 // 5. Sign out keeps the data here and shows the form again.
 await B.p.evaluate(() => { document.getElementById('myspots').open = true; });
 await B.p.click('#acctout');
-check(/Sign in to keep/.test(await B.p.textContent('#acctmsg')), 'signed out');
+check((await B.p.textContent('#acctbtn')).trim() === 'Sign in', 'signed out');
 check((await ls(B.p, 'bayplanner.myspots.v1')).length === 1, 'data kept after sign out');
 check(!(await ls(B.p, 'bayplanner.session.v1')), 'session cleared');
 await A.ctx.close(); await B.ctx.close(); await b.close(); mock.close(); site.close();

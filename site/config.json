@@ -440,7 +440,7 @@
     ]
   },
   "finderFilters": {
-    "_readme": "Spot finder filters (DJ, Dec 7). Channel edges: pins go on the lip ~30 ft outside the dredged cut; cuts narrower than minCutWidthFt are skipped (DJ: 100 ft); industrial channels are dropped by name pattern, and the Houston Ship Channel above Morgans Point (north of aboveLat and west of westOfLng) is dropped. Drains: unnamed ones are kept only when they open onto at least minOpenWaterMi of water or onto a tidal back lake. Passes: pin is passEdgeFt off the nearer bank toward the pass center. Offsets and the Morgans Point box are judgment calls.",
+    "_readme": "Spot finder filters (DJ, Dec 7). Channel edges: pins go on the lip ~30 ft outside the dredged cut; cuts narrower than minCutWidthFt are skipped (DJ: 100 ft); industrial channels are dropped by name pattern, and the Houston Ship Channel above Morgans Point (north of aboveLat and west of westOfLng) is dropped. Drains and narrows: kept only with open bay water (0.5 mi fetch in 4 of 16 directions; tidal back lakes count) within 1 mi by water (DJ, Dec 8; collector/candidates.mjs OPEN_BAY). Passes: pin is passEdgeFt off the nearer bank toward the pass center. Offsets and the Morgans Point box are judgment calls.",
     "channel": {
       "lipOffsetFt": 30,
       "insideBelowWidthFt": 300,
@@ -621,7 +621,7 @@
     ]
   },
   "alert": {
-    "_readme": "High-score spot alert (collector/alert.mjs): opens a GitHub issue assigned to the owner, max one a day, when a suggested trout or red spot scores minScore+ on a go-wind day in the next `days` days. DJ turned it on Dec 8 and picked 90 (80 would fire most go-wind days). DJ turned it OFF Dec 8 08:02 CT (too many hits); set enabled true to resume.",
+    "_readme": "High-score spot alert (collector/alert.mjs): opens a GitHub issue assigned to the owner, max one a day, when a suggested trout or red spot scores minScore+ on a go-wind day in the next `days` days. OFF (DJ, Dec 8 08:02 CT, too many hits); the job still logs would-be alerts. Before turning it back on, check why the log shows the same 10 spots at 80, 85 and 90.",
     "enabled": false,
     "minScore": 90,
     "days": 5
