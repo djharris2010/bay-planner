@@ -92,6 +92,11 @@ try {
   out.closedPanel = closed;
   if (closed.open || closed.vis.join() !== 'grab,days') fails.push('closed panel shows ' + closed.vis.join('+') + ', not the handle and day row only');
   if (!closed.ctlAbove) fails.push('map buttons sit under the closed panel');
+  // Tapping a numbered pin, or the best-bite line, with the panel closed opens the panel on that spot's card.
+  const seen = (sel = '#curve') => p.evaluate((q) => { const side = document.getElementById('side'), c = document.querySelector(q), r = c ? c.getBoundingClientRect() : null; return { open: side.classList.contains('open'), card: !!c && c.offsetParent !== null && r.height > 0 && r.top < innerHeight && r.bottom > side.getBoundingClientRect().top }; }, sel);
+  const pinEl = p.locator('.spotpin:has([data-score])').first();
+  if (await pinEl.count()) { await pinEl.tap({ force: true }); await settle(900); const s1 = await seen('#spots .spot[aria-pressed="true"]'); out.pinTap = s1; if (!s1.open || !s1.card) fails.push('tapping a pin with the panel closed did not show its card'); await p.locator('#grab').tap(); await settle(400); }
+  if (await p.evaluate(() => !document.getElementById('best').hidden)) { await p.locator('#best').tap(); await settle(900); const s2 = await seen(); out.bestTap = s2; if (!s2.open || !s2.card) fails.push('tapping the best-bite line with the panel closed did not show the card'); await p.locator('#grab').tap(); await settle(400); }
   await p.locator('#grab').tap(); await settle(400);
   if (!(await p.evaluate(() => document.getElementById('side').classList.contains('open') && document.getElementById('sp').offsetParent !== null && document.getElementById('spots').offsetParent !== null))) fails.push('panel did not open to species and the spot list');
   const card = await p.evaluate(() => { const c = [...document.querySelectorAll('#side [data-s]')].find((e) => e.offsetParent !== null); if (!c) return null; c.click(); return c.dataset.s; });
