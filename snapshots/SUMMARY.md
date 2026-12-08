@@ -1,11 +1,11 @@
 # Suggested spots snapshot
 
-Generated 2026-12-08T05:30:52.021Z. 499 spots, 461 with known depth.
+Generated 2026-12-08T08:09:37.941Z. 539 spots, 491 with known depth.
 
 | Zone | reef | grass | channel | drain | pass | structure | narrows | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| ? | 67 | 88 | 101 | 108 | 9 | 82 | 44 | 499 |
-| **All** | **67** | **88** | **101** | **108** | **9** | **82** | **44** | **499** |
+| ? | 67 | 88 | 105 | 135 | 9 | 86 | 49 | 539 |
+| **All** | **67** | **88** | **105** | **135** | **9** | **86** | **49** | **539** |
 
 ## Problems
 
@@ -39,4 +39,4 @@ Generated 2026-12-08T05:30:52.021Z. 499 spots, 461 with known depth.
 - upper: Dropped Channel edge, Gulf Intracoastal Waterway - Colorado River Crossing ROQ, Matagorda Bay east, 1.3 mi WNW of Colorado: topobathy has it 2+ ft above MLLW (land) and no water within 528 ft
 - mid: Dropped grass Grass edge, Mesquite Bay / Cedar Bayou, 28.091, -96.889: no water 35 ft off the bank within 600 ft
 - mid: Dropped Drain mouth, Elm Bayou, Upper San Antonio / Guadalupe Bay, 3.1 mi WNW of Hog Bayou Ramp: topobathy has it 2+ ft above MLLW (land) and no water within 528 ft
-- sabine: Dropped channel Channel edge, Sabine Pass, Pass Channel LOQ, Sabine Pass / Keith Lake, 2.3 mi SE of Sabine Pass: no water 35 ft off the bank within 600 ft
+- sabine: Dropped Drain mouth, Gallier Canal, Sabine Lake north, 4.1 mi N of Taylors Bayou: topobathy has it 2+ ft above MLLW (land) and no water within 528 ft

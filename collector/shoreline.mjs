@@ -24,6 +24,7 @@ const finePath = resolve(ROOT, arg('--fine', REGION ? `.cache/${REGION}/shorelin
 const r6 = (v) => Math.round(v * 1e6) / 1e6;
 // Last good copy of each OSM answer, kept across runs (see overpass.mjs). Per region when --region is given.
 if (REGION && !process.env.OSM_CACHE_DIR) process.env.OSM_CACHE_DIR = resolve(ROOT, `.cache/${REGION}/osm`);
+if (REGION && !process.env.OSM_BACKUP_DIR) process.env.OSM_BACKUP_DIR = resolve(ROOT, `.osm-backup/${REGION}`);
 const MAX_AGE_MS = 7 * 86400000;
 async function ageMs(p) { try { return Date.now() - (await stat(p)).mtimeMs; } catch { return Infinity; } }
 
@@ -42,7 +43,7 @@ async function main() {
       let tidal = { lines: [], names: [], rings: [] }, tidalFailed = false;
       try {
         const wq = `[out:json][timeout:180];(way["natural"="water"](${s},${w},${n},${e});relation["natural"="water"](${s},${w},${n},${e}););out geom;`;
-        tidal = tidalWaterLines((await overpass(wq, 'tidal water')).elements, lines);
+        tidal = tidalWaterLines((await overpass(wq, 'tidal water')).elements, lines, config.region.shoreline || {});
         console.log(`shoreline: ${tidal.lines.length} tidal back-lake edges added (${tidal.names.slice(0, 40).join(', ')})`);
       } catch (err) { tidalFailed = true; console.warn(`shoreline: tidal water fetch failed (${err.message}); coastline only`); }
       // Incomplete or stale this run (back lakes missing, or a last good copy was used): keep last week's shoreline if

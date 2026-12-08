@@ -16,6 +16,9 @@ test('spot plan: 7+ days old or missing rebuilds without --force', () => {
 test('spot plan: version bump forces a rebuild and a shoreline refetch', () => {
   assert.deepEqual(planRegion({ ...base, candVersion: 'v21', shoreVersion: 'v6' }), { shoreReset: true, force: true, rebuild: true });
 });
+test('spot plan: a shoreline bump alone also rebuilds the spots', () => {
+  assert.deepEqual(planRegion({ ...base, shoreVersion: 'v6' }), { shoreReset: true, force: true, rebuild: true });
+});
 test('spot plan: a missing stamp (carried over from the old per-region caches) counts as current', () => {
   assert.deepEqual(planRegion({ ...base, candStamp: null, shoreStamp: null }), { shoreReset: false, force: false, rebuild: false });
 });

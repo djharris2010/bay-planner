@@ -1,0 +1,102 @@
+// Phone-size merge gate (DJ, Dec 8): the page at DJ's phone size (iPhone Pro Max, 440 x 956 CSS px at 3x), on real data, with screenshots, before any
+// map or scoring merge. Usage: node test/phone-gate.mjs <url> [outDir]
+// Checks: no page errors; the map draws tiles; numbered pins show from zoom 11; every numbered pin has its fish marker
+// by it (GLOW_MI); zooming in on the #1 fish keeps that zone on the visible part of the map (above the bottom panel).
+// GATE_STRICT=1 makes the fish checks fail the run; without it they are reported as warnings.
+// Screenshots go to outDir as PNG (CI uploads them) and are also printed as base64 JPEG between GATE_SHOT markers,
+// because cloud sessions can read the job log but cannot download artifacts.
+import { createRequire } from 'node:module';
+import { mkdirSync, writeFileSync } from 'node:fs';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const url = process.argv[2], outDir = process.argv[3] || 'gate-shots', strict = process.env.GATE_STRICT === '1', GLOW_MI = 0.3;
+mkdirSync(outDir, { recursive: true });
+const b = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {});
+const ctx = await b.newContext({ viewport: { width: 440, height: 956 }, deviceScaleFactor: 3,
+  userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', isMobile: true, hasTouch: true });
+const p = await ctx.newPage();
+const errors = [], warns = [], fails = [], out = { url, viewport: '440x956 @3x (iPhone Pro Max)', strict };
+p.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push('console: ' + m.text()); });
+const settle = (ms = 1200) => p.waitForTimeout(ms);
+async function shot(name) {
+  await p.waitForFunction(() => document.querySelectorAll('.leaflet-tile-loaded').length >= 4, null, { timeout: 15000 }).catch(() => {});
+  await settle(1500);
+  writeFileSync(`${outDir}/${name}.png`, await p.screenshot());
+  const jpg = (await p.screenshot({ type: 'jpeg', quality: 40 })).toString('base64');
+  console.log(`GATE_SHOT_BEGIN ${name}`); for (let i = 0; i < jpg.length; i += 4000) console.log(jpg.slice(i, i + 4000)); console.log(`GATE_SHOT_END ${name}`);
+}
+// What is on the visible part of the map (not under the bottom panel): pins and fish with their map positions.
+const scene = () => p.evaluate(() => {
+  const m = window.__bpMap, box = m.getContainer().getBoundingClientRect(), side = document.getElementById('side');
+  let bottom = box.bottom; if (side && side.offsetParent !== null) { const r = side.getBoundingClientRect(); if (r.top > box.top + 60 && r.top < box.bottom) bottom = r.top; }
+  const grab = (sel) => [...document.querySelectorAll(sel)].map((e) => { const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, ll = m.containerPointToLatLng([x - box.x, y - box.y]);
+    const sc = e.querySelector('[data-score]'); return { t: e.textContent.trim(), score: sc ? +sc.dataset.score : null, lat: ll.lat, lng: ll.lng, seen: x > box.x && x < box.right && y > box.y && y < bottom }; });
+  const c = m.getCenter(), pxPerMi = Math.abs(m.latLngToContainerPoint([c.lat + 1 / 69.05, c.lng]).y - m.latLngToContainerPoint(c).y);
+  return { pxPerMi, zoom: m.getZoom(), pins: grab('.spotpin'), fish: grab('.fishmark'), windbox: !!document.querySelector('#windbox:not([hidden])') };
+});
+const miles = (a, b2) => Math.hypot((a.lat - b2.lat) * 69.05, (a.lng - b2.lng) * 69.17 * Math.cos(a.lat * Math.PI / 180));
+// Put a point in the middle of the part of the map the bottom panel does not cover, as a pinch on it would
+// (the map's own center sits at the panel's top edge on a phone).
+const centerOn = async (la, ln, z) => { await p.evaluate(([la2, ln2, z2]) => { const m = window.__bpMap, box = m.getContainer().getBoundingClientRect(), side = document.getElementById('side'); let bottom = box.bottom;
+  if (side && side.offsetParent !== null) { const r = side.getBoundingClientRect(); if (r.top > box.top + 60 && r.top < box.bottom) bottom = r.top; }
+  m.setView([la2, ln2], z2, { animate: false }); m.panBy([0, (box.height - (bottom - box.top)) / 2], { animate: false }); }, [la, ln, z]); await settle(); };
+const flag = (msg) => (strict ? fails : warns).push(msg);
+try {
+  await p.goto(url, { waitUntil: 'load', timeout: 60000 });
+  await p.waitForFunction(() => document.querySelectorAll('.leaflet-tile-loaded').length >= 4, null, { timeout: 30000 }).catch(() => {});
+  out.tiles = await p.locator('.leaflet-tile-loaded').count();
+  if (!(out.tiles >= 4)) fails.push('no map tiles at phone size');
+  await p.click('[data-sp="trout"]').catch(() => {}); await settle(800);
+  await shot('1-open');
+  // Zoom in until the numbered pins show.
+  // Zoom in on the top-ranked spot of the opening view (the middle of a zone can be marsh with no spots).
+  await p.evaluate(() => { const m = window.__bpMap, t = (window.__bpTop || [])[0]; if (!t) m.setZoom(Math.max(12, m.getZoom())); return t || null; }).then((t) => t && centerOn(t.lat, t.lng, 12)); await settle();
+  // Look at the best day and window of the next three days, so the screenshots show the glow when there is one.
+  const combos = await p.evaluate(() => { const o = []; [...document.querySelectorAll('#days [data-d]')].slice(0, 3).forEach((d) => [...document.querySelectorAll('#win button[data-w]')].filter((w) => w.dataset.w !== 'night').forEach((w) => o.push([d.dataset.d, w.dataset.w]))); return o; });
+  const pickCombo = async ([d, w]) => { await p.evaluate(([d2, w2]) => { const a = document.querySelector('#days [data-d="' + d2 + '"]'), b2 = document.querySelector('#win button[data-w="' + w2 + '"]'); if (a) a.click(); if (b2 && b2.offsetParent !== null) b2.click(); }, [d, w]); await settle(500);
+    return p.evaluate(() => Math.max(0, ...[...document.querySelectorAll('.spotpin [data-score]')].map((e) => +e.dataset.score))); };
+  let bestC = null, bestV = -1;
+  for (const c of combos) { const v = await pickCombo(c); if (v > bestV) { bestV = v; bestC = c; } }
+  if (bestC) { await pickCombo(bestC); out.view = { day: +bestC[0], window: bestC[1], topScore: bestV }; }
+  let s = await scene();
+  out.zoom12 = { pins: s.pins.filter((x) => x.t).length, fish: s.fish.length, windbox: s.windbox };
+  if (!s.pins.some((x) => x.t)) fails.push('no numbered pins at zoom 12');
+  // Every numbered pin on screen should have a fish by it.
+  const far = [];
+  out.heatMin = await p.evaluate(() => +((document.getElementById('heatlo') || {}).textContent) || 70);
+  // Pins under the heat cutoff get no glow and no fish (a slow day leaves the map clear), so they are not checked.
+  for (const pin of s.pins.filter((x) => x.t && x.seen && (x.score == null || x.score >= out.heatMin))) {
+    const d = Math.min(...s.fish.map((f) => miles(pin, f)), Infinity);
+    if (d > GLOW_MI + 32 / s.pxPerMi) far.push(`#${pin.t} ${d === Infinity ? 'no fish' : d.toFixed(2) + ' mi'}`);
+  }
+  out.fishFarFromPin = far; if (far.length) flag('fish not by its pin: ' + far.join(', '));
+  await shot('2-zoom12');
+  // Zoom in on the #1 spot, then on its fish: the zone must stay on the visible map.
+  const one = s.pins.find((x) => x.t === '1');
+  if (one) {
+    await centerOn(one.lat, one.lng, 14);
+    s = await scene(); await shot('3-spot1-zoom14');
+    const pin1 = s.pins.find((x) => x.t === '1') || one, f1 = s.fish.slice().sort((x, y) => miles(pin1, x) - miles(pin1, y))[0];
+    if (f1) {
+      await centerOn(f1.lat, f1.lng, 16);
+      s = await scene(); await shot('4-fish1-zoom16');
+      out.zoom16 = { pinsSeen: s.pins.filter((x) => x.t && x.seen).length, fishSeen: s.fish.filter((x) => x.seen).length };
+      if (!s.fish.some((x) => x.seen)) flag('zoomed in on the #1 fish and the zone vanished');
+    } else if (pin1.score == null || pin1.score >= out.heatMin) flag('#1 has no fish at zoom 14');
+    else out.note = '#1 scores ' + pin1.score + ', under the cutoff: no glow expected';
+  }
+  // Tap the first spot in the list: the app pans to it, and the pin must land on the visible part of the map.
+  const card = await p.evaluate(() => { const c = [...document.querySelectorAll('#side [data-s]')].find((e) => e.offsetParent !== null); if (!c) return null; c.click(); return c.dataset.s; });
+  if (card) { await settle(1500); const at = await p.evaluate((id) => { const t = (window.__bpTop || []).find((x) => x.id === id), m = window.__bpMap; if (!t) return null;
+      const box = m.getContainer().getBoundingClientRect(), side = document.getElementById('side'); let bottom = box.height;
+      if (side && side.offsetParent !== null) { const r = side.getBoundingClientRect(); if (r.top > box.top + 60 && r.top < box.bottom) bottom = r.top - box.top; }
+      const pt = m.latLngToContainerPoint([t.lat, t.lng]); return { x: Math.round(pt.x), y: Math.round(pt.y), w: Math.round(box.width), visibleH: Math.round(bottom) }; }, card);
+    out.tapSpot = at; await shot('5-tap-spot');
+    if (at && !(at.x > 20 && at.x < at.w - 20 && at.y > 20 && at.y < at.visibleH - 20)) flag('tapped a spot in the list and its pin landed off the visible map');
+  }
+} catch (e) { errors.push('gate: ' + e.message); }
+if (errors.length) fails.push('errors');
+out.errors = errors; out.warnings = warns; out.result = fails.length ? 'FAIL: ' + fails.join('; ') : warns.length ? 'PASS with warnings' : 'PASS';
+console.log('PHONE_GATE ' + JSON.stringify(out, null, 1));
+await b.close();
+process.exit(fails.length ? 1 : 0);

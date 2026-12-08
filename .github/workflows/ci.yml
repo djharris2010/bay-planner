@@ -62,8 +62,15 @@ jobs:
         with:
           path: ~/.cache/pip
           key: pip-rasterio-v1
+      - name: Unpack the repo backup of the last good OpenStreetMap answers (branch osm-backup; used only when Overpass and the cache copy both fail)
+        continue-on-error: true
+        run: |
+          mkdir -p .osm-backup
+          if git fetch -q --depth 1 origin osm-backup; then git archive FETCH_HEAD | tar -x -C .osm-backup; echo "osm-backup: $(find .osm-backup -name '*.gz' | wc -l) files"; else echo "osm-backup: no branch yet"; fi
       - name: Shoreline + spot generator, every region (always rebuilt on a PR, drop guard off)
         id: spots
+        env:
+          SHORELINE_VERSION: v6   # keep in step with pages.yml so a shoreline change is tested here
         run: node collector/spots-all.mjs --force --no-guard
       - name: Save this PR's OpenStreetMap answers (PR-scoped; only when they changed)
         id: ckey
@@ -115,6 +122,20 @@ jobs:
           (python3 -m http.server 8000 --directory site >/dev/null 2>&1 &)
           sleep 2
           node test/smoke.mjs http://localhost:8000/ | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Phone-size gate (iPhone Pro Max, this build, live data, screenshots)
+        run: |
+          set -o pipefail
+          GATE_STRICT=1 node test/phone-gate.mjs http://localhost:8000/ gate-shots | tee /tmp/gate.log | awk '/^GATE_SHOT_BEGIN/{f=1} !f{print} /^GATE_SHOT_END/{f=0}' | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Phone-size gate screenshots (log copy for cloud sessions)
+        if: always()
+        run: awk '/^GATE_SHOT_BEGIN/{f=1} f{print} /^GATE_SHOT_END/{f=0}' /tmp/gate.log || true
+      - name: Upload phone screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phone-gate-shots
+          path: gate-shots
+          retention-days: 14
       - name: Account sync browser test (mock Supabase)
         run: |
           set -o pipefail

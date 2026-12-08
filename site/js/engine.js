@@ -26,11 +26,11 @@
     species: 'redfish',
     // Fish behavior only (DJ, Dec 5 2026): access / run distance (was 6) is not scored; the rest are re-normalized as before.
     weights: { depth: 18, shelter: 20, tide: 18, species: 14, thermal: 10, clarity: 10, forage: 8, front: 10 },
-    // Placeholder thresholds. Set your own from experience with the boat; these are not safety guidance.
-    boat: { greenMph: 12, amberMph: 18 },
+    // DJ's limits (good to 15, home above 20), same as site/config.json boat. Fallback only; config wins.
+    boat: { greenMph: 15, amberMph: 20 },
     // Deep-side depth (ft) the model prefers, by water temperature (F).
     depthTargets: [[52, 6.5], [58, 5.5], [65, 4.5], [999, 3.5]],
-    year: 2026
+    year: new Date().getFullYear()   // data age is counted from the current year (was hard-coded 2026)
   };
 
   /* Species profiles, revised Dec 4 2026 after reading TPWD species pages and Texas Saltwater Fishing Magazine articles.
@@ -63,6 +63,8 @@
       // SOURCED: Galveston Bay guide (Hillman, TSF Magazine Dec 2025): mud and shell lined guts and ledges; congregate near live shell reefs as winter goes on;
       //   a temperature drop into the mid to upper 40s pushes them deep; near deep water but not necessarily the deepest; after a front they can suspend along ledges.
       // SOURCED: TPWD: dropoffs around grass flats, channels, oyster reefs; deep rivers, harbors, channels in very cold weather; best after a norther subsides.
+      // GUIDE REPORTS DISAGREE (TPWD weekly reports 2001-2026, analysis/reports, DJ Dec 8: flag, no change): at 75F+ guides
+      //   report trout at a median 8 ft (121 depth mentions, 12 guides) vs the 4 ft target below. To-do before spring: split by time of day.
       depthTargets: [[50, 6.5], [58, 5.5], [65, 5.0], [999, 4.0]],
       affinity: { shell_edge: 1.0, cut: 1.0, point: 0.8, lee_pocket: 0.7, flat_edge: 0.6, drain_mouth: 0.6 },
       bottomFit: { shell: 1, grass: 0.9, mixed: 0.85, mud: 0.75, sand: 0.6 },
@@ -71,7 +73,7 @@
       coldGate: { below: 50, types: ['flat_edge'], mult: 0.5, text: 'Below about 50F trout leave shallow flats for deeper guts and ledges.' },
       frontFit: {
         pre:     { shell_edge: 0.95, point: 0.9, flat_edge: 0.8, drain_mouth: 0.7, cut: 0.8, lee_pocket: 0.5 },
-        post:    { cut: 1.0, lee_pocket: 0.75, shell_edge: 0.7, drain_mouth: 0.4, point: 0.4, flat_edge: 0.2 },
+        post:    { cut: 1.0, lee_pocket: 0.75, shell_edge: 0.7, drain_mouth: 0.4, point: 0.4, flat_edge: 0.2 },  // GUIDE REPORTS DISAGREE (analysis/reports H4, DJ Dec 8: flag, no change): 1,422 post-front weeks mention flats slightly more, not less
         warming: { shell_edge: 0.9, point: 0.8, cut: 0.85, flat_edge: 0.75, drain_mouth: 0.6, lee_pocket: 0.55 },
         stable:  { shell_edge: 0.9, cut: 0.85, point: 0.85, flat_edge: 0.8, drain_mouth: 0.6, lee_pocket: 0.55 }
       },
@@ -159,6 +161,9 @@
     depth: 'Depth fit', shelter: 'Wind shelter', tide: 'Tide movement', thermal: 'Warming',
     clarity: 'Water clarity', forage: 'Bait habitat', front: 'Front timing', access: 'Access'
   };
+
+  // Fish the wind (DJ, Dec 8): shelter counts from 15 mph, full at 20. Flounder mild preference below that (0.3, a pick).
+  const SHELTER_FROM_MPH = 15, SHELTER_FULL_MPH = 20, FLOUNDER_MILD_SHELTER = 0.3;
 
   /* ---------- Window building ---------- */
   const WINDOWS = { dawn: [6, 9], midday: [10, 13], afternoon: [14, 17], evening: [17, 20] };
@@ -294,7 +299,9 @@
         frontToday: frontDay,
         tide: td,
         // DJ, Dec 5: boat status uses the AVERAGE sustained wind across the fishing window, not the peak hour or gusts.
-        boat: boatStatus(mean(spd), opts && opts.boat ? opts.boat : DEFAULT_CONFIG.boat)
+        boat: boatStatus(mean(spd), opts && opts.boat ? opts.boat : DEFAULT_CONFIG.boat),
+        // Borderline tag (DJ, Dec 8): 0-3 mph over either limit. A tag only; the go/caution/stay limits do not move.
+        boatBorderline: boatBorderline(mean(spd), opts && opts.boat ? opts.boat : DEFAULT_CONFIG.boat)
       };
       days.push(day);
     }
@@ -357,6 +364,13 @@
     return 'stable';
   }
 
+  // Borderline (DJ, Dec 8): NWS wind ran ~3 mph high in the Dec 4-7 check, so a forecast just over a limit may really
+  // be under it. Tag only the 3 mph just above each limit (15-18 and 20-23 by default); the limits do not move.
+  const BORDERLINE_MPH = 3;
+  function boatBorderline(windMph, boat) {
+    const band = boat.borderlineMph != null ? boat.borderlineMph : BORDERLINE_MPH;
+    return windMph != null && [boat.greenMph, boat.amberMph].some((lim) => windMph > lim && windMph <= lim + band);
+  }
   function boatStatus(windMph, boat) {
     if (windMph <= boat.greenMph) return 'go';
     if (windMph <= boat.amberMph) return 'caution';
@@ -525,7 +539,13 @@
       ff = clamp(spot.fetchMi / 4);
     }
     const sp = speciesOf(cfg);
-    const exposure = onshore * clamp(c.windMph / 22) * (0.4 + 0.6 * ff) * sp.exposureMult;
+    // Fish the wind (DJ, Dec 8; TPWD wind test, analysis/windtest): at 8-15 mph nets on wind-blown and sheltered shores
+    // caught the same, so shelter is neutral below 15 mph and ramps in from 15 to full at 20 (boat: good to 15, home
+    // above 20). No wind-side bonus (nets showed none). Flounder keep a mild shelter preference from 8 mph (they were
+    // the one species with fewer fish on the wind-blown shore, 0.74x): up to 30% of the full penalty by 15 mph.
+    let windF = clamp((c.windMph - SHELTER_FROM_MPH) / (SHELTER_FULL_MPH - SHELTER_FROM_MPH));
+    if (((cfg && cfg.species) || 'redfish') === 'flounder') windF = Math.max(windF, FLOUNDER_MILD_SHELTER * clamp((c.windMph - 8) / (SHELTER_FROM_MPH - 8)));
+    const exposure = onshore * windF * (0.4 + 0.6 * ff) * sp.exposureMult;
     f.shelter = 1 - exposure;
     x.onshore = onshore;
 
@@ -764,14 +784,28 @@
 
   // Catch log: fish count -> the 0/1/2 result the ranking learns from (0 skunked, 1 fish, 2 five or more; judgment call).
   function catchResult(count) { return count >= 5 ? 2 : count >= 1 ? 1 : 0; }
+  // Side fished vs the wind (DJ's "windward / lee" pick): the side whose face points within 67.5 deg of where the wind
+  // comes from is windward (wind blows onto it, bait stacks); within 67.5 deg of where it goes is lee; else crosswind.
+  const SIDE_DEG = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315 };
+  function sideVsWind(side, windFromDeg, windMph) {
+    if (!side || SIDE_DEG[side] == null || windFromDeg == null || !(windMph >= 3)) return null;
+    const d = angDiff(SIDE_DEG[side], windFromDeg);
+    return d <= 67.5 ? 'windward' : d >= 112.5 ? 'lee' : 'crosswind';
+  }
   function catchCsv(log, spotName) {
-    const cols = ['fishedAt', 'spot', 'spotType', 'zone', 'species', 'count', 'kept', 'biggestIn', 'lure', 'notes', 'windMph', 'windFromDeg', 'waterF', 'tideStage', 'pressureTrend', 'frontPhase', 'score'];
+    // Forecast columns = what the page predicted at logging; meas* = what the NOAA gauges read (filled in by the hourly run).
+    const cols = ['fishedAt', 'hoursFished', 'spot', 'spotType', 'zone', 'lat', 'lng', 'species', 'count', 'stoppedNoFish', 'kept', 'biggestIn', 'lure', 'notes', 'sideFished', 'sideSuggested', 'sideVsWind', 'measSideVsWind',
+      'windMph', 'windFromDeg', 'waterF', 'tideStage', 'pressureTrend', 'frontPhase', 'score',
+      'measWindMph', 'measWindFromDeg', 'measGustMph', 'measWaterF', 'measTideStage', 'measTideChangeFt', 'measStations'];
     const q = (v) => { const t = v == null ? '' : String(v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
     const rows = (log || []).map((e) => {
-      const c = e.conditions || {};
+      const c = e.conditions || {}, m = e.measured || {}, mw = m.wind || {}, mt = m.tide || {}, mf = m.water || {};
       const v = { fishedAt: e.fishedAt || e.at, spot: e.spotName || (spotName ? spotName(e.spotId) : '') || e.spotId, spotType: e.spotType, zone: e.zone, species: e.species,
         count: e.count != null ? e.count : '', kept: e.kept, biggestIn: e.biggestIn, lure: e.lure, notes: e.notes,
-        windMph: c.windMph, windFromDeg: c.windFromDeg, waterF: c.waterF, tideStage: c.tideStage, pressureTrend: c.pressureTrend, frontPhase: c.frontPhase, score: c.score };
+        hoursFished: e.hoursFished, lat: e.lat, lng: e.lng, stoppedNoFish: e.stoppedNoFish ? 'yes' : '', sideFished: e.sideFished, sideSuggested: e.sideSuggested, sideVsWind: e.sideVsWind, measSideVsWind: m.sideVsWind,
+        windMph: c.windMph, windFromDeg: c.windFromDeg, waterF: c.waterF, tideStage: c.tideStage, pressureTrend: c.pressureTrend, frontPhase: c.frontPhase, score: c.score,
+        measWindMph: mw.mph, measWindFromDeg: mw.fromDeg, measGustMph: mw.gustMph, measWaterF: mf.f, measTideStage: mt.stage, measTideChangeFt: mt.changeFt,
+        measStations: [mw.station, mf.station, mt.station].filter(Boolean).join(' ') };
       return cols.map((k) => q(v[k])).join(',');
     });
     return [cols.join(',')].concat(rows).join('\n') + '\n';
@@ -803,11 +837,17 @@
     const rs = rs0;
     const mult = 1; // no multiplier on the total any more; rules and your results move their factor instead
     const score = clamp(raw / 100) * 100;
-    const age = Math.max(0, cfg.year - spot.vintage);
+    // Data age in years. Survey layers carry their year; rebuilt-weekly sources ("weekly", "current") are age 0.
+    // (344 of 499 spots carried those words, so this was NaN and every one of them showed Low.)
+    const vint = Number(spot.vintage);
+    const age = Number.isFinite(vint) && vint > 1900 ? Math.max(0, (cfg.year || new Date().getFullYear()) - vint) : 0;
     const conf = clamp(1 - 0.08 * cond.horizonDays - 0.07 * age) * (cond.night ? 0.6 : 1); // night model is new
+    // Found spots nobody has checked (status "unverified") top out at Medium (Fable review, Dec 8): only claim what the data backs.
+    let confidence = conf >= 0.75 ? 'High' : conf >= 0.55 ? 'Medium' : 'Low';
+    if (confidence === 'High' && spot.status === 'unverified') confidence = 'Medium';
     return {
       spot, score, raw, mult, parts,
-      confidence: conf >= 0.75 ? 'High' : conf >= 0.55 ? 'Medium' : 'Low',
+      confidence,
       confidenceValue: conf, dataAgeYears: age,
       why: explain(spot, cond, f, x, cfg).concat(rs.notes), researchMult: rs.mult,
       warn: warnings(spot, cond, x, cfg)
@@ -820,10 +860,10 @@
     const faces = dirName(spot.orientationDeg);
     if (x.upwindMi != null) {
       const up = x.upwindMi >= 15 ? '15+' : x.upwindMi < 0.1 ? 'under 0.1' : x.upwindMi.toFixed(1);
-      if (c.windMph >= 8 && f.shelter >= 0.75) out.push({ k: 'shelter', t: `Sheltered from the ${wind} wind: ${up} mi of open water upwind (measured from the shoreline).` });
+      if (c.windMph >= SHELTER_FROM_MPH && f.shelter >= 0.75) out.push({ k: 'shelter', t: `Sheltered from the ${wind} wind: ${up} mi of open water upwind (measured from the shoreline).` });
       if (f.shelter < 0.45) out.push({ k: 'shelter', t: `Exposed: ${up} mi of open water upwind of the ${wind} wind.`, neg: true });
     } else {
-      if (c.windMph >= 8 && f.shelter >= 0.75) out.push({ k: 'shelter', t: `Sheltered from the ${wind} wind; its open water faces ${faces}.` });
+      if (c.windMph >= SHELTER_FROM_MPH && f.shelter >= 0.75) out.push({ k: 'shelter', t: `Sheltered from the ${wind} wind; its open water faces ${faces}.` });
       if (f.shelter < 0.45) out.push({ k: 'shelter', t: `Exposed. Open water faces ${faces}, into the ${wind} wind.`, neg: true });
     }
     const spn = speciesOf(cfg);
@@ -943,10 +983,67 @@
     return { ageDays: Math.round(age * 10) / 10, illum: Math.round(illum * 100) / 100, name };
   }
 
+  /* Where to fish on a spot's saved outline (DJ, Dec 8). Pure geometry in miles, no map or zoom involved.
+   * pin {lat, lng}; shape = { pts, closed, in } or { lines }; opts: brightDeg (compass direction the lit face looks
+   * toward), dimDeg (optional second face, drawn dim), maxMi (0.3: nothing farther from the pin is lit, so the fish
+   * always sits by its number).
+   *  - Patch outlines (reef, grass) carry in: 'R' = interior on the right walking the points. A segment faces a
+   *    direction when its outward normal is within 70 degrees of it.
+   *  - Open lines (channel edges, banks, jetties) have no inside: a point counts when it lies within 70 degrees of
+   *    the direction as seen from the pin.
+   * The run nearest the pin wins. Returns { bright, dim, fish, onEdge }: runs are [[lat, lng], ...] or null; fish is
+   * the middle of the bright run, or a point 150 ft off the pin toward brightDeg when no stretch qualifies. */
+  function zoneGlow(pin, shape, opts) {
+    const o = opts || {}, maxMi = (o.maxMi || 0.3) * 0.98, kx = 69.17 * Math.cos(rad(pin.lat)), ky = 69.05;
+    const toXY = (q) => [(q[1] - pin.lng) * kx, (q[0] - pin.lat) * ky], toLL = (p) => [pin.lat + p[1] / ky, pin.lng + p[0] / kx];
+    const gap = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
+    const lenOf = (r) => { let n = 0; for (let i = 1; i < r.length; i++) n += Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1]); return n; };
+    const nearOf = (r) => { let d = Infinity; for (let i = 1; i < r.length; i++) d = Math.min(d, segDist(r[i - 1], r[i])); return d; };
+    function segDist(a, b) { const ex = b[0] - a[0], ey = b[1] - a[1], L = ex * ex + ey * ey, t = L ? Math.max(0, Math.min(1, -(a[0] * ex + a[1] * ey) / L)) : 0; return Math.hypot(a[0] + ex * t, a[1] + ey * t); }
+    // Cut a segment to the part inside the maxMi circle around the pin (null when it lies outside).
+    function clip(a, b) {
+      const ex = b[0] - a[0], ey = b[1] - a[1], A = ex * ex + ey * ey; if (!A) return Math.hypot(a[0], a[1]) <= maxMi ? [a, b] : null;
+      const B = 2 * (a[0] * ex + a[1] * ey), C = a[0] * a[0] + a[1] * a[1] - maxMi * maxMi, D = B * B - 4 * A * C; if (D < 0) return null;
+      const q = Math.sqrt(D), t0 = Math.max(0, (-B - q) / (2 * A)), t1 = Math.min(1, (-B + q) / (2 * A)); if (t1 <= t0) return null;
+      return [[a[0] + ex * t0, a[1] + ey * t0], [a[0] + ex * t1, a[1] + ey * t1]];
+    }
+    let deg0 = 0; const bearing = (x, y) => (Math.atan2(x, y) * 180 / Math.PI + 360) % 360;
+    const parts = !shape ? [] : (shape.lines || (shape.pts && shape.pts.length > 1 ? [shape.pts] : [])).map((l) => l.map(toXY));
+    const patch = !!(shape && shape.in === 'R' && !shape.lines);
+    function runsFacing() {
+      const runs = [];
+      parts.forEach((px) => {
+        let run = null;
+        for (let i = 1; i < px.length; i++) {
+          const a = px[i - 1], b = px[i], ex = b[0] - a[0], ey = b[1] - a[1];
+          let ok;
+          if (patch) ok = gap(bearing(-ey, ex), deg0) <= 70; // outward normal = left of travel (inside is on the right)
+          else { const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; ok = Math.hypot(mx, my) < 0.01 || gap(bearing(mx, my), deg0) <= 70; }
+          const c = ok ? clip(a, b) : null;
+          if (c) { if (run && Math.hypot(run[run.length - 1][0] - c[0][0], run[run.length - 1][1] - c[0][1]) < 1e-9) run.push(c[1]); else { if (run) runs.push(run); run = [c[0], c[1]]; } }
+          else if (run) { runs.push(run); run = null; }
+        }
+        if (run) runs.push(run);
+      });
+      return runs.filter((r) => lenOf(r) >= 0.01);
+    }
+    function pick(d) {
+      if (d == null) return null; deg0 = d;
+      let best = null, bd = Infinity, bl = 0;
+      runsFacing().forEach((r) => { const n = nearOf(r), l = lenOf(r); if (n < bd - 0.01 || (Math.abs(n - bd) <= 0.01 && l > bl)) { best = r; bd = n; bl = l; } });
+      return best;
+    }
+    const bright = pick(o.brightDeg), dim = o.dimDeg != null ? pick(o.dimDeg) : null;
+    let fish;
+    if (bright) { const half = lenOf(bright) / 2; let n = 0; fish = bright[0]; for (let i = 1; i < bright.length; i++) { const d = Math.hypot(bright[i][0] - bright[i - 1][0], bright[i][1] - bright[i - 1][1]); if (n + d >= half) { const f = d ? (half - n) / d : 0; fish = [bright[i - 1][0] + (bright[i][0] - bright[i - 1][0]) * f, bright[i - 1][1] + (bright[i][1] - bright[i - 1][1]) * f]; break; } n += d; } }
+    else { const r = rad(o.brightDeg || 0), off = o.brightDeg != null ? 0.03 : 0; fish = [Math.sin(r) * off, Math.cos(r) * off]; }
+    return { bright: bright ? bright.map(toLL) : null, dim: dim ? dim.map(toLL) : null, fish: toLL(fish), onEdge: !!bright };
+  }
+
   return {
-    fetchByDir, frontChecks, sunTimes, moonPhase, moonAltitude, NIGHT, baitNote, gigNight, research, adjustFactor, catchResult, catchCsv, speciesFit, fitsSpecies, FIT_MIN, seasonNote,
+    fetchByDir, zoneGlow, frontChecks, sunTimes, moonPhase, moonAltitude, NIGHT, baitNote, gigNight, research, adjustFactor, catchResult, catchCsv, sideVsWind, speciesFit, fitsSpecies, FIT_MIN, seasonNote,
     DEFAULT_CONFIG, FACTOR_LABELS, TYPE_LABEL, WINDOWS, SPECIES, SPECIES_LIST,
-    detectFronts, tideAt, tideDay, buildDays, boatStatus, typeBias,
+    detectFronts, tideAt, tideDay, buildDays, boatStatus, boatBorderline, typeBias,
     scoreSpot, rankSpots, dirName, vecMeanDeg, angDiff
   };
 });
