@@ -180,7 +180,7 @@
       var d = DATA.areas && DATA.areas[a.id];
       built[a.id] = d && d.hourly ? P.buildDays({ hourly: d.hourly, tides: d.tides || [], waterF: d.waterF || [null] }, {
         boat: cfg.boat, fishingWindow: CONFIG.fishingWindow,
-        startDate: DATA.startDate, center: a.center, utcOffsetH: off, zone: a.id, flounderRun: d.flounderRun || null
+        startDate: DATA.startDate, center: a.center, utcOffsetH: off, zone: a.id, riverHigh: (DATA.rivers || []).some(function (r) { return (r.zones || []).indexOf(a.id) >= 0 && r.pct != null && r.pct >= 90; }), flounderRun: d.flounderRun || null
       }) : null;
     });
   }
@@ -402,7 +402,7 @@
     var why = [(g.dark ? '' : 'moon ') + Math.round(g.illum * 100) + '% lit', (g.calm ? '' : 'wind ') + Math.round(g.windMph) + ' mph'];
     if (g.level != null) why.push(g.level ? 'water near the table' : 'water running high');
     return '<span class="notice"><b>Gig night 20-23:</b> ' + (g.ok ? 'good, dark and calm' : 'poor') + ' (' + why.join(', ') + '). Flounder are easiest to see on dark, calm nights with the water not blown in.' +
-      (function () { var d = new Date(dayMs(state.day)); return P.seasonNote('flounder', d.getUTCMonth() + 1, d.getUTCDate()) ? ' Closed season: none can be kept, so no gigging.' : ''; })() + '</span>';
+      (function () { var d = new Date(dayMs(state.day)); return P.seasonNote('flounder', d.getUTCMonth() + 1, d.getUTCDate(), state.zone) ? (/^sabine_/.test(state.zone || '') ? ' Closed season on at least one side of the state line (Louisiana Oct 15 to Nov 30, Texas Nov 1 to Dec 14).' : ' Closed season: none can be kept, so no gigging.') : ''; })() + '</span>';
   }
   function baitLine() {
     if (!DATA.startDate) return '';
@@ -751,7 +751,7 @@
       return '<button class="spot" data-s="' + esc(s.id) + '" aria-pressed="' + open + '">' +
         '<span class="rank ' + r.species + '">' + (i + 1) + '</span>' +
         '<span><h3>' + esc(s.name) + '</h3><span class="meta">' + (cfg.species === 'both' ? '<b>' + P.SPECIES[r.species].label + '</b> &middot; ' : '') + esc(zoneById[s.area].name) + ' &middot; ' + P.TYPE_LABEL[s.type] + ' &middot; ' + s.depthShallowFt + '-' + s.depthDeepFt + ' ft</span>' +
-        (function () { var dt = new Date(dayMs(state.day)), sn = P.seasonNote(r.species, dt.getUTCMonth() + 1, dt.getUTCDate()); return sn ? '<br><span class="meta season-tag">' + esc(sn) + '</span>' : ''; })() +
+        (function () { var dt = new Date(dayMs(state.day)), sn = P.seasonNote(r.species, dt.getUTCMonth() + 1, dt.getUTCDate(), r.spot.area); return sn ? '<br><span class="meta season-tag">' + esc(sn) + '</span>' : ''; })() +
         (s.source === 'candidate' && s.depthNote ? '<br><span class="meta depth-tag' + (s.depthMeasured ? ' measured' : '') + '">Depth ' + esc(s.depthNote) + (s.depthSurvey && s.depthSurvey.uncM != null ? ' (&plusmn;' + (s.depthSurvey.uncM * 3.28084).toFixed(1) + ' ft)' : '') + '</span>' : '') +
         (s.source === 'candidate' ? '<br><span class="meta cand-tag">Suggested, unverified' + (open && s.basis ? ': ' + esc(s.basis) : '') + '</span>' +
           (open && s.sources ? '<br><span class="meta">Sources: ' + s.sources.map(function (x) { return esc(x.layer) + (x.date ? ' (' + esc(x.date) + ')' : ''); }).join('; ') + '</span>' : '') : '') +

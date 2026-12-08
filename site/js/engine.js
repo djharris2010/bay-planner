@@ -262,7 +262,7 @@
           hoursSinceFront: sinceFront, hoursToFront: toFront,
           phase: frontPhase(sinceFront, toFront),
           horizonDays: d,
-          month, dom, zone: o.zone || null,
+          month, dom, zone: o.zone || null, riverHigh: !!o.riverHigh,
           duskOverlap: setH != null && a < setH + 2 && b + 1 > setH - 1,
           tideChanges: td ? td.changes : null,
           sunnyWarmDays: sunnyRun,
@@ -385,6 +385,8 @@
   // Phase 1 zones (Espiritu Santo, San Antonio, Guadalupe, Mesquite; research pt 4). Galveston-only rules (Q3 tide-type
   // bay choice, Q9 white-shrimp bays) name their own zones, so they never fire here (R1).
   const MID_ZONES = ['espiritu_santo', 'san_antonio', 'guadalupe', 'mesquite'];
+  // Phase 2 zones (research pt 5). Sabine is the freshest bay on the coast: salinity, not tide or season, moves trout.
+  const SABINE_ZONES = ['sabine_north', 'sabine_south', 'sabine_pass'];
   // Enclosed water: no more than 1.5 mi of open water in any direction (back lakes, coves). A pick, not sourced.
   function enclosed(spot) { return Array.isArray(spot.fetchByDir) && spot.fetchByDir.length === 16 && Math.max(...spot.fetchByDir) <= 1.5; }
   // R8 low water: 15+ mph north wind a day or more after the front. Stands in for "2+ days of north wind" until wind
@@ -441,8 +443,11 @@
     return fit;
   }
   // Harvest closure note for a species on a date (month 1-12, day), or null. Never changes the score.
-  function seasonNote(species, month, day) {
-    const cs = SPECIES[species] && SPECIES[species].closedSeason; if (!cs) return null;
+  // Sabine Lake and Sabine Pass are shared with Louisiana, whose waters close flounder Oct 15-Nov 30 (LDWF). The
+  // release-only tag there covers both states' dates (DJ: tag only, never hidden, no separate closure display).
+  const BORDER_SEASON = { flounder: { from: [10, 15], to: [12, 14], note: 'Closed season: release only (Louisiana waters Oct 15 to Nov 30, Texas waters Nov 1 to Dec 14).' } };
+  function seasonNote(species, month, day, zone) {
+    const cs = (zone && SABINE_ZONES.indexOf(zone) >= 0 && BORDER_SEASON[species]) || (SPECIES[species] && SPECIES[species].closedSeason); if (!cs) return null;
     const v = month * 100 + day, a = cs.from[0] * 100 + cs.from[1], b = cs.to[0] * 100 + cs.to[1];
     return (a <= b ? v >= a && v <= b : v >= a || v <= b) ? cs.note : null;
   }
@@ -639,6 +644,18 @@
         if ((type === 'cut' || type === 'drain_mouth') && deep >= 4) add('depth', 1.1, 'North wind has blown the water out: fish hold in the deep drains and cuts into the back lakes.');
         if (type === 'flat_edge') add('depth', 0.9, 'North wind has blown the water out: flats are too shallow.');
       }
+    }
+    if (c.zone && SABINE_ZONES.indexOf(c.zone) >= 0 && species === 'trout') {
+      // SB1 fresh-water flag (Sabine or Neches at or above its 90th flow percentile): trout leave the north end and the
+      // rivers for the saltier south-end reefs, ship channel and jetties. Reds and flounder barely change (Colburn columns).
+      if (c.riverHigh) {
+        if (c.zone === 'sabine_north') add('species', 0.85, 'River running high: fresh water pushes trout out of the north end of Sabine Lake.');
+        else if (type === 'shell_edge' || type === 'cut' || type === 'structure') add('species', 1.1, 'River running high: trout stack on the saltier south-end reefs, ship channel and jetties.');
+        // SB2: an incoming tide brings salt water and bait in during a fresh spell (one guide; low weight).
+        if (c.zone !== 'sabine_north' && c.tideStage === 'rising') add('tide', 1.05, 'Incoming tide during a fresh spell brings saltier water and bait in from the Gulf.');
+      }
+      // SB4: summer trout bite moves from the lake to the pass channel and jetties (TPWD Sabine Lake Marine Lab creel).
+      if (mo >= 6 && mo <= 8 && c.zone === 'sabine_pass' && (type === 'cut' || type === 'structure')) add('species', 1.1, 'Summer: the Sabine trout bite moves to the ship channel and jetties.');
     }
     // Q3 Galveston bay choice by tide type (zone preference only; P5 highlight unchanged).
     if (c.tideChanges != null && c.zone) {
