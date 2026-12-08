@@ -30,7 +30,7 @@ Live at https://djharris2010.github.io/bay-planner/, refreshed hourly at :17 by 
 - **Forecast accuracy check (Dec 7, 30 days to Jan 7, 2027).** Each hourly main run saves a slim copy of the forecast (per zone: NWS hourly wind/air/pressure, tide table, projected water temp, live water-level offset, and per day the 06-17 wind, boat call and day score = top-5 suggested-spot average with the top spot) as a `forecast-archive` Actions artifact kept 35 days, so the repo does not grow. A daily 05:30 job (`forecast-check.yml`) scores yesterday at each lead time (0 = forecast before 06:00 that day, 1 = last forecast the evening before, up to 6) against over-water NOAA gauges and coastal ASOS airports, and writes `snapshots/forecast-check/scorecard.csv` + `SUMMARY.md`: wind bias and miss, boat call right / too cautious / too optimistic, air high/low, pressure, water temp, tide timing and height (table alone vs table + live offset), and day-score drift vs lead 0. First manual check (Dec 4-7): NWS wind ran about 3 mph high, tide heights ran +0.6 ft over the table until the front.
 
 **Planned, not live**
-- **Account sync and catch log (parked).** Supabase sign-in, per-user pins, thumbs and results, and a fuller catch log (count, kept, biggest, lure, notes, conditions, CSV). Built in PR 30 and held until DJ supplies the Supabase project URL and anon key. Until then everything saves per device.
+- **Account sync and catch log (live, PR 54 Dec 7; "+ Log a catch" PR 61).** Supabase sign-in, per-user pins, thumbs and results, and a fuller catch log (count, kept, biggest, lure, notes, conditions, CSV). Signed out, everything saves per device.
 - Learned wind-driven tide offset for future days, the 3-day raw store and per-source error tally, and wind-source blending.
 - Spot plans with lures and the regulations line, Basic and Advanced views, solunar factor.
 - Imagery analysis (NAIP, Sentinel-2) in the finder; DJ's own Simrad sonar logs (.sl2/.sl3) as a depth source.
@@ -222,7 +222,7 @@ Waves, wind direction and run length aren't included. Later, if wanted: limits b
 
 ## Storage, hosting, learning and rules
 **Storage (live).** No database. The hourly run ships `data/latest.json`, `candidates.json`, `satellite.json` and shoreline data with each deploy. The shoreline and candidates are cached weekly in Actions. `snapshots/` in the repo keeps the latest spot list. DJ's spots, thumbs, results and trip log live in the browser on each device (export from "My spots").
-**Storage (planned).** Supabase account sync (DJ decided Dec 5): sign-in, per-user pins, thumbs and results under row-level security, catch log, crew sharing later. Parked in PR 30 until DJ supplies the Supabase keys. The 3-day raw store and error tally are not built.
+**Storage (live).** Supabase account sync (DJ decided Dec 5; live Dec 7, PR 54): sign-in, per-user pins, thumbs and results under row-level security, catch log, crew sharing later. The 3-day raw store and error tally are not built.
 **Hosting.** GitHub Actions (hourly at :17) plus GitHub Pages, $0 on a public repo. A keep-alive workflow stops GitHub from switching off the schedule after 60 days, and opens a GitHub issue when data is over 3 h old.
 **Learning loop.** Forecast, ranked picks with reasons, fish, log, better ranking. Live: thumbs and fished-it results adjust species fit by spot type and species (0.85-1.15). *(Reconstructed: not verified against the original)* plan:
 - Quick trip log: about 10 seconds or three taps, spot and conditions auto-filled, misses logged as well as catches.
@@ -244,7 +244,7 @@ Waves, wind direction and run length aren't included. Later, if wanted: limits b
 - [x] Boat wind limits: 15 / 20 mph sustained (Dec 5)
 - [x] Launches: not needed, nearest public ramp shown per spot (Dec 5)
 - [x] GitHub account and `bay-planner` repo (Dec 5)
-- [ ] Supabase project URL and anon key (unparks account sync and the catch log)
+- [x] Supabase project URL and publishable key (account sync and the catch log are live)
 - [ ] Known spots (ranking test)
 - [ ] Station pick per zone (auto-nearest until pinned)
 - [ ] Review each species' rules and depth targets against experience
