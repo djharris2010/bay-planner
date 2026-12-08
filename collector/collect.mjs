@@ -424,9 +424,9 @@ async function main() {
       const st = flowStats(days.map((x) => x.v), cfs, weekAgo);
       let flagDays = days;
       if (Array.isArray(g.highCfs)) {
-        // Fresh flag: also count each Central day's highest live reading over the longest hold (19 days), so a pulse that
+        // Fresh flag: also count each Central day's highest live reading over the longest hold (18 days, plus one), so a pulse that
         // crossed the floor between daily means keeps its hold on later runs (Fable re-read).
-        const cont = await getJson(`${OGC}/continuous/items?${q}&time=P19D&limit=3000&f=json`).catch(() => null);
+        const cont = await getJson(`${OGC}/continuous/items?${q}&time=P19D&limit=6000&f=json`).catch(() => null);
         const peak = new Map(days.map((x) => [String(x.t).slice(0, 10), x.v]));
         for (const x of (cont && cont.features) || []) {
           const v = Number(x.properties.value), ms = Date.parse(x.properties.time);
