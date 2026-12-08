@@ -71,6 +71,16 @@ test('freshFlag: seasonal floor now, hold after a pulse, off after the hold', ()
   assert.equal(freshFlag(g, pulse, 40, '2026-12-20T10:00:00Z').fresh, false); // 22 days > 14
   assert.equal(freshFlag(g, [{ t: '2026-12-01', v: 400 }], 40, '2026-12-08T10:00:00Z').fresh, false); // below floor
   assert.equal(freshFlag({}, pulse, 40, '2026-12-08T10:00:00Z'), null); // gauges without floors
+  // pulse crossed its own season's floor: 500 cfs on Mar 28 (winter floor 450), read Apr 3 (spring floor 1560)
+  const b = freshFlag(g, [{ t: '2026-03-28', v: 500 }], 40, '2026-04-03T15:00:00Z');
+  assert.equal(b.fresh, true); assert.equal(b.floorCfs, 450); assert.equal(b.ageDays, 6);
+  assert.equal(freshFlag(g, [{ t: '2026-03-28', v: 500 }], 40, '2026-04-12T15:00:00Z').fresh, true); // 15 = winter hold
+  assert.equal(freshFlag(g, [{ t: '2026-03-28', v: 500 }], 40, '2026-04-13T15:00:00Z').fresh, false); // 16 > 15
+  // a spike with no daily mean yet starts the hold from today (Central date)
+  const sp = freshFlag(g, [{ t: '2026-12-07', v: 50 }], 600, '2026-12-09T03:00:00Z');
+  assert.equal(sp.fresh, true); assert.equal(sp.lastHighAt, '2026-12-08'); assert.equal(sp.ageDays, 0);
+  assert.equal(freshFlag(g, pulse, NaN, '2026-12-08T10:00:00Z').fresh, true); // NaN reading: daily means still count
+  assert.equal(freshFlag(g, pulse, 40, 'bad'), null); // unparseable time
 });
 
 test('AR6: summer trout on mid-bay reefs in the Aransas zones only', () => {

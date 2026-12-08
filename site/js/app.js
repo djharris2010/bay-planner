@@ -416,10 +416,10 @@
     var rs = (DATA.rivers || []).filter(function (r) { return (r.zones || []).indexOf(zoneId) >= 0; });
     if (!rs.length) return '';
     return '<span class="notice num"><b>River flow:</b> ' + rs.map(function (r) {
-      var hi = r.highCfs ? r.fresh === true : r.pct != null && r.pct >= 90, lo = r.pct != null && r.pct <= 10;
-      var pulse = r.highCfs && r.fresh && !r.highNow && r.lastHighAt ? ', pulse over ' + Math.round(r.floorCfs).toLocaleString('en-US') + ' cfs ' + r.ageDays + ' days ago' : '';
+      var hi = r.highCfs ? r.highNow === true : r.pct != null && r.pct >= 90, lo = r.pct != null && r.pct <= 10;
+      var pulse = r.highCfs && r.fresh && !r.highNow && r.lastHighAt ? ', pulse over ' + Math.round(r.floorCfs).toLocaleString('en-US') + ' cfs ' + (r.ageDays === 0 ? 'today' : r.ageDays === 1 ? 'yesterday' : r.ageDays + ' days ago') : '';
       return '<a href="' + esc(r.source) + '" target="_blank" rel="noopener">' + esc(r.river) + '</a> ' + Math.round(r.cfs).toLocaleString('en-US') + ' cfs' +
-        (r.pct != null ? ' (' + (hi ? '<b>high</b>, ' : lo ? 'low, ' : '') + r.pct + 'th percentile of the past year' + (r.trend ? ', ' + r.trend + ' over 7 days' : '') + pulse + ')' : r.trend ? ' (' + r.trend + ' over 7 days)' : '');
+        (r.pct != null ? ' (' + (hi ? '<b>high</b>, ' : lo ? 'low, ' : '') + r.pct + 'th percentile of the past year' + (r.trend ? ', ' + r.trend + ' over 7 days' : '') + pulse + ')' : r.trend ? ' (' + r.trend + ' over 7 days' + pulse + ')' : pulse ? ' (' + pulse.slice(2) + ')' : '');
     }).join(' &middot; ') + '</span>';
   }
   function skyLine(z, c) {
