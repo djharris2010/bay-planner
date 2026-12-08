@@ -378,14 +378,14 @@
       "name": "St Charles Bay / Lamar",
       "region": "aransas",
       "center": [
-        28.17,
-        -96.98
+        28.18,
+        -96.94
       ],
       "centerApprox": true,
-      "_centerSrc": "picked from the map, approximate (St Charles Bay, Goose Island, Lamar)",
+      "_centerSrc": "picked from the map, approximate (St Charles Bay water east of Lamar; Fable review moved it off the peninsula)",
       "forecastPoint": [
-        28.17,
-        -96.98
+        28.18,
+        -96.94
       ],
       "tideStation": null,
       "waterTempStation": null,
@@ -443,7 +443,7 @@
   },
   "stationSearchMiles": 30,
   "_stations": "tideStation / waterTempStation null = auto-pick the nearest NOAA CO-OPS station each run. Set a station id string to pin DJ's pick.",
-  "_zones": "Zones run Crystal Beach to Tres Palacios (DJ, Dec 5); Phase 1 (Dec 8) adds Espiritu Santo, San Antonio, Guadalupe and Mesquite bays down to Cedar Bayou, and Phase 2 (Dec 8) adds Sabine Lake north, south and Sabine Pass/Keith Lake (NWS Lake Charles marine zone GMZ430), and Phase 3 (research pt 6) adds Copano, St Charles, Aransas Bay and Redfish Bay/Aransas Pass (NWS Corpus Christi GMZ236) (NWS Corpus Christi marine zone GMZ237, split from GMZ235 in March 2022: weather.gov/crp/ZoneChanges_March2022). Centers are approximate bay-water points picked from the map; the page uses the zone nearest the map center. Marine zone mapping (GMZ335/GMZ330) is unverified for the edges.",
+  "_zones": "Zones run Crystal Beach to Tres Palacios (DJ, Dec 5); Phase 1 (Dec 8) adds Espiritu Santo, San Antonio, Guadalupe and Mesquite bays down to Cedar Bayou, and Phase 2 (Dec 8) adds Sabine Lake north, south and Sabine Pass/Keith Lake (NWS Lake Charles marine zone GMZ430) (NWS Corpus Christi marine zone GMZ237, split from GMZ235 in March 2022: weather.gov/crp/ZoneChanges_March2022), and Phase 3 (research pt 6) adds Copano, St Charles, Aransas Bay and Redfish Bay/Aransas Pass (NWS Corpus Christi GMZ236). Centers are approximate bay-water points picked from the map; the page uses the zone nearest the map center. Marine zone mapping (GMZ335/GMZ330) is unverified for the edges.",
   "region": {
     "bounds": [
       [
@@ -600,7 +600,7 @@
     ]
   },
   "rivers": {
-    "_note": "USGS stream gauges (discharge, ft3/s) nearest each river mouth that report live. Zones = where that river's water reaches. Display only, except in the Sabine zones, where a gauge at or above its 90th percentile of the past year sets the fresh-water flag (rule SB1, research pt 5), and in Copano, where the Mission or Aransas river gauge does the same for trout only (rule AR5, research pt 6).",
+    "_note": "USGS stream gauges (discharge, ft3/s) nearest each river mouth that report live. Zones = where that river's water reaches. Display only, except in the Sabine zones, where a gauge at or above its 90th percentile of the past year sets the fresh-water flag (rule SB1, research pt 5), The Mission and Aransas gauges on Copano are display only: rule AR5 waits for DJ's pick of a flow floor, because these small, flashy rivers pass a 90th-percentile test on small rises.",
     "gauges": [
       {
         "id": "08067000",

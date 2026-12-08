@@ -13,7 +13,7 @@ import { readFile, writeFile, mkdir, stat, copyFile, utimes } from 'node:fs/prom
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell, regionConfig, dropGuard, spotRegion, shapeNear, linesNear, clockwiseRing, openBayWithin } from './lib.mjs';
+import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell, regionConfig, pointInRing, dropGuard, spotRegion, shapeNear, linesNear, clockwiseRing, openBayWithin } from './lib.mjs';
 import { overpass, fallbacks } from './overpass.mjs';
 import { buildWaterIndex, fixPin, checkPoint, channelLip, passEdge, inLake, findNarrows, flowOut, BANK_FT, MAX_MOVE_FT } from './water.mjs';
 import { DEM_SOURCE, BLUETOPO_SOURCE, ringPoints, depthsFromRing, datumStations, nearestDatum, sampleNavd, bluetopoSample, surveyLabel } from './dem.mjs';
@@ -55,10 +55,12 @@ export const LAYERS = [
   // Phase 3 (research pt 6): TPWD Habitat Assessment Team maps for the Aransas system. Copano: sidescan + singlebeam,
   // 2013-14, 89.6% overall accuracy. Aransas Bay 2023 layers are oyster-only and seagrass-only (no class filter needed);
   // the oyster layer also reaches the Mesquite/Carlos reefs in the mid region. Seagrass 2023 is classified from 2015-2018
-  // imagery and overlaps the 2021 merged layer; spacing thins the duplicates.
-  { key: 'oyster_copano', kind: 'reef', label: 'TPWD oyster habitat, Copano Bay 2013-14', svc: 'Copano_OysterOnlyshp', year: 2014 },
-  { key: 'oyster_aransas_2023', kind: 'reef', label: 'TPWD oyster habitat, Aransas Bay 2023', svc: 'TPWD_AransasBay_Habitat_Oyster_2023', year: 2023 },
-  { key: 'seagrass_aransas_2023', kind: 'grass', label: 'TPWD seagrass, Aransas Bay 2023 (2015-2018 imagery)', svc: 'TPWD_AransasBay_Habitat_Seagrass_2023', year: 2023 },
+  // imagery (year 2018 for confidence) and overlaps the 2021 merged layer: a grass patch whose centre falls inside a kept
+  // grass patch from the other layer is skipped. Each service holds all its polygons in 1-3 multipart features
+  // (count checked Dec 8), so every outer ring is kept.
+  { key: 'oyster_copano', kind: 'reef', label: 'TPWD oyster habitat, Copano Bay 2013-14', svc: 'Copano_OysterOnlyshp', year: 2014, multipart: true },
+  { key: 'oyster_aransas_2023', kind: 'reef', label: 'TPWD oyster habitat, Aransas Bay 2023', svc: 'TPWD_AransasBay_Habitat_Oyster_2023', year: 2023, multipart: true },
+  { key: 'seagrass_aransas_2023', kind: 'grass', label: 'TPWD seagrass, Aransas Bay (2015-2018 imagery, published 2023)', svc: 'TPWD_AransasBay_Habitat_Seagrass_2023', year: 2018, multipart: true },
   { key: 'seagrass_tpwd_2021', kind: 'grass', label: 'TPWD seagrass, merged 2021', svc: 'Seagrass_Merged_Layer__TPWD_2021', year: 2021 }
 ];
 // Judgment calls, not sourced (tune with DJ's feedback): skip patches under 1 acre; candidates at least 0.75 mi apart;
@@ -84,7 +86,11 @@ const PARTIAL_RETRY_H = 6;
 async function ageMs(p) { try { return Date.now() - (await stat(p)).mtimeMs; } catch { return Infinity; } }
 
 // All polygons of a layer inside the bounds, as arrays of outer rings [[lat,lng],...].
-async function polygons(svc, bounds) {
+export function outerRings(rings) {
+  const signed = (r) => { let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[i][0] - r[j][0]) * (r[i][1] + r[j][1]); return a / 2; };
+  return rings.filter((r) => r.length > 3 && signed(r) > 0); // edge j->i: (x_i - x_j)(y_i + y_j) sums positive for a clockwise ring
+}
+async function polygons(svc, bounds, { multipart = false } = {}) {
   const [[s, w], [n, e]] = bounds, out = [], url = `${TPWD}/${svc}/FeatureServer/0`;
   const meta = await getJson(`${url}?f=json`);
   const page = !!(meta.advancedQueryCapabilities && meta.advancedQueryCapabilities.supportsPagination);
@@ -94,7 +100,11 @@ async function polygons(svc, bounds) {
     if (page) { q.set('resultOffset', String(offset)); q.set('resultRecordCount', String(size)); }
     const j = await getJson(`${url}/query?${q}`);
     for (const f of j.features || []) {
-      const rs = ((f.geometry && f.geometry.rings) || []).map((r) => r.map(([x, y]) => [y, x]));
+      const raw = (f.geometry && f.geometry.rings) || [];
+      // Multipart layers (TPWD's dissolved Aransas maps hold every reef or bed in 1-3 features): keep every outer ring.
+      // Esri outer rings run clockwise, so their shoelace area in x/y is negative; holes run the other way.
+      if (multipart) { for (const r of outerRings(raw)) out.push(r.map(([x, y]) => [y, x])); continue; }
+      const rs = raw.map((r) => r.map(([x, y]) => [y, x]));
       if (rs.length) out.push(rs.sort((a, b) => ringArea(b) - ringArea(a))[0]); // outer ring = largest
     }
     if (!page || !j.exceededTransferLimit) break;
@@ -578,7 +588,7 @@ async function main() {
 
   for (const L of LAYERS) {
     let polys;
-    try { polys = await polygons(L.svc, cfg.region.bounds); }
+    try { polys = await polygons(L.svc, cfg.region.bounds, { multipart: !!L.multipart }); }
     catch (e) { problems.push(`${L.label}: ${e.message}`); continue; }
     sources[L.key] = { label: L.label, url: `${TPWD}/${L.svc}/FeatureServer/0`, features: polys.length, year: L.year };
     for (const ring of polys) {
@@ -594,6 +604,7 @@ async function main() {
     if (kept.length >= PER_ZONE * allAreas(cfg).length) break;
     const [clat, clng] = ringCentroid(c.ring); // cheap pre-check before the edge search
     if ((perZone[zoneOf(cfg, clat, clng)] || 0) >= PER_ZONE || !thinBySpacing(kept, { lat: clat, lng: clng }, SPACING_MI * 0.5)) continue;
+    if (c.kind === 'grass' && kept.some((k) => k.kind === 'grass' && k.layer !== c.layer && pointInRing([clat, clng], k.ring))) continue; // same bed, other layer
     const pt = edgePoint(c.ring, shore);
     c.lat = pt.lat; c.lng = pt.lng; c.area = zoneOf(cfg, pt.lat, pt.lng);
     if ((perZone[c.area] || 0) >= PER_ZONE || !thinBySpacing(kept, c, SPACING_MI)) continue;

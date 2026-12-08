@@ -26,7 +26,7 @@ jobs:
     # One job per run (Actions minutes, DJ Dec 8): GitHub bills every job rounded up to a whole minute, so the old
     # regions / spots-per-region / build / deploy / smoke split billed ~7 min for ~2 min of work. Same steps, same order.
     runs-on: ubuntu-latest
-    timeout-minutes: 60   # each region keeps its own 20 min budget inside the spot step; a normal hourly run is ~2 min
+    timeout-minutes: 90   # each region keeps its own 20 min budget inside the spot step (4 regions since Phase 3); a normal hourly run is ~2 min
     environment:
       name: ${{ github.ref == 'refs/heads/main' && 'github-pages' || '' }}
       url: ${{ steps.deployment.outputs.page_url }}

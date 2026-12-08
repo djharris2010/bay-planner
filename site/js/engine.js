@@ -412,7 +412,9 @@
   // May-Sep), Q6 bull reds at the pass Sep-Oct at dusk (Holt, UT MSI), the flounder fall run by pass distance (TPWD
   // Aransas Pass transects, Cummings 2025) and P6/P7 drum and sheepshead at the passes (TPWD).
   const ARANSAS_ZONES = ['copano', 'st_charles', 'aransas_bay', 'redfish_bay'];
-  // R6 (back-lake clarity) and R8 (wind over tide) apply where the bays are shallow and wind-driven: Phase 1 and Phase 3.
+  // R8 (wind over tide) applies where the bays are shallow and wind-driven: Phase 1 and Phase 3 (Aransas: NERR site profile
+  // "wind exerts a much greater influence than astronomical tides"; big drops push fish off flats, McCulloch, a guide, so
+  // unproven there). R6 back-lake clarity stays Phase 1 only: no Aransas source (Fable review, Dec 8).
   const LOW_TIDE_ZONES = MID_ZONES.concat(ARANSAS_ZONES);
 
   // S18 (DJ picked "all three from the data", Dec 8 2026): TPWD gill nets 1976-2019 (BCO-DMO 828794 + HARC), bag
@@ -714,11 +716,13 @@
     }
     if (c.zone && LOW_TIDE_ZONES.indexOf(c.zone) >= 0) {
       // R6 back lakes stay clear and calm on windy and post-front days: the north-wind fallback (Gray columns).
-      if (enclosed(spot) && (c.windMph >= 15 || c.phase === 'post')) add('clarity', 1.1, 'Back lake: stays clearer than the open bay on a windy or post-front day.');
+      if (MID_ZONES.indexOf(c.zone) >= 0 && enclosed(spot) && (c.windMph >= 15 || c.phase === 'post')) add('clarity', 1.1, 'Back lake: stays clearer than the open bay on a windy or post-front day.');
       // R8 wind over tide: blown-out water, fish stay deep until the tide returns (score drops tide; see scoreSpot).
       if (northBlowout(c)) {
         if ((type === 'cut' || type === 'drain_mouth') && deep >= 4) add('depth', 1.1, 'North wind has blown the water out: fish hold in the deep drains and cuts into the back lakes.');
-        if (type === 'flat_edge') add('depth', 0.9, 'North wind has blown the water out: flats are too shallow.');
+        // Aransas: an Aransas guide puts reds and black drum on the flats at very low water (Watkins May 2025), so the
+        // flat penalty there is trout only (Fable review, Dec 8).
+        if (type === 'flat_edge' && (MID_ZONES.indexOf(c.zone) >= 0 || species === 'trout')) add('depth', 0.9, 'North wind has blown the water out: flats are too shallow.');
       }
     }
     if (c.zone && SABINE_ZONES.indexOf(c.zone) >= 0 && species === 'trout') {
@@ -734,13 +738,11 @@
       if (mo >= 6 && mo <= 8 && c.zone === 'sabine_pass' && (type === 'cut' || type === 'structure')) add('species', 1.1, 'Summer: the Sabine trout bite moves to the ship channel and jetties.');
     }
     if (c.zone && ARANSAS_ZONES.indexOf(c.zone) >= 0 && species === 'trout') {
-      // AR5 Copano fresh flag (Mission or Aransas river at or above its 90th flow percentile): trout ease off in Copano,
-      // which already runs 5-15 ppt in a normal year (TPWD, Meador 2008); fresh pulses linger in these shallow bays (NERR
-      // profile). Trout only: reds and black drum are not lowered (drum are drawn to runoff, TPWD). Low weight until the
-      // TPWD net-data fit covers this region. AR1 (live sonde salinity) is not built: it needs DJ's pick on a new source.
-      if (c.riverHigh && c.zone === 'copano') add('species', 0.9, 'Rivers running high: fresh water pushes trout out of Copano toward saltier Aransas Bay.');
-      // AR6 summer: mid-bay reefs and the passes between them (one guide, Watkins Jun 2025; low weight).
-      if (mo >= 6 && mo <= 8 && midBay(spot)) add('species', 1.05, 'Summer: Rockport trout move to mid-bay reefs and the cuts between them.');
+      // AR5 (Copano trout fresh flag from the Mission and Aransas gauges) is NOT scored yet: these rivers are small and flashy,
+      // so the 90th-percentile test used at Sabine fires on small rises. It waits for DJ's pick of a flow floor per gauge
+      // (Fable review, Dec 8). The gauges show on the page only. AR1 (live sonde salinity) also waits for DJ's pick.
+      // AR6 summer: mid-bay reefs (one guide, Watkins Jun 2025; unproven, low weight). Open flats are left alone (cautious).
+      if (mo >= 6 && mo <= 8 && midBay(spot)) add('species', 1.05, 'Summer: Rockport trout move to mid-bay reefs (one guide, unproven).');
     }
     // Q3 Galveston bay choice by tide type (zone preference only; P5 highlight unchanged).
     if (c.tideChanges != null && c.zone) {
