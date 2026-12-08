@@ -302,10 +302,10 @@ test('tidal back lakes: water areas touching the coastline join the shoreline, i
   assert.deepEqual(r.names.sort(), ['Clear Lake', 'Moses Lake', 'Taylor Lake']);
 });
 
-test('spot alert: threshold and lookahead from config (DJ, Dec 8: on at 80, 5 days)', async () => {
+test('spot alert: threshold and lookahead from config (DJ, Dec 8: on at 90, 5 days)', async () => {
   const { alertMin, alertDays } = await import('../collector/alert.mjs');
   const cfg = JSON.parse(readFileSync(new URL('../site/config.json', import.meta.url), 'utf8'));
-  assert.equal(cfg.alert.enabled, true); assert.equal(alertMin(cfg), 80); assert.equal(alertDays(cfg), 5);
+  assert.equal(cfg.alert.enabled, true); assert.equal(alertMin(cfg), 90); assert.equal(alertDays(cfg), 5);
   assert.equal(alertMin({ alert: { minScore: 90 } }), 90); assert.equal(alertDays({}), 5);
 });
 
