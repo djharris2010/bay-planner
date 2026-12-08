@@ -13,7 +13,7 @@ import { readFile, writeFile, mkdir, stat, copyFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell, regionConfig, dropGuard, spotRegion, shapeNear } from './lib.mjs';
+import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell, regionConfig, dropGuard, spotRegion, shapeNear, linesNear } from './lib.mjs';
 import { overpass, fallbacks } from './overpass.mjs';
 import { buildWaterIndex, fixPin, checkPoint, channelLip, passEdge, inLake, findNarrows, BANK_FT, MAX_MOVE_FT } from './water.mjs';
 import { DEM_SOURCE, BLUETOPO_SOURCE, ringPoints, depthsFromRing, datumStations, nearestDatum, sampleNavd, bluetopoSample, surveyLabel } from './dem.mjs';
@@ -294,7 +294,10 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
         if (!m.name && Math.max(...f16) < DRAIN_MIN_OPEN_MI && !(WATER && inLake(WATER, lat, lng))) { dstat.unnamed++; continue; }
         perZone[cellOf(m.lat, m.lng)] = (perZone[cellOf(m.lat, m.lng)] || 0) + 1; kept.push(m);
         const d = enc.length ? await depthAt(enc, lat, lng) : null, b = bottomFor(lat, lng);
+        // Heat-zone shape (DJ, Dec 7): the last 0.3 mi of the bayou or creek, plus the banks right at its mouth.
+        const dl = [shapeNear(m.geom, m.lat, m.lng, 0.3, 30, true)].filter(Boolean).map((x) => x.pts).concat(linesNear(shore, m.lat, m.lng, 0.12, 2));
         out.push({ kind: 'drain', lat, lng, area, f16, label: `Drain mouth, ${m.name || 'unnamed ' + m.kind.replace('_', ' ')}`, type: 'drain_mouth', bottom: b ? b.bottom : 'mixed',
+          ...(dl.length ? { shape: { lines: dl } } : {}),
           depthShallowFt: d ? d.shallowFt : 1, depthDeepFt: d ? d.deepFt : 3, depthKnown: !!d && d.quality === 'chart', depthQuality: d ? d.quality : 'none', vintage: 'weekly', chartFt: d ? [round1(d.atM[0] * M_TO_FT), round1(d.atM[1] * M_TO_FT)] : null,
           basis: `${m.name || 'Unnamed ' + m.kind.replace('_', ' ')} (OSM ${m.kind}) reaches the bay here; ` + (d ? `NOAA chart band ${ftR(d.atM)} ft` : 'no chart depth (placeholder 1-3 ft)') + '; ' + (b ? `chart bottom ${b.natsur} ${round1(b.mi)} mi away` : 'no charted bottom within 1 mi'),
           sources: [{ layer: 'OpenStreetMap waterways', date: 'weekly' }].concat(d ? [{ layer: `NOAA ENC ${d.chart} Depth_Area`, date: 'current' }] : []).concat(b ? [{ layer: 'NOAA ENC seabed soundings', date: 'current' }] : []) });
@@ -313,7 +316,9 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
       const area = zoneOf(cfg, lat, lng);
       let d = enc.length ? await depthAt(enc, lat, lng) : null; if (d && d.atM[1] <= 0) d = null; // drying center: depth unknown
       const b = bottomFor(lat, lng), f16 = P.fetchByDir(lat, lng, shore, 15);
+      const pl = linesNear(shore, lat, lng, 0.3, 3); // the pass's banks near the pin
       out.push({ kind: 'pass', lat, lng, area, f16, label: /pass|cut|roads|channel/i.test(name) ? name : `${name} (narrows)`, type: 'cut', bottom: b ? b.bottom : 'mixed',
+        ...(pl.length ? { shape: { lines: pl } } : {}),
         depthShallowFt: d ? d.shallowFt : 3, depthDeepFt: d ? d.deepFt : 8, depthKnown: !!d && d.quality === 'chart', depthQuality: d ? d.quality : 'none', vintage: 'weekly', chartFt: d ? [round1(d.atM[0] * M_TO_FT), round1(d.atM[1] * M_TO_FT)] : null,
         basis: `${name} (${srcNote}): a constriction where tide current runs; ` + (d ? `NOAA chart band ${ftR(d.atM)} ft` + (d.nearDeepM > d.atM[0] ? `, deepest nearby ${round1(d.nearDeepM * M_TO_FT)} ft` : '') : 'no usable chart depth (placeholder 3-8 ft)'),
         sources: [{ layer: srcLayer, date: srcLayer === 'OpenStreetMap straits' ? 'weekly' : 'GNIS' }].concat(d ? [{ layer: `NOAA ENC ${d.chart} Depth_Area`, date: 'current' }] : []).concat(b ? [{ layer: 'NOAA ENC seabed soundings', date: 'current' }] : []) });
@@ -365,7 +370,9 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
         let d = enc.length ? await depthAt(enc, lat, lng) : null; if (d && d.atM[1] <= 0) d = null;
         const b = bottomFor(lat, lng);
         const current = round1(0.5 + 0.5 * Math.min(1, Math.max(0, (c.contrast - MIN_CONTRAST) / (FULL_AT - MIN_CONTRAST))));
+        const nl = linesNear(shore, lat, lng, 0.15, 2); // both banks of the pinch
         out.push({ kind: 'narrows', current, lat, lng, area, f16, label: `Narrows (${c.widthFt} ft wide)`, type: 'cut', bottom: b ? b.bottom : 'mixed',
+          ...(nl.length ? { shape: { lines: nl } } : {}),
           depthShallowFt: d ? d.shallowFt : 3, depthDeepFt: d ? d.deepFt : 8, depthKnown: !!d && d.quality === 'chart', depthQuality: d ? d.quality : 'none', vintage: 'weekly', chartFt: d ? [round1(d.atM[0] * M_TO_FT), round1(d.atM[1] * M_TO_FT)] : null,
           basis: `Water pinches to ${c.widthFt} ft between two wider waters (${c.openFt}+ ft across at both ends, ${c.lenFt} ft end to end), found from the OSM water outline: tide current funnels through here (pinch ${round1(c.contrast)}x, current rated ${current} of 1)` + (edge ? `; pin ${Math.round(edge.bankFt)} ft off the nearer bank` : '') + '; ' + (d ? `NOAA chart band ${ftR(d.atM)} ft` + (d.nearDeepM > d.atM[0] ? `, deepest nearby ${round1(d.nearDeepM * M_TO_FT)} ft` : '') : 'no usable chart depth (placeholder 3-8 ft)'),
           sources: [{ layer: 'OpenStreetMap water outline (narrows)', date: 'weekly' }].concat(d ? [{ layer: `NOAA ENC ${d.chart} Depth_Area`, date: 'current' }] : []).concat(b ? [{ layer: 'NOAA ENC seabed soundings', date: 'current' }] : []) });
@@ -390,7 +397,9 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
         perZone[cellOf(tip.lat, tip.lng)] = (perZone[cellOf(tip.lat, tip.lng)] || 0) + 1; kept.push(tip); nS++;
         const mm = el.tags.man_made, kind = mm === 'groyne' ? 'jetty' : mm, name = el.tags.name || null;
         const d = enc.length ? await depthAt(enc, tip.lat, tip.lng) : null, dd = d && d.atM[1] > 0 ? d : null;
+        const sg = shapeNear((el.geometry || []).filter((q) => q && q.lat != null).map((q) => [q.lat, q.lon]), tip.lat, tip.lng, SHAPE_MI, 40, true);
         out.push({ kind: 'structure', lat: tip.lat, lng: tip.lng, area, f16, label: name ? `${name} (${kind})` : `Unnamed ${kind}`, type: 'structure', bottom: 'mixed',
+          ...(sg ? { shape: sg } : {}), // the jetty or pier itself
           depthShallowFt: dd ? dd.shallowFt : 3, depthDeepFt: dd ? dd.deepFt : 8, depthKnown: !!dd && dd.quality === 'chart', depthQuality: dd ? dd.quality : 'none', vintage: 'weekly', chartFt: dd ? [round1(dd.atM[0] * M_TO_FT), round1(dd.atM[1] * M_TO_FT)] : null,
           basis: `${name || 'Unnamed ' + kind} (OSM man_made=${mm}, ${tip.lengthMi} mi long): rock or piling structure, tip farthest from shore; ` + (dd ? `NOAA chart band ${ftR(dd.atM)} ft` : 'no usable chart depth (placeholder 3-8 ft)'),
           sources: [{ layer: 'OpenStreetMap man_made structures', date: 'weekly' }].concat(dd ? [{ layer: `NOAA ENC ${dd.chart} Depth_Area`, date: 'current' }] : []) });
