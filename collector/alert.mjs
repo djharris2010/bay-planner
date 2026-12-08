@@ -1,5 +1,5 @@
 // High-score spot alert (DJ, Dec 6): after each hourly collect on main, score the suggested spots with the page's own
-// engine for the next 3 days. If any spot scores ALERT_MIN or more in a window on a day whose average 06:00-17:00 wind
+// engine for the next 5 days (config alert.days). If any spot scores ALERT_MIN or more in a window on a day whose average 06:00-17:00 wind
 // is within DJ's "go" limit (config boat.greenMph), open a GitHub issue assigned to the repo owner. The GitHub phone app
 // pushes it. At most one alert per local day; older open alerts are closed when a new one opens. Never blocks the deploy.
 import { readFile } from 'node:fs/promises';
@@ -9,9 +9,9 @@ import { createRequire } from 'node:module';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const P = createRequire(import.meta.url)('../site/js/engine.js');
-export const ALERT_MIN = 80;          // judgment call, offered to DJ on the decision card
+export const ALERT_MIN = 80;          // default; DJ picked 80 (Dec 8). config alert.minScore wins
 export const ALERT_SPECIES = ['trout', 'redfish']; // DJ: trout first, then reds
-export const ALERT_DAYS = 3;          // the page's 3-day window
+export const ALERT_DAYS = 5;          // default: the page's 5-day plan. config alert.days wins
 export const LABEL = 'spot-alert';
 
 export function utcOffsetH(startDate, timeZone) {
@@ -63,7 +63,7 @@ export function prepareSpots({ config, data, candidates, shoreLines }) {
 
 /* Every (spot, species, day, window) at or over min on a go-wind day, best first. nowLocalH: windows that ended
  * before this local hour today are skipped. */
-export function findHits({ config, data, candidates, shoreLines, nowLocalH = 0, min = ALERT_MIN }) {
+export function findHits({ config, data, candidates, shoreLines, nowLocalH = 0, min = alertMin(config), days = alertDays(config) }) {
   const { off, boat, cfg, fetchFor, spots } = prepareSpots({ config, data, candidates, shoreLines });
   const hits = [];
   for (const a of config.areas) {
@@ -72,7 +72,7 @@ export function findHits({ config, data, candidates, shoreLines, nowLocalH = 0, 
     const built = P.buildDays({ hourly: d.hourly, tides: d.tides || [], waterF: d.waterF || [null] },
       { boat, fishingWindow: config.fishingWindow, startDate: data.startDate, center: a.center, utcOffsetH: off, zone: a.id, flounderRun: d.flounderRun || null });
     const zoneSpots = spots.filter((s) => s.area === a.id);
-    built.days.slice(0, ALERT_DAYS).forEach((day, di) => {
+    built.days.slice(0, days).forEach((day, di) => {
       if (day.summary.boat !== 'go') return;
       for (const [win, [, endH]] of Object.entries(P.WINDOWS)) {
         if (di === 0 && endH < nowLocalH) continue;
@@ -88,6 +88,8 @@ export function findHits({ config, data, candidates, shoreLines, nowLocalH = 0, 
   }
   return hits.sort((x, y) => y.score - x.score || x.day - y.day);
 }
+export function alertMin(config) { const v = config && config.alert && config.alert.minScore; return Number.isFinite(v) ? v : ALERT_MIN; }
+export function alertDays(config) { const v = config && config.alert && config.alert.days; return Number.isFinite(v) ? v : ALERT_DAYS; }
 function miles(a, b) {
   const R = 3958.8, r = Math.PI / 180, dLat = (b[0] - a[0]) * r, dLng = (b[1] - a[1]) * r;
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLng / 2) ** 2;
@@ -114,7 +116,7 @@ const WIN_LABEL = { dawn: '06-09', midday: '10-13', afternoon: '14-17', evening:
 const dayLabel = (iso) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
 
 // One line per spot (its best species/window), top n.
-export function alertText(hits, siteUrl, n = 5) {
+export function alertText(hits, siteUrl, n = 5, min = ALERT_MIN) {
   const seen = new Set(), top = [];
   for (const h of hits) { if (seen.has(h.id)) continue; seen.add(h.id); top.push(h); if (top.length >= n) break; }
   if (!top.length) return null;
@@ -122,7 +124,7 @@ export function alertText(hits, siteUrl, n = 5) {
   const short = (nm) => nm.split(', ').slice(0, 2).join(', ');
   const title = `Bay Planner: ${t.score} at ${short(t.name)}, ${dayLabel(t.date)} ${WIN_LABEL[t.window]} (${P.SPECIES[t.species].label.toLowerCase()})`;
   const body = [
-    `Suggested spots scoring ${ALERT_MIN}+ on a day with average 06:00-17:00 wind within your go limit:`, '',
+    `Suggested spots scoring ${min}+ on a day with average 06:00-17:00 wind within your go limit:`, '',
     '| Score | Spot | Zone | Day | Window | Species | Avg wind |', '|---|---|---|---|---|---|---|',
     ...top.map((h) => `| ${h.score} | ${h.name} | ${h.zone} | ${dayLabel(h.date)} | ${WIN_LABEL[h.window]} | ${P.SPECIES[h.species].label} | ${h.windMph} mph |`),
     '', `${hits.length} spot-window hits in all. Open the planner: ${siteUrl}`, '',
@@ -149,10 +151,11 @@ async function main() {
   const tz = config.timeZone || 'America/Chicago';
   const nowLocalH = Number(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', hour: 'numeric' }).format(new Date()));
   const hits = findHits({ config, data, candidates, shoreLines, nowLocalH });
-  const msg = alertText(hits, repo ? `https://${repo.split('/')[0]}.github.io/${repo.split('/')[1]}/` : '');
-  console.log(`alert: ${hits.length} hits at ${ALERT_MIN}+ on go-wind days${msg ? '; top: ' + msg.title : ''}`);
+  const min = alertMin(config), days = alertDays(config);
+  const msg = alertText(hits, repo ? `https://${repo.split('/')[0]}.github.io/${repo.split('/')[1]}/` : '', 5, min);
+  console.log(`alert: ${hits.length} hits at ${min}+ on go-wind days${msg ? '; top: ' + msg.title : ''}`);
   // How often each threshold would fire: distinct spots and distinct days with a hit, for tuning.
-  for (const t of [80, 85, 90, 95, 100]) { const h = hits.filter((x) => x.score >= t); console.log(`alert: at ${t}+: ${new Set(h.map((x) => x.id)).size} spots, ${new Set(h.map((x) => x.day)).size} of ${ALERT_DAYS} days`); }
+  for (const t of [80, 85, 90, 95, 100]) { const h = hits.filter((x) => x.score >= t); console.log(`alert: at ${t}+: ${new Set(h.map((x) => x.id)).size} spots, ${new Set(h.map((x) => x.day)).size} of ${days} days`); }
   const on = config.alert && config.alert.enabled === true;
   if (!on) { console.log('alert: off in config (alert.enabled), not posting'); return; }
   if (!msg) return;
