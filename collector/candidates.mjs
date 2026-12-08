@@ -29,6 +29,7 @@ const shorePath = resolve(ROOT, arg('--shore', REGION ? `out/regions/${REGION}/s
 const finePath = resolve(ROOT, arg('--fine', REGION ? `.cache/${REGION}/shoreline-fine.json` : '.cache/shoreline-fine.json'));
 // Last good copies (DJ, Dec 7): OSM answers (overpass.mjs) and the last complete spot list, kept across runs per region.
 if (REGION && !process.env.OSM_CACHE_DIR) process.env.OSM_CACHE_DIR = resolve(ROOT, `.cache/${REGION}/osm`);
+if (REGION && !process.env.OSM_BACKUP_DIR) process.env.OSM_BACKUP_DIR = resolve(ROOT, `.osm-backup/${REGION}`);
 const lastGoodPath = resolve(ROOT, arg('--last-good', REGION ? `.cache/${REGION}/osm/last-good-candidates.json` : '.cache/last-good-candidates.json'));
 const FINDER_VERSION = process.env.FINDER_VERSION || null; // the candidates cache key version; a bump means the finder changed
 let WATER = null; // full-detail water index (water.mjs), loaded once in main()

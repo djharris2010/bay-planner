@@ -63,6 +63,8 @@
       // SOURCED: Galveston Bay guide (Hillman, TSF Magazine Dec 2025): mud and shell lined guts and ledges; congregate near live shell reefs as winter goes on;
       //   a temperature drop into the mid to upper 40s pushes them deep; near deep water but not necessarily the deepest; after a front they can suspend along ledges.
       // SOURCED: TPWD: dropoffs around grass flats, channels, oyster reefs; deep rivers, harbors, channels in very cold weather; best after a norther subsides.
+      // GUIDE REPORTS DISAGREE (TPWD weekly reports 2001-2026, analysis/reports, DJ Dec 8: flag, no change): at 75F+ guides
+      //   report trout at a median 8 ft (121 depth mentions, 12 guides) vs the 4 ft target below. To-do before spring: split by time of day.
       depthTargets: [[50, 6.5], [58, 5.5], [65, 5.0], [999, 4.0]],
       affinity: { shell_edge: 1.0, cut: 1.0, point: 0.8, lee_pocket: 0.7, flat_edge: 0.6, drain_mouth: 0.6 },
       bottomFit: { shell: 1, grass: 0.9, mixed: 0.85, mud: 0.75, sand: 0.6 },
@@ -71,7 +73,7 @@
       coldGate: { below: 50, types: ['flat_edge'], mult: 0.5, text: 'Below about 50F trout leave shallow flats for deeper guts and ledges.' },
       frontFit: {
         pre:     { shell_edge: 0.95, point: 0.9, flat_edge: 0.8, drain_mouth: 0.7, cut: 0.8, lee_pocket: 0.5 },
-        post:    { cut: 1.0, lee_pocket: 0.75, shell_edge: 0.7, drain_mouth: 0.4, point: 0.4, flat_edge: 0.2 },
+        post:    { cut: 1.0, lee_pocket: 0.75, shell_edge: 0.7, drain_mouth: 0.4, point: 0.4, flat_edge: 0.2 },  // GUIDE REPORTS DISAGREE (analysis/reports H4, DJ Dec 8: flag, no change): 1,422 post-front weeks mention flats slightly more, not less
         warming: { shell_edge: 0.9, point: 0.8, cut: 0.85, flat_edge: 0.75, drain_mouth: 0.6, lee_pocket: 0.55 },
         stable:  { shell_edge: 0.9, cut: 0.85, point: 0.85, flat_edge: 0.8, drain_mouth: 0.6, lee_pocket: 0.55 }
       },
