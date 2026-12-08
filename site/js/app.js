@@ -763,7 +763,7 @@
     var t = a && a.sources && a.sources.tides; if (!t || !(a.tides || []).length) return '';
     var own = DATA.spotTide && DATA.spotTide[s.id], mi = own ? own.miles : null;
     var txt = 'Tide times: NOAA ' + esc(t.stationName || t.station) + ' (' + esc(String(t.station)) + (mi != null ? ', ' + mi + ' mi' : '') + ')' + (t.subordinate ? ', predicted from a reference gauge' : '') + '.';
-    if (own && own.backWater) txt += ' This water has no gauge of its own, so these times are from the nearest bay gauge and likely run early: inside, highs and lows usually come later with a smaller swing.';
+    if (own && own.backWater) txt += ' This water has no gauge of its own; times are from the nearest gauge. Inside a back lake or bayou, highs and lows usually come later, with a smaller swing.';
     return '<p class="meta tl-tide">' + txt + '</p>';
   }
   function footLine(s, d, a) {

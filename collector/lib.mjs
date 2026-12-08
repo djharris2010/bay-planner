@@ -615,7 +615,7 @@ export function crossesLand(a, b, lines, { skipAMi = 0.05, skipBMi = 0.5, detail
   }
   return false;
 }
-export function pickSpotGauges(spots, zoneGauge, stations, { maxMi = 8, exclude = [], excludeNames = /gulf|pleasure pier/i, lines = null, enclosed = null } = {}) {
+export function pickSpotGauges(spots, zoneGauge, stations, { maxMi = 8, backNearMi = 3, exclude = [], excludeNames = /gulf|pleasure pier/i, lines = null, enclosed = null } = {}) {
   const ex = new Set(exclude.map(String));
   const ok = stations.filter((s) => !ex.has(String(s.id)) && !excludeNames.test(s.name || ''));
   const byId = new Map(stations.map((s) => [String(s.id), s]));
@@ -631,7 +631,14 @@ export function pickSpotGauges(spots, zoneGauge, stations, { maxMi = 8, exclude 
       // No gauge seen over water: always the zone's gauge (never one across land; review, Dec 8). Flag "likely runs
       // early" only for truly enclosed water (back lake or bayou: open water under 1.5 mi in every direction), not
       // for open-bay pins that merely sit behind a reef, spoil island or point.
-      if (lines && enclosed && enclosed(sp)) out[sp.id] = { id: String(zid), name: z ? z.name : null, miles: zoneMiles, zoneId: String(zid), zoneMiles, backWater: true };
+      // An enclosed back lake or bayou reads the nearest gauge within backNearMi (3 mi): the water it drains into,
+      // e.g. Taylor Lake and Robinson Bayou pins read Clear Lake 8770933 (the only case where a gauge across a shoreline
+      // is used). Else its zone's gauge. Either way it carries the "likely runs early" flag.
+      if (lines && enclosed && enclosed(sp)) {
+        const nb = near.find((x) => x.mi <= backNearMi);
+        out[sp.id] = nb ? { id: String(nb.s.id), name: nb.s.name, miles: round1(nb.mi), zoneId: String(zid), zoneMiles, backWater: true }
+          : { id: String(zid), name: z ? z.name : null, miles: zoneMiles, zoneId: String(zid), zoneMiles, backWater: true };
+      }
       continue;
     }
     if (String(best.s.id) === String(zid)) continue;

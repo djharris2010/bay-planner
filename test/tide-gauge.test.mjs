@@ -52,6 +52,15 @@ test('zoneBuilds: a spot with its own gauge reads that gauge\'s tide stage', () 
   assert.equal(zoneDawn.tideStage, 'falling'); assert.equal(lakeDawn.tideStage, 'rising'); assert.notEqual(lakeDawn.tideStage, zoneDawn.tideStage);
 });
 
+test('enclosed back water reads the nearest gauge within 3 mi, flagged; farther keeps the zone gauge', () => {
+  const st = [{ id: '8770933', name: 'Clear Lake', lat: 29.5633, lng: -95.0667 }, { id: '8770613', name: 'Morgans Point', lat: 29.6817, lng: -94.985 }];
+  const wall = [[[29.555, -95.10], [29.555, -95.00]]];
+  const pins = [{ id: 'taylor', area: 'upper_gb', lat: 29.549, lng: -95.053 }, { id: 'far', area: 'upper_gb', lat: 29.50, lng: -95.06 }];
+  const p = pickSpotGauges(pins, zone, st, { lines: wall, maxMi: 8, enclosed: () => true });
+  assert.equal(p.taylor.id, '8770933'); assert.equal(p.taylor.backWater, true);
+  assert.equal(p.far.id, '8770613'); assert.equal(p.far.backWater, true);
+});
+
 test('review fixes: bay-shore drain with only the lake gauge in range keeps the zone gauge; open-bay pins are not flagged', () => {
   // DJ's screenshot drain north of Kemah: Morgans Point and Eagle Point just past 8 mi, Clear Lake ~3 mi across land.
   const drain = { id: 'cand-drain-29_5656--95_0152', area: 'upper_gb', lat: 29.5648, lng: -95.0154 };
