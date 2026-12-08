@@ -1,0 +1,38 @@
+name: S18 TPWD net-data fit (one-off)
+
+# One-off research job (thread "Fit species curves to TPWD net data", Dec 8 2026). Pulls the public TPWD gill net /
+# bag seine archives (BCO-DMO) and the TPWD/HARC Matagorda + San Antonio gill-net sets (GBIF/OBIS), fits species
+# curves, and commits results to analysis/s18/out on this branch. Manual only; no effect on the live site.
+on:
+  workflow_dispatch:   # run by hand from the Actions tab (or the API) on a branch; results are committed to that branch
+
+permissions:
+  contents: write
+
+concurrency:
+  group: s18
+  cancel-in-progress: true
+
+jobs:
+  fit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v4
+        with:
+          path: .cache/s18
+          key: s18-data-${{ hashFiles('analysis/s18/STAGE') }}
+          restore-keys: s18-data-
+      - run: pip install -q pandas numpy statsmodels scipy requests pyarrow tabulate
+      - run: bash analysis/s18/run.sh
+      - name: Commit results to this branch
+        if: always()
+        run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add -f analysis/s18/out
+          git commit -qm "S18: results from run ${{ github.run_id }}" || exit 0
+          for i in 1 2 3; do git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin HEAD:"$GITHUB_REF_NAME" && break; sleep 5; done
