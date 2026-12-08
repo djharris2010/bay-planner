@@ -71,14 +71,14 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .cache/${{ matrix.region }}/candidates.json
-          key: candidates-v18-${{ matrix.region }}-${{ steps.week.outputs.w }}
-          restore-keys: candidates-v18-${{ matrix.region }}-
+          key: candidates-v19-${{ matrix.region }}-${{ steps.week.outputs.w }}
+          restore-keys: candidates-v19-${{ matrix.region }}-
       - name: Python raster reader for NOAA BlueTopo depth (only when the weekly spot cache is rebuilt)
         if: steps.cand.outputs.cache-hit != 'true'
         run: pip install --quiet --disable-pip-version-check rasterio
       - name: Spot generator (suggested spots from habitat maps, refreshed weekly)
         env:
-          FINDER_VERSION: v18   # keep equal to the candidates cache key version; a bump turns off the drop guard once
+          FINDER_VERSION: v19   # keep equal to the candidates cache key version; a bump turns off the drop guard once
         run: node collector/candidates.mjs --region ${{ matrix.region }}
       - name: Save the last good OpenStreetMap answers (only when they changed)
         if: always()

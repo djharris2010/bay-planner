@@ -655,6 +655,8 @@ async function main() {
   console.log('candidates per zone: ' + Object.entries(zc).map(([k, v]) => k + ' ' + v).join(', '));
   console.log('upper_gb structure: ' + out.filter((c) => zoneOf(cfg, c.lat, c.lng) === 'upper_gb' && /-(channel|drain|structure|pass|narrows)-/.test(c.id)).map((c) => c.name + ' @' + c.lat.toFixed(3) + ',' + c.lng.toFixed(3)).join(' | '));
   out = await waterCheck(out, problems, sources);
+  // CI only: the outlines, so a cloud session (which can't reach TPWD) can mock up the heat zones from the log.
+  if (process.env.CI) console.log('SHAPES_JSON ' + JSON.stringify(Object.fromEntries(out.filter((c) => c.shape).map((c) => [c.id, c.shape]))));
   const demStats = await applyDem(out, cfg, problems, sources);
   if (demStats) console.log(`depth: ${demStats.points} points; BlueTopo ${demStats.bluetopo} (${demStats.measured} measured, ${demStats.interpolated} interpolated), CUDEM ${demStats.dem}; inside the charted band (+-1 ft) at ${demStats.agree} of ${demStats.compared} compared`);
 
