@@ -38,6 +38,9 @@ export function planRegion({ candAgeMs, candStamp, shoreStamp, candVersion, shor
   return { shoreReset, force: force || shoreReset, rebuild: force || shoreReset || !(candAgeMs < WEEK_MS) };
 }
 
+const mtime = (p) => { try { return statSync(p).mtimeMs; } catch { return null; } };
+export function stampAfter({ rebuild, candVersion, before, after }) { return !!(rebuild && candVersion && after != null && after !== before); }
+
 function run(args, deadline) {
   const left = deadline - Date.now();
   if (left <= 0) return { ok: false, why: 'out of time' };
@@ -70,8 +73,11 @@ function main() {
     if (r.ok) { if (SHORE_V && read(join(dir, 'shoreline.version')) !== SHORE_V) writeFileSync(join(dir, 'shoreline.version'), SHORE_V); }
     else failed.push(`${id} shoreline (${r.why})`);
     if (r.ok) {
+      const before = mtime(join(dir, 'candidates.json'));
       r = run(['collector/candidates.mjs', '--region', id, ...(plan.force ? ['--force'] : []), ...(NO_GUARD ? ['--no-guard'] : [])], deadline);
-      if (r.ok) { if (plan.rebuild && CAND_V) writeFileSync(join(dir, 'candidates.version'), CAND_V); }
+      // Stamp the version only when this run wrote a new cached list. A run the drop guard rejected exits 0 but keeps
+      // the old cached list, and stamping it made the next run trust a list from the older version (Dec 8).
+      if (r.ok) { if (stampAfter({ rebuild: plan.rebuild, candVersion: CAND_V, before, after: mtime(join(dir, 'candidates.json')) })) writeFileSync(join(dir, 'candidates.version'), CAND_V); }
       else failed.push(`${id} spots (${r.why})`);
     }
     // Fall back to last week's files if this run made none (timeout or a failed source), as the old region job did.

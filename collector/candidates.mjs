@@ -9,7 +9,7 @@
 //
 // Usage: node collector/candidates.mjs [--region <id>] [--cache .cache/candidates.json] [--out site/data/candidates.json] [--shore site/data/shoreline.json] [--force]
 // With --region, only that region's box and zones are used, and the defaults move to .cache/<id>/ and out/regions/<id>/.
-import { readFile, writeFile, mkdir, stat, copyFile } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, stat, copyFile, utimes } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -73,6 +73,7 @@ const getJson = async (u, tries = 3) => {
   }
   throw last;
 };
+const PARTIAL_RETRY_H = 6;
 async function ageMs(p) { try { return Date.now() - (await stat(p)).mtimeMs; } catch { return Infinity; } }
 
 // All polygons of a layer inside the bounds, as arrays of outer rings [[lat,lng],...].
@@ -711,8 +712,8 @@ async function main() {
     generated: new Date().toISOString(), demCheck: demStats, rules: { spacingMi: SPACING_MI, minAcres: MIN_ACRES, perZone: PER_ZONE, structPerCell: STRUCT_PER_CELL, openBay: OPEN_BAY, cellMi: CELL_MI, maxStations: MAX_STATIONS, stationMinTurnDeg: STATION_MIN_TURN, stationMinMi: STATION_MIN_MI, note: 'Judgment-call thresholds, not sourced; tune with feedback.' },
     sources, problems, candidates: out
   };
-  // A source that failed outright (not a dropped point) makes this a partial run: publish it, but don't cache it for the
-  // week, so the next hourly run tries again instead of shipping a week without drains or channels.
+  // A source that failed outright (not a dropped point) makes this a partial run: published and cached, but only for
+  // PARTIAL_RETRY_H hours (see below), so a week never ships without drains or channels.
   for (const f of fallbacks) problems.push(`Stale OSM ${f.tag}: server failed (${f.error}); used the last good copy from ${f.saved.slice(0, 16).replace('T', ' ')} UTC`);
   const failed = problems.filter((p) => !/^Dropped /.test(p));
   doc.partial = failed.length > 0;
@@ -739,16 +740,18 @@ async function main() {
     return;
   }
   if (!doc.partial) { await mkdir(dirname(lastGoodPath), { recursive: true }); await writeFile(lastGoodPath, JSON.stringify(doc)); }
+  await mkdir(dirname(cachePath), { recursive: true });
+  await writeFile(cachePath, JSON.stringify(doc));
   if (doc.partial) {
-    await mkdir(dirname(outPath), { recursive: true });
-    await writeFile(outPath, JSON.stringify(doc));
-    console.log(`candidates: PARTIAL run (${failed.join(' | ')}); published but not cached, the next run retries`);
-  } else {
-    await mkdir(dirname(cachePath), { recursive: true });
-    await writeFile(cachePath, JSON.stringify(doc));
+    // A partial list that passed the drop guard is cached too (Dec 8: a version-bump rebuild that came out partial was
+    // published once, then the next run went back to the old cached list). Its file time is set back so the rebuild
+    // is tried again in PARTIAL_RETRY_H hours instead of a week, without a full rebuild on every hourly run.
+    const t = new Date(Date.now() - (7 * 86400000 - PARTIAL_RETRY_H * 3600000));
+    await utimes(cachePath, t, t);
+    console.log(`candidates: PARTIAL run (${failed.join(' | ')}); published and cached, rebuild retried in ${PARTIAL_RETRY_H} h`);
   }
   console.log(`candidates: ${out.length} (${out.filter((c) => c.type === 'shell_edge').length} reef, ${out.filter((c) => c.type === 'flat_edge').length} grass, ${out.filter((c) => /-channel-/.test(c.id)).length} channel, ${out.filter((c) => /-drain-/.test(c.id)).length} drain, ${out.filter((c) => /-pass-/.test(c.id)).length} pass, ${out.filter((c) => /-structure-/.test(c.id)).length} structure, ${out.filter((c) => /-narrows-/.test(c.id)).length} narrows), ${out.filter((c) => c.depthKnown).length} with chart depth, ${out.reduce((n, c) => n + (c.stations ? c.stations.length : 1), 0)} stations; problems: ${problems.join(' | ') || 'none'}`);
-  if (!doc.partial) await copyOut();
+  await copyOut();
 }
 async function copyOut() {
   if ((await ageMs(cachePath)) === Infinity) return;
