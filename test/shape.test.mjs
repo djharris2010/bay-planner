@@ -25,3 +25,21 @@ test('linesNear: banks within reach come back as open pieces, nearest first; far
   assert.equal(short.closed, false);
   assert.deepEqual(short.pts[0], [29.0005, -95.002]);
 });
+
+test('openBayWithin: a mouth on the bay passes, a bayou 3 mi up does not, a bend is followed, small bays and back lakes count', async () => {
+  const { openBayWithin } = await import('../collector/lib.mjs');
+  // Bay: a 10 mi open square south of lat 29.5. Bayou: a 0.03 mi (160 ft) wide channel running 4 mi north from its shore.
+  const kx = 69.17 * Math.cos(29.5 * Math.PI / 180), ky = 69.05, P = (x, y) => [29.5 + y / ky, -95 + x / kx];
+  const bay = [P(-5, 0), P(-0.015, 0), P(-0.015, 4), P(0.015, 4), P(0.015, 0), P(5, 0), P(5, -10), P(-5, -10), P(-5, 0)];
+  assert.equal(openBayWithin(...P(0, -0.3), [bay]), 0);
+  const up = openBayWithin(...P(0, 0.6), [bay]);
+  assert.ok(up != null && up >= 0.5 && up <= 1, 'bayou 0.6 mi up: ' + up);
+  assert.equal(openBayWithin(...P(0, 3), [bay]), null);
+  // Dog-leg: north 0.4 mi, then east 0.4 mi; a pin near its end is about 0.8 mi of water from the bay.
+  const leg = [P(-5, 0), P(-0.015, 0), P(-0.015, 0.43), P(0.4, 0.43), P(0.4, 0.4), P(0.015, 0.4), P(0.015, 0), P(5, 0), P(5, -10), P(-5, -10), P(-5, 0)];
+  assert.ok(openBayWithin(...P(0.38, 0.415), [leg]) != null, 'dog-leg followed');
+  // A 1 mi wide bay counts (Christmas Bay, Clear Lake); a back lake counts through isBay.
+  const small = [P(-0.5, -0.5), P(0.5, -0.5), P(0.5, 0.5), P(-0.5, 0.5), P(-0.5, -0.5)];
+  assert.ok(openBayWithin(...P(0, 0.45), [small]) <= 0.2);
+  assert.equal(openBayWithin(...P(0, 3), [bay], { isBay: () => true }), 0);
+});

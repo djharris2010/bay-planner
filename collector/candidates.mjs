@@ -13,7 +13,7 @@ import { readFile, writeFile, mkdir, stat, copyFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell, regionConfig, dropGuard, spotRegion, shapeNear, linesNear, clockwiseRing } from './lib.mjs';
+import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell, regionConfig, dropGuard, spotRegion, shapeNear, linesNear, clockwiseRing, openBayWithin } from './lib.mjs';
 import { overpass, fallbacks } from './overpass.mjs';
 import { buildWaterIndex, fixPin, checkPoint, channelLip, passEdge, inLake, findNarrows, BANK_FT, MAX_MOVE_FT } from './water.mjs';
 import { DEM_SOURCE, BLUETOPO_SOURCE, ringPoints, depthsFromRing, datumStations, nearestDatum, sampleNavd, bluetopoSample, surveyLabel } from './dem.mjs';
@@ -31,6 +31,9 @@ const finePath = resolve(ROOT, arg('--fine', REGION ? `.cache/${REGION}/shorelin
 if (REGION && !process.env.OSM_CACHE_DIR) process.env.OSM_CACHE_DIR = resolve(ROOT, `.cache/${REGION}/osm`);
 if (REGION && !process.env.OSM_BACKUP_DIR) process.env.OSM_BACKUP_DIR = resolve(ROOT, `.osm-backup/${REGION}`);
 const lastGoodPath = resolve(ROOT, arg('--last-good', REGION ? `.cache/${REGION}/osm/last-good-candidates.json` : '.cache/last-good-candidates.json'));
+// Bay = a point seeing 0.5+ mi of water in 4 of 16 directions, or in a tidal back lake, reached within 1 mi by water
+// in ~100 ft steps (DJ, Dec 8, 5b; loosened after the first cut dropped 98 spots, Clear Creek and river mouths included).
+const OPEN_BAY = { mi: 1, fetchMi: 0.5, dirs: 4, step: 0.02 };
 const FINDER_VERSION = process.env.FINDER_VERSION || null; // the candidates cache key version; a bump means the finder changed
 let WATER = null; // full-detail water index (water.mjs), loaded once in main()
 const UA = { 'User-Agent': 'bay-planner (https://github.com/djharris2010/bay-planner)' };
@@ -281,7 +284,6 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
     try {
       const j = await overpass(`[out:json][timeout:180];way["waterway"~"^(river|stream|canal|tidal_channel)$"](${s},${w},${n},${e});out tags geom;`, 'drains');
       const mouths = waterwayMouths(j.elements, idx, 0.1).sort((a, b) => (b.name ? 1 : 0) - (a.name ? 1 : 0) || (a.kind === 'canal') - (b.kind === 'canal'));
-      const dstat = { unnamed: 0 }, DRAIN_MIN_OPEN_MI = ((cfg.finderFilters && cfg.finderFilters.drain) || {}).minOpenWaterMi || 0.3;
       sources.osm_waterways = { label: 'OpenStreetMap waterways (mouths at the bay shoreline)', url: 'https://www.openstreetmap.org', features: mouths.length, year: 'weekly' };
       const kept = [], perZone = {};
       for (const m of mouths) {
@@ -292,8 +294,11 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
         if (f0[mx] < 0.2) continue; // inland pond or ditch end
         const lat = m.lat + (0.05 / 69) * Math.cos(r), lng = m.lng + (0.05 / (69 * Math.cos((m.lat * Math.PI) / 180))) * Math.sin(r);
         const f16 = P.fetchByDir(lat, lng, shore, 15); if (inGulf(f16)) continue;
-        // Option 3, softer version (DJ, Dec 7): unnamed drains only when they open onto real water or a tidal back lake.
-        if (!m.name && Math.max(...f16) < DRAIN_MIN_OPEN_MI && !(WATER && inLake(WATER, lat, lng))) { dstat.unnamed++; continue; }
+        // One open-water rule for every drain, named or not (DJ, Dec 8): bay water within OPEN_BAY.mi, tested below.
+        // It replaces the old 0.3 mi test for unnamed drains and wins over "named drains are always kept".
+        // Unnamed ones that fail are skipped here so they do not use up a grid cell's slots; named ones are tested and
+        // reported in the drop list where the spots are thinned.
+        if (!m.name && openBayWithin(lat, lng, shore, { ...OPEN_BAY, isBay: WATER ? (la, ln) => inLake(WATER, la, ln) : null }) == null) continue;
         perZone[cellOf(m.lat, m.lng)] = (perZone[cellOf(m.lat, m.lng)] || 0) + 1; kept.push(m);
         const d = enc.length ? await depthAt(enc, lat, lng) : null, b = bottomFor(lat, lng);
         // Heat-zone shape (DJ, Dec 7): the last 0.3 mi of the bayou or creek, plus the banks right at its mouth.
@@ -304,7 +309,6 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
           basis: `${m.name || 'Unnamed ' + m.kind.replace('_', ' ')} (OSM ${m.kind}) reaches the bay here; ` + (d ? `NOAA chart band ${ftR(d.atM)} ft` : 'no chart depth (placeholder 1-3 ft)') + '; ' + (b ? `chart bottom ${b.natsur} ${round1(b.mi)} mi away` : 'no charted bottom within 1 mi'),
           sources: [{ layer: 'OpenStreetMap waterways', date: 'weekly' }].concat(d ? [{ layer: `NOAA ENC ${d.chart} Depth_Area`, date: 'current' }] : []).concat(b ? [{ layer: 'NOAA ENC seabed soundings', date: 'current' }] : []) });
       }
-      console.log(`drains: ${dstat.unnamed} unnamed drains on small water skipped`);
     } catch (e) { problems.push(`Drain mouths: ${e.message}`); }
     // One pass candidate at a point. srcLayer/srcNote say where the point came from (OSM strait or DJ's hand list).
     const passes = [];
@@ -662,6 +666,12 @@ async function main() {
   for (const c of struct) {
     // Passes always stay (option 4: Matagorda Ship Channel was being dropped next to a channel-edge pin).
     if (c.kind !== 'pass' && !thinBySpacing(out, c, SPACING_MI * 0.5)) continue;
+    // DJ, Dec 8 (5b): drains and cuts count only with open bay water within about 1 mi by water; ones far up a bayou
+    // or deep in back marsh were outranking the bay on windy days.
+    if ((c.kind === 'drain' || c.kind === 'narrows') && shore && openBayWithin(c.lat, c.lng, shore, { ...OPEN_BAY, isBay: WATER ? (la, ln) => inLake(WATER, la, ln) : null }) == null) {
+      problems.push(`Dropped ${c.label}, ${placeName(c.lat, c.lng, ramps, zoneName[c.area])}: no bay water within ${OPEN_BAY.mi} mi`);
+      continue;
+    }
     const mx = c.f16 ? c.f16.indexOf(Math.max(...c.f16)) : 0;
     const lat = Math.round(c.lat * 1e5) / 1e5, lng = Math.round(c.lng * 1e5) / 1e5;
     out.push({
@@ -688,7 +698,7 @@ async function main() {
 
   const doc = {
     _readme: 'Generated by collector/candidates.mjs. Suggested spots from mapped habitat (TPWD oyster and seagrass layers), NOAA ENC dredged channels, seabed soundings and chart depth, and OSM shoreline, waterway mouths and passes. Unverified: rate them on the page; a thumbs-down hides one, results tune the ranking by spot type. Placeholder depths (no chart coverage) are flagged depthKnown false.',
-    generated: new Date().toISOString(), demCheck: demStats, rules: { spacingMi: SPACING_MI, minAcres: MIN_ACRES, perZone: PER_ZONE, structPerCell: STRUCT_PER_CELL, cellMi: CELL_MI, maxStations: MAX_STATIONS, stationMinTurnDeg: STATION_MIN_TURN, stationMinMi: STATION_MIN_MI, note: 'Judgment-call thresholds, not sourced; tune with feedback.' },
+    generated: new Date().toISOString(), demCheck: demStats, rules: { spacingMi: SPACING_MI, minAcres: MIN_ACRES, perZone: PER_ZONE, structPerCell: STRUCT_PER_CELL, openBay: OPEN_BAY, cellMi: CELL_MI, maxStations: MAX_STATIONS, stationMinTurnDeg: STATION_MIN_TURN, stationMinMi: STATION_MIN_MI, note: 'Judgment-call thresholds, not sourced; tune with feedback.' },
     sources, problems, candidates: out
   };
   // A source that failed outright (not a dropped point) makes this a partial run: publish it, but don't cache it for the

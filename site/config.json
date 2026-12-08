@@ -461,9 +461,6 @@
         "westOfLng": -94.98
       }
     },
-    "drain": {
-      "minOpenWaterMi": 0.3
-    },
     "pass": {
       "passEdgeFt": 150
     }
