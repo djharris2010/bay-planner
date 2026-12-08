@@ -136,7 +136,7 @@
         warming: { shell_edge: 0.85, point: 0.75, cut: 0.65, flat_edge: 0.3, drain_mouth: 0.4, lee_pocket: 0.4 },
         stable:  { shell_edge: 0.85, point: 0.75, cut: 0.65, flat_edge: 0.3, drain_mouth: 0.4, lee_pocket: 0.4 }
       },
-      caveat: 'Sheepshead are a hard-structure fish: pilings, jetty rocks, riprap, rock piles and reefs. Found spots now include mapped jetties, piers and breakwaters (OpenStreetMap). Peak is Feb to Apr at jetties and passes around the spawn.',
+      caveat: 'Sheepshead are a hard-structure fish: pilings, jetty rocks, riprap, rock piles and reefs. Spots now include mapped jetties, piers and breakwaters (OpenStreetMap). Peak is Feb to Apr at jetties and passes around the spawn.',
       note: { shell_edge: 'Oyster shell is hard bottom with barnacles, the closest thing in this data to what sheepshead feed on.', point: 'Hard points are the nearest match to the pilings and rock that sheepshead hold on.' }
     }
   };
