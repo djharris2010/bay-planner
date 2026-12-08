@@ -308,7 +308,7 @@ async function main() {
   for (const [zid, sid] of Object.entries(ls.stations || {})) {
     const a = out.areas[zid]; if (!a) continue;
     try {
-      const j = await getJson(`${COOPS}?product=salinity&date=recent&time_zone=gmt&format=json&application=bay_planner&station=${sid}`, { tries: 2 });
+      const j = await getJson(`${COOPS}?product=salinity&date=recent&units=english&time_zone=gmt&format=json&application=bay_planner&station=${sid}`, { tries: 2 });
       if (j.error) throw new Error(j.error.message);
       const r = salinity24h(j.data, now, { maxAgeH: ls.maxAgeH ?? 12, minN: ls.minN ?? 6 }); // stamps in UTC (time_zone=gmt)
       if (!r) { a.problems.push(`Salinity (${sid}): no fresh 24 h reading, monthly normal used`); continue; }
