@@ -351,7 +351,7 @@ export function waterwayMouths(ways, idx, maxMi = 0.1) {
   for (const w of ways || []) {
     const g = w.geometry || []; if (g.length < 2) continue;
     const ends = [g[0], g[g.length - 1]].map((p) => ({ lat: p.lat, lng: p.lon, d: distToShoreMi(idx, p.lat, p.lon) })).sort((a, b) => a.d - b.d);
-    if (ends[0].d <= maxMi) out.push({ lat: ends[0].lat, lng: ends[0].lng, name: (w.tags && w.tags.name) || null, kind: (w.tags && w.tags.waterway) || 'stream' });
+    if (ends[0].d <= maxMi) out.push({ lat: ends[0].lat, lng: ends[0].lng, name: (w.tags && w.tags.name) || null, kind: (w.tags && w.tags.waterway) || 'stream', geom: g.map((p) => [p.lat, p.lon]) });
   }
   return out;
 }
@@ -516,22 +516,36 @@ export function dropGuard(prev, next, { finderVersion = null, maxDrop = 0.3, min
 // The piece of a habitat ring or channel edge that a spot sits on, for the map's heat zones (DJ, Dec 7: zones trace the
 // structure we scored, not a bubble). The whole ring when it fits within `mi` of the pin (closed), else the run of
 // vertices around the nearest one that stays within `mi` (open line). Simplified to at most maxPts, 5 decimals.
-export function shapeNear(ring, lat, lng, mi = 0.6, maxPts = 60) {
+export function shapeNear(ring, lat, lng, mi = 0.6, maxPts = 60, open = false) {
   if (!ring || ring.length < 2) return null;
   const r = ring.slice();
-  if (r.length > 2 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1]) r.pop();
+  if (!open && r.length > 2 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1]) r.pop();
   const d = r.map((p) => milesBetween(p, [lat, lng])), n = r.length;
   let pts, closed = false;
-  if (d.every((x) => x <= mi)) { pts = r.concat([r[0]]); closed = n > 2; }
+  if (d.every((x) => x <= mi)) { pts = open ? r : r.concat([r[0]]); closed = !open && n > 2; }
   else {
     let k = 0; for (let i = 1; i < n; i++) if (d[i] < d[k]) k = i;
     const run = [k]; let a = k, b = k;
-    for (let s = 0; s < n - 1; s++) { const j = (a - 1 + n) % n; if (d[j] > mi || j === b) break; run.unshift(j); a = j; }
-    for (let s = 0; s < n - 1; s++) { const j = (b + 1) % n; if (d[j] > mi || j === a) break; run.push(j); b = j; }
+    for (let s = 0; s < n - 1; s++) { const j = (a - 1 + n) % n; if ((open && a === 0) || d[j] > mi || j === b) break; run.unshift(j); a = j; }
+    for (let s = 0; s < n - 1; s++) { const j = (b + 1) % n; if ((open && b === n - 1) || d[j] > mi || j === a) break; run.push(j); b = j; }
     pts = run.map((i) => r[i]);
   }
   let tol = 0.0001, out = simplify(pts, tol);
   while (out.length > maxPts) { tol *= 2; out = simplify(pts, tol); }
   if (out.length < 2) return null;
   return { closed: closed && out.length > 3, pts: out.map(([y, x]) => [Math.round(y * 1e5) / 1e5, Math.round(x * 1e5) / 1e5]) };
+}
+
+// Several open pieces near a pin (the banks of a pass or narrows, a drain's mouth), for heat zones that trace the
+// structure: every line with a vertex within `mi` of the pin gives its run of vertices within `mi`. Nearest first.
+export function linesNear(lines, lat, lng, mi = 0.25, maxParts = 3, maxPts = 30) {
+  const out = [];
+  for (const l of lines || []) {
+    if (!l || l.length < 2) continue;
+    let best = Infinity; for (const p of l) { const dd = milesBetween(p, [lat, lng]); if (dd < best) best = dd; }
+    if (best > mi) continue;
+    const sh = shapeNear(l, lat, lng, mi, maxPts, true);
+    if (sh) out.push({ d: best, pts: sh.pts });
+  }
+  return out.sort((a, b) => a.d - b.d).slice(0, maxParts).map((x) => x.pts);
 }

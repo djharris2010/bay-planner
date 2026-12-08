@@ -1050,8 +1050,7 @@
    * for the picked species, day and window gets a halo sized by spot type; halos that touch merge into one zone, which
    * takes its best spot's color. Condition-driven only, never "habitat = fish": a slow day leaves the map clear.
    * Zoomed out (below PIN_ZOOM) the zones stand alone; zoomed in, the numbered pins and "fish this side" arrows show. */
-  var HEAT_HI = 90, PIN_ZOOM = 11, HALO_MIN_PX = 13;
-  var HALO_MI = { cut: 0.3, structure: 0.3, drain_mouth: 0.35, shell_edge: 0.5, flat_edge: 0.5, lee_pocket: 0.4 };
+  var HEAT_HI = 90, PIN_ZOOM = 11;
   function heatMin() { return (CONFIG.map && CONFIG.map.heatMin) || 70; }
   function heatColor(v) {
     var lo = heatMin(), t = Math.max(0, Math.min(1, (v - lo) / Math.max(5, HEAT_HI - lo)));
@@ -1086,29 +1085,30 @@
     // Each hot spot lights up the structure it was scored on (DJ, Dec 7: "not a square box or round bubble"): the reef or
     // grass outline or the channel's dredged edge near the pin, with the side to fish drawn bold. Spots with no outline
     // (drains, passes, narrows, points) or outlines too small to see at this zoom get a small round glow instead.
-    var zm = MAP.getZoom(), mPerPx = 40075016.686 * Math.cos(MAP.getCenter().lat * Math.PI / 180) / Math.pow(2, zm + 8);
+    var zm = MAP.getZoom();
     HOT.forEach(function (r) {
       var a = SHOWN[r.spot.id] || r.spot, v = Math.round(r.score), col = heatColor(v), sd = fishSide(r);
       var why = r.why.filter(function (w) { return !w.neg; }).slice(0, 2).map(function (w) { return '<li>' + esc(w.t) + '</li>'; }).join('');
       var pop = '<b>' + v + '</b> ' + esc(P.SPECIES[r.species || cfg.species].label.toLowerCase()) + ' &middot; ' + esc(r.spot.name.split(',')[0]) +
         '<br><b>Why it is hot ' + esc(dayDate(state.day).label) + ' ' + WIN_LABEL[state.win] + ':</b><ul class="heatwhy">' + (sd ? '<li><b>' + esc(sd.why) + '</b></li>' : '') + why + '</ul>';
       var tip = v + ' &middot; ' + esc(r.spot.name.split(',')[0]), shapes = [], sh = r.spot.shape;
-      var px = sh && sh.pts.length > 1 ? sh.pts.map(function (q) { return MAP.project(q, zm); }) : null;
-      var big = px && L.bounds(px).getSize().x + L.bounds(px).getSize().y >= 2 * HALO_MIN_PX;
-      if (big) {
-        if (sh.closed) shapes.push(L.polygon(sh.pts, { pane: 'heatPane', color: col, weight: 2, opacity: 0.9, fillColor: col, fillOpacity: 0.35 }));
-        // A piece of a big reef or grass outline: the whole piece thin, then the stretch on the fishing side of the pin bold.
-        // A channel's dredged edge is the drop itself, so all of it is bold.
-        var chan = /-channel-/.test(r.spot.id), edge;
-        // Soft glow along the whole piece so it reads as a zone at mid zoom, not just a thin line.
-        shapes.push(L.polyline(sh.pts, { pane: 'heatPane', color: col, weight: 16, opacity: 0.25, lineCap: 'round', lineJoin: 'round' }));
+      // DJ, Dec 7: the zone is the structure itself at every zoom, never a blob. Reef and grass outlines and channel
+      // edges come as one piece (`pts`); drains (creek + mouth banks), passes and narrows (their banks) as `lines`;
+      // jetties and piers as the structure line. A spot with no shape gets a small dot. Glow and lines scale with zoom.
+      var parts = sh ? (sh.lines || (sh.pts && sh.pts.length > 1 ? [sh.pts] : [])) : [];
+      var glow = zm >= 13 ? 14 : zm >= 11 ? 10 : 6, thin = zm >= 11 ? 3 : 2, bold = zm >= 11 ? 6 : 4;
+      var chan = /-channel-/.test(r.spot.id), from = MAP.project([a.lat, a.lng], zm);
+      if (sh && sh.closed && parts.length) shapes.push(L.polygon(sh.pts, { pane: 'heatPane', color: col, weight: thin, opacity: 0.9, fillColor: col, fillOpacity: 0.35 }));
+      parts.forEach(function (pts) {
+        var px = pts.map(function (q) { return MAP.project(q, zm); }), edge;
+        // Soft glow along the whole piece so it reads as a zone, not just a thin line.
+        shapes.push(L.polyline(pts, { pane: 'heatPane', color: col, weight: glow, opacity: 0.25, lineCap: 'round', lineJoin: 'round' }));
         if (sh.closed) edge = sideRun(px, sd, null);
-        else if (chan) edge = px;
-        else { shapes.push(L.polyline(sh.pts, { pane: 'heatPane', color: col, weight: 3, opacity: 0.7, lineCap: 'round', lineJoin: 'round' })); edge = sideRun(px, sd, MAP.project([a.lat, a.lng], zm)); }
-        if (edge) shapes.push(L.polyline(edge.map(function (q) { return MAP.unproject(q, zm); }), { pane: 'heatPane', color: col, weight: chan ? 8 : 6, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }));
-      } else {
-        shapes.push(L.circleMarker([a.lat, a.lng], { pane: 'heatPane', radius: Math.max(HALO_MIN_PX, (HALO_MI[r.spot.type] || 0.35) * 1609.34 / mPerPx), stroke: false, fillColor: col, fillOpacity: 0.55 }));
-      }
+        else if (chan) edge = px; // a channel's dredged edge is the drop itself: all of it bold
+        else { shapes.push(L.polyline(pts, { pane: 'heatPane', color: col, weight: thin, opacity: 0.75, lineCap: 'round', lineJoin: 'round' })); edge = sideRun(px, sd, from); }
+        if (edge) shapes.push(L.polyline(edge.map(function (q) { return MAP.unproject(q, zm); }), { pane: 'heatPane', color: col, weight: chan ? bold + 2 : bold, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }));
+      });
+      if (!parts.length) shapes.push(L.circleMarker([a.lat, a.lng], { pane: 'heatPane', radius: zm >= 11 ? 7 : 5, stroke: false, fillColor: col, fillOpacity: 0.8 }));
       shapes.forEach(function (g) { g.bindPopup(pop, { autoPan: false }).bindTooltip(tip, { sticky: true }).addTo(LAY.heat); });
     });
     // "Fish this side" arrow on every numbered pin, zoomed in only (DJ, Dec 7). Hot spots use their zone color, the rest white.
