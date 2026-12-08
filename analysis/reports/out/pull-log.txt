@@ -1,0 +1,383 @@
+Bolivar 2000 page=48884 block=23977
+Bolivar 2001 page=62896 block=23977
+Bolivar 2002 page=63741 block=23977
+Bolivar 2003 page=62963 block=23977
+Bolivar 2004 page=63095 block=23977
+Bolivar 2005 page=62394 block=23977
+Bolivar 2006 page=62511 block=23977
+Bolivar 2007 page=62405 block=23977
+Bolivar 2008 page=61163 block=23977
+Bolivar 2009 page=60363 block=23977
+Bolivar 2010 page=60163 block=23977
+Bolivar 2011 page=60146 block=23977
+Bolivar 2012 page=60392 block=23977
+Bolivar 2013 page=60530 block=23977
+Bolivar 2014 page=60262 block=23977
+Bolivar 2015 page=59859 block=23977
+Bolivar 2016 page=60150 block=23977
+Bolivar 2017 page=59738 block=23977
+Bolivar 2018 page=59879 block=23977
+Bolivar 2019 page=56948 block=23977
+Bolivar 2020 page=53075 block=23977
+Bolivar 2021 page=65324 block=23977
+Bolivar 2022 page=73120 block=23977
+Bolivar 2023 page=80921 block=23977
+Bolivar 2024 page=88037 block=23977
+Bolivar 2025 page=91995 block=23977
+Bolivar 2026 page=52167 block=23977
+East Galveston Bay 2000 page=48961 block=23999
+East Galveston Bay 2001 page=63506 block=23999
+East Galveston Bay 2002 page=64092 block=23999
+East Galveston Bay 2003 page=63690 block=23999
+East Galveston Bay 2004 page=63790 block=23999
+East Galveston Bay 2005 page=63870 block=23999
+East Galveston Bay 2006 page=63569 block=23999
+East Galveston Bay 2007 page=63322 block=23999
+East Galveston Bay 2008 page=61887 block=23999
+East Galveston Bay 2009 page=62321 block=23999
+East Galveston Bay 2010 page=62215 block=23999
+East Galveston Bay 2011 page=62161 block=23999
+East Galveston Bay 2012 page=62023 block=23999
+East Galveston Bay 2013 page=62784 block=23999
+East Galveston Bay 2014 page=62231 block=23999
+East Galveston Bay 2015 page=61970 block=23999
+East Galveston Bay 2016 page=62139 block=23999
+East Galveston Bay 2017 page=61568 block=23999
+East Galveston Bay 2018 page=62301 block=23999
+East Galveston Bay 2019 page=62834 block=23999
+East Galveston Bay 2020 page=69624 block=23999
+East Galveston Bay 2021 page=65162 block=23999
+East Galveston Bay 2022 page=75190 block=23999
+East Galveston Bay 2023 page=124848 block=23999
+East Galveston Bay 2024 page=140231 block=23999
+East Galveston Bay 2025 page=145984 block=23999
+East Galveston Bay 2026 page=60539 block=23999
+Galveston Bay 2000 page=48926 block=23989
+Galveston Bay 2001 page=48926 block=23989
+Galveston Bay 2002 page=48926 block=23989
+Galveston Bay 2003 page=48926 block=23989
+Galveston Bay 2004 page=48926 block=23989
+Galveston Bay 2005 page=48926 block=23989
+Galveston Bay 2006 page=48926 block=23989
+Galveston Bay 2007 page=48926 block=23989
+Galveston Bay 2008 page=48926 block=23989
+Galveston Bay 2009 page=48926 block=23989
+Galveston Bay 2010 page=48926 block=23989
+Galveston Bay 2011 page=48926 block=23989
+Galveston Bay 2012 page=48926 block=23989
+Galveston Bay 2013 page=48926 block=23989
+Galveston Bay 2014 page=48926 block=23989
+Galveston Bay 2015 page=48926 block=23989
+Galveston Bay 2016 page=48926 block=23989
+Galveston Bay 2017 page=48926 block=23989
+Galveston Bay 2018 page=48926 block=23989
+Galveston Bay 2019 page=48926 block=23989
+Galveston Bay 2020 page=48926 block=23989
+Galveston Bay 2021 page=53561 block=23989
+Galveston Bay 2022 page=81919 block=23989
+Galveston Bay 2023 page=103213 block=23989
+Galveston Bay 2024 page=71239 block=23989
+Galveston Bay 2025 page=83913 block=23989
+Galveston Bay 2026 page=53563 block=23989
+Texas City 2000 page=48905 block=23983
+Texas City 2001 page=62467 block=23983
+Texas City 2002 page=63193 block=23983
+Texas City 2003 page=62920 block=23983
+Texas City 2004 page=63074 block=23983
+Texas City 2005 page=62862 block=23983
+Texas City 2006 page=63075 block=23983
+Texas City 2007 page=63152 block=23983
+Texas City 2008 page=60970 block=23983
+Texas City 2009 page=57676 block=23983
+Texas City 2010 page=58293 block=23983
+Texas City 2011 page=59412 block=23983
+Texas City 2012 page=59602 block=23983
+Texas City 2013 page=59847 block=23983
+Texas City 2014 page=59278 block=23983
+Texas City 2015 page=59311 block=23983
+Texas City 2016 page=59519 block=23983
+Texas City 2017 page=58766 block=23983
+Texas City 2018 page=59140 block=23983
+Texas City 2019 page=59867 block=23983
+Texas City 2020 page=69148 block=23983
+Texas City 2021 page=65008 block=23983
+Texas City 2022 page=89103 block=23983
+Texas City 2023 page=97497 block=23983
+Texas City 2024 page=88937 block=23983
+Texas City 2025 page=89103 block=23983
+Texas City 2026 page=54345 block=23983
+Trinity Bay 2000 page=48912 block=23985
+Trinity Bay 2001 page=63691 block=23985
+Trinity Bay 2002 page=64298 block=23985
+Trinity Bay 2003 page=64441 block=23985
+Trinity Bay 2004 page=63998 block=23985
+Trinity Bay 2005 page=64666 block=23985
+Trinity Bay 2006 page=63748 block=23985
+Trinity Bay 2007 page=63022 block=23985
+Trinity Bay 2008 page=62623 block=23985
+Trinity Bay 2009 page=62472 block=23985
+Trinity Bay 2010 page=62285 block=23985
+Trinity Bay 2011 page=62373 block=23985
+Trinity Bay 2012 page=62307 block=23985
+Trinity Bay 2013 page=62111 block=23985
+Trinity Bay 2014 page=61675 block=23985
+Trinity Bay 2015 page=59150 block=23985
+Trinity Bay 2016 page=58861 block=23985
+Trinity Bay 2017 page=60184 block=23985
+Trinity Bay 2018 page=59867 block=23985
+Trinity Bay 2019 page=60564 block=23985
+Trinity Bay 2020 page=69266 block=23985
+Trinity Bay 2021 page=66550 block=23985
+Trinity Bay 2022 page=70312 block=23985
+Trinity Bay 2023 page=73302 block=23985
+Trinity Bay 2024 page=103532 block=23985
+Trinity Bay 2025 page=112576 block=23985
+Trinity Bay 2026 page=63003 block=23985
+West Galveston Bay 2000 page=48961 block=23999
+West Galveston Bay 2001 page=64915 block=23999
+West Galveston Bay 2002 page=65161 block=23999
+West Galveston Bay 2003 page=65040 block=23999
+West Galveston Bay 2004 page=63899 block=23999
+West Galveston Bay 2005 page=64848 block=23999
+West Galveston Bay 2006 page=63447 block=23999
+West Galveston Bay 2007 page=64391 block=23999
+West Galveston Bay 2008 page=62909 block=23999
+West Galveston Bay 2009 page=61718 block=23999
+West Galveston Bay 2010 page=61834 block=23999
+West Galveston Bay 2011 page=61649 block=23999
+West Galveston Bay 2012 page=62189 block=23999
+West Galveston Bay 2013 page=62423 block=23999
+West Galveston Bay 2014 page=61998 block=23999
+West Galveston Bay 2015 page=61767 block=23999
+West Galveston Bay 2016 page=62041 block=23999
+West Galveston Bay 2017 page=61538 block=23999
+West Galveston Bay 2018 page=61968 block=23999
+West Galveston Bay 2019 page=63243 block=23999
+West Galveston Bay 2020 page=70338 block=23999
+West Galveston Bay 2021 page=67144 block=23999
+West Galveston Bay 2022 page=78368 block=23999
+West Galveston Bay 2023 page=95250 block=23999
+West Galveston Bay 2024 page=72111 block=23999
+West Galveston Bay 2025 page=83328 block=23999
+West Galveston Bay 2026 page=51865 block=23999
+Freeport 2000 page=48891 block=23979
+Freeport 2001 page=62785 block=23979
+Freeport 2002 page=64268 block=23979
+Freeport 2003 page=63947 block=23979
+Freeport 2004 page=64148 block=23979
+Freeport 2005 page=63939 block=23979
+Freeport 2006 page=63157 block=23979
+Freeport 2007 page=63112 block=23979
+Freeport 2008 page=62136 block=23979
+Freeport 2009 page=61226 block=23979
+Freeport 2010 page=60864 block=23979
+Freeport 2011 page=61490 block=23979
+Freeport 2012 page=61767 block=23979
+Freeport 2013 page=62375 block=23979
+Freeport 2014 page=61569 block=23979
+Freeport 2015 page=61457 block=23979
+Freeport 2016 page=61486 block=23979
+Freeport 2017 page=61212 block=23979
+Freeport 2018 page=61412 block=23979
+Freeport 2019 page=62295 block=23979
+Freeport 2020 page=72621 block=23979
+Freeport 2021 page=66095 block=23979
+Freeport 2022 page=70441 block=23979
+Freeport 2023 page=75166 block=23979
+Freeport 2024 page=75591 block=23979
+Freeport 2025 page=78008 block=23979
+Freeport 2026 page=54438 block=23979
+East Matagorda Bay 2000 page=48961 block=23999
+East Matagorda Bay 2001 page=63636 block=23999
+East Matagorda Bay 2002 page=65053 block=23999
+East Matagorda Bay 2003 page=64924 block=23999
+East Matagorda Bay 2004 page=64714 block=23999
+East Matagorda Bay 2005 page=65314 block=23999
+East Matagorda Bay 2006 page=64581 block=23999
+East Matagorda Bay 2007 page=63418 block=23999
+East Matagorda Bay 2008 page=62751 block=23999
+East Matagorda Bay 2009 page=61575 block=23999
+East Matagorda Bay 2010 page=61373 block=23999
+East Matagorda Bay 2011 page=61608 block=23999
+East Matagorda Bay 2012 page=61832 block=23999
+East Matagorda Bay 2013 page=62402 block=23999
+East Matagorda Bay 2014 page=61674 block=23999
+East Matagorda Bay 2015 page=61293 block=23999
+East Matagorda Bay 2016 page=61640 block=23999
+East Matagorda Bay 2017 page=61304 block=23999
+East Matagorda Bay 2018 page=61837 block=23999
+East Matagorda Bay 2019 page=62615 block=23999
+East Matagorda Bay 2020 page=64486 block=23999
+East Matagorda Bay 2021 page=67308 block=23999
+East Matagorda Bay 2022 page=69547 block=23999
+East Matagorda Bay 2023 page=71216 block=23999
+East Matagorda Bay 2024 page=71842 block=23999
+East Matagorda Bay 2025 page=73153 block=23999
+East Matagorda Bay 2026 page=52405 block=23999
+West Matagorda Bay 2000 page=48961 block=23999
+West Matagorda Bay 2001 page=64070 block=23999
+West Matagorda Bay 2002 page=66324 block=23999
+West Matagorda Bay 2003 page=65258 block=23999
+West Matagorda Bay 2004 page=65681 block=23999
+West Matagorda Bay 2005 page=66198 block=23999
+West Matagorda Bay 2006 page=65400 block=23999
+West Matagorda Bay 2007 page=64919 block=23999
+West Matagorda Bay 2008 page=63885 block=23999
+West Matagorda Bay 2009 page=61436 block=23999
+West Matagorda Bay 2010 page=60666 block=23999
+West Matagorda Bay 2011 page=61155 block=23999
+West Matagorda Bay 2012 page=61046 block=23999
+West Matagorda Bay 2013 page=61609 block=23999
+West Matagorda Bay 2014 page=61212 block=23999
+West Matagorda Bay 2015 page=60969 block=23999
+West Matagorda Bay 2016 page=60959 block=23999
+West Matagorda Bay 2017 page=61038 block=23999
+West Matagorda Bay 2018 page=61125 block=23999
+West Matagorda Bay 2019 page=61316 block=23999
+West Matagorda Bay 2020 page=69140 block=23999
+West Matagorda Bay 2021 page=67655 block=23999
+West Matagorda Bay 2022 page=69476 block=23999
+West Matagorda Bay 2023 page=73544 block=23999
+West Matagorda Bay 2024 page=71711 block=23999
+West Matagorda Bay 2025 page=72797 block=23999
+West Matagorda Bay 2026 page=52399 block=23999
+Port O'Connor 2000 page=48835 block=23963
+Port O'Connor 2001 page=48835 block=23963
+Port O'Connor 2002 page=48835 block=23963
+Port O'Connor 2003 page=48835 block=23963
+Port O'Connor 2004 page=48835 block=23963
+Port O'Connor 2005 page=48835 block=23963
+Port O'Connor 2006 page=48835 block=23963
+Port O'Connor 2007 page=48835 block=23963
+Port O'Connor 2008 page=48835 block=23963
+Port O'Connor 2009 page=48835 block=23963
+Port O'Connor 2010 page=48835 block=23963
+Port O'Connor 2011 page=48835 block=23963
+Port O'Connor 2012 page=48835 block=23963
+Port O'Connor 2013 page=48835 block=23963
+Port O'Connor 2014 page=48835 block=23963
+Port O'Connor 2015 page=48835 block=23963
+Port O'Connor 2016 page=48835 block=23963
+Port O'Connor 2017 page=48835 block=23963
+Port O'Connor 2018 page=48835 block=23963
+Port O'Connor 2019 page=48835 block=23963
+Port O'Connor 2020 page=48835 block=23963
+Port O'Connor 2021 page=48835 block=23963
+Port O'Connor 2022 page=48835 block=23963
+Port O'Connor 2023 page=48835 block=23963
+Port O'Connor 2024 page=48835 block=23963
+Port O'Connor 2025 page=48835 block=23963
+Port O'Connor 2026 page=48835 block=23963
+San Antonio Bay 2000 page=48940 block=23993
+San Antonio Bay 2001 page=48940 block=23993
+San Antonio Bay 2002 page=48940 block=23993
+San Antonio Bay 2003 page=48940 block=23993
+San Antonio Bay 2004 page=48940 block=23993
+San Antonio Bay 2005 page=48940 block=23993
+San Antonio Bay 2006 page=48940 block=23993
+San Antonio Bay 2007 page=48940 block=23993
+San Antonio Bay 2008 page=48940 block=23993
+San Antonio Bay 2009 page=48940 block=23993
+San Antonio Bay 2010 page=48940 block=23993
+San Antonio Bay 2011 page=48940 block=23993
+San Antonio Bay 2012 page=48940 block=23993
+San Antonio Bay 2013 page=48940 block=23993
+San Antonio Bay 2014 page=48940 block=23993
+San Antonio Bay 2015 page=48940 block=23993
+San Antonio Bay 2016 page=48940 block=23993
+San Antonio Bay 2017 page=48940 block=23993
+San Antonio Bay 2018 page=48940 block=23993
+San Antonio Bay 2019 page=48940 block=23993
+San Antonio Bay 2020 page=48940 block=23993
+San Antonio Bay 2021 page=48940 block=23993
+San Antonio Bay 2022 page=48940 block=23993
+San Antonio Bay 2023 page=48940 block=23993
+San Antonio Bay 2024 page=68953 block=23993
+San Antonio Bay 2025 page=70020 block=23993
+San Antonio Bay 2026 page=52368 block=23993
+Sabine Lake 2000 page=48912 block=23985
+Sabine Lake 2001 page=48912 block=23985
+Sabine Lake 2002 page=48912 block=23985
+Sabine Lake 2003 page=48912 block=23985
+Sabine Lake 2004 page=48912 block=23985
+Sabine Lake 2005 page=48912 block=23985
+Sabine Lake 2006 page=48912 block=23985
+Sabine Lake 2007 page=48912 block=23985
+Sabine Lake 2008 page=48912 block=23985
+Sabine Lake 2009 page=48912 block=23985
+Sabine Lake 2010 page=48912 block=23985
+Sabine Lake 2011 page=48912 block=23985
+Sabine Lake 2012 page=48912 block=23985
+Sabine Lake 2013 page=48912 block=23985
+Sabine Lake 2014 page=48912 block=23985
+Sabine Lake 2015 page=48912 block=23985
+Sabine Lake 2016 page=48912 block=23985
+Sabine Lake 2017 page=48912 block=23985
+Sabine Lake 2018 page=48912 block=23985
+Sabine Lake 2019 page=52705 block=23985
+Sabine Lake 2020 page=76130 block=23985
+Sabine Lake 2021 page=74614 block=23985
+Sabine Lake 2022 page=101167 block=23985
+Sabine Lake 2023 page=101574 block=23985
+Sabine Lake 2024 page=94664 block=23985
+Sabine Lake 2025 page=91431 block=23985
+Sabine Lake 2026 page=54544 block=23985
+North Sabine 2000 page=48919 block=23987
+North Sabine 2001 page=62982 block=23987
+North Sabine 2002 page=63302 block=23987
+North Sabine 2003 page=63236 block=23987
+North Sabine 2004 page=63481 block=23987
+North Sabine 2005 page=63849 block=23987
+North Sabine 2006 page=63133 block=23987
+North Sabine 2007 page=63368 block=23987
+North Sabine 2008 page=61301 block=23987
+North Sabine 2009 page=60228 block=23987
+North Sabine 2010 page=60273 block=23987
+North Sabine 2011 page=60068 block=23987
+North Sabine 2012 page=60721 block=23987
+North Sabine 2013 page=60750 block=23987
+North Sabine 2014 page=60435 block=23987
+North Sabine 2015 page=60080 block=23987
+North Sabine 2016 page=59792 block=23987
+North Sabine 2017 page=59771 block=23987
+North Sabine 2018 page=60046 block=23987
+North Sabine 2019 page=59325 block=23987
+North Sabine 2020 page=48919 block=23987
+North Sabine 2021 page=48919 block=23987
+North Sabine 2022 page=48919 block=23987
+North Sabine 2023 page=48919 block=23987
+North Sabine 2024 page=48919 block=23987
+North Sabine 2025 page=48919 block=23987
+North Sabine 2026 page=48919 block=23987
+South Sabine 2000 page=48919 block=23987
+South Sabine 2001 page=64425 block=23987
+South Sabine 2002 page=64962 block=23987
+South Sabine 2003 page=64528 block=23987
+South Sabine 2004 page=64712 block=23987
+South Sabine 2005 page=64952 block=23987
+South Sabine 2006 page=64726 block=23987
+South Sabine 2007 page=63745 block=23987
+South Sabine 2008 page=62443 block=23987
+South Sabine 2009 page=60258 block=23987
+South Sabine 2010 page=60230 block=23987
+South Sabine 2011 page=60503 block=23987
+South Sabine 2012 page=61211 block=23987
+South Sabine 2013 page=61327 block=23987
+South Sabine 2014 page=60397 block=23987
+South Sabine 2015 page=60262 block=23987
+South Sabine 2016 page=60355 block=23987
+South Sabine 2017 page=60360 block=23987
+South Sabine 2018 page=60792 block=23987
+South Sabine 2019 page=59988 block=23987
+South Sabine 2020 page=48919 block=23987
+South Sabine 2021 page=48919 block=23987
+South Sabine 2022 page=48919 block=23987
+South Sabine 2023 page=48919 block=23987
+South Sabine 2024 page=48919 block=23987
+South Sabine 2025 page=48919 block=23987
+South Sabine 2026 page=48919 block=23987
+wx GLS 8817160
+wx LBX 8650220
+wx PSX 8416956
+wx BPT 8838596
+wx VCT 8869758
