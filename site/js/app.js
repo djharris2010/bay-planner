@@ -577,10 +577,11 @@
     var wn = windNote(a, d, h0), c = hoursOf(day)[h0], sc = c ? scoreBest(SPOTS.filter(function (x) { return x.id === r.spot.id; })[0] || r.spot, c, Object.assign({}, cfg, { species: r.species || cfg.species })) : null;
     var why = sc ? sc.why : [];
     var shel = why.filter(function (w) { return w.k === 'shelter'; })[0];
-    if (wn) parts.push(wn + (shel ? (shel.neg ? ', and it blows onto this spot.' : ', and this spot is in its lee.') : '.'));
+    var ws = why.filter(function (w) { return w.k === 'windside'; })[0];
+    if (wn) parts.push(wn + (shel ? (shel.neg ? ', and it blows onto this spot.' : ', and this spot is in its lee.') : ws ? ', and it stacks bait on this shore.' : '.'));
     var z = zoneById[r.spot.area], st = z && P.sunTimes(dayMs(d), z.center[0], z.center[1]), off = utcOffsetH();
     if (st) { var set = (st.setMs - dayMs(d)) / 3600000 + off, rise = (st.riseMs - dayMs(d)) / 3600000 + off; if (h0 <= set + 0.5 && h1 >= set - 1) parts.push('Around sunset.'); else if (h0 <= rise + 1 && h1 >= rise - 0.5) parts.push('Around sunrise.'); }
-    var other = why.filter(function (w) { return !w.neg && w.k !== 'shelter' && w.k !== 'tide'; })[0];
+    var other = why.filter(function (w) { return !w.neg && w.k !== 'shelter' && w.k !== 'tide' && w.k !== 'windside'; })[0];
     if (other) parts.push(other.t);
     return parts.filter(Boolean).join(' ');
   }
@@ -594,7 +595,7 @@
     var shel = sc && sc.why.filter(function (w) { return w.k === 'shelter'; })[0];
     var a0 = Math.round(w0.windMph), a1 = Math.round(w1.windMph);
     return P.dirName(w0.windFrom) + ' wind ' + (Math.abs(a0 - a1) >= 4 ? a0 + ' to ' + a1 + ' mph' : 'about ' + Math.round((a0 + a1) / 2) + ' mph') + ' over the ' + (nt ? 'night' : 'day') +
-      (shel ? (shel.neg ? ', blowing onto this spot.' : ', and this spot is in its lee.') : '.');
+      (shel ? (shel.neg ? ', blowing onto this spot.' : ', and this spot is in its lee.') : sc && sc.why.some(function (w) { return w.k === 'windside'; }) ? ', stacking bait on this shore.' : '.');
   }
   // Name the cause only where we know it: slack-tide hours. Other dips point to the bars (Detail) for the score.
   function dipNote(dips, day) {
