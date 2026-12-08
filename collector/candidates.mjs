@@ -279,6 +279,14 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
     try {
       const j = await overpass(`[out:json][timeout:180];way["waterway"~"^(river|stream|canal|tidal_channel)$"](${s},${w},${n},${e});out tags geom;`, 'drains');
       const mouths = waterwayMouths(j.elements, idx, 0.1).sort((a, b) => (b.name ? 1 : 0) - (a.name ? 1 : 0) || (a.kind === 'canal') - (b.kind === 'canal'));
+      if (cfg.region.id === 'sabine') { // TEMP diagnostic (Sabine drains, Dec 8)
+        const ws = (j.elements || []).filter((x) => x.geometry && x.geometry.length > 1);
+        const info = ws.map((x) => { const g = x.geometry, e0 = distToShoreMi(idx, g[0].lat, g[0].lon), e1 = distToShoreMi(idx, g[g.length - 1].lat, g[g.length - 1].lon);
+          let minV = Infinity, inL = 0; for (const p of g) { minV = Math.min(minV, distToShoreMi(idx, p.lat, p.lon)); if (WATER && inLake(WATER, p.lat, p.lon)) inL++; }
+          return { name: (x.tags && x.tags.name) || '-', kind: x.tags && x.tags.waterway, n: g.length, e0: +e0.toFixed(2), e1: +e1.toFixed(2), minV: +minV.toFixed(2), inL }; });
+        console.log(`DIAG drains: ${ws.length} ways, ${info.filter((i) => Math.min(i.e0, i.e1) <= 0.1).length} with an end within 0.1 mi, ${info.filter((i) => i.minV <= 0.1).length} with any vertex within 0.1 mi, ${info.filter((i) => i.inL > 0).length} with vertices in lake water; shore lines ${shore.length}, WATER lakes ${WATER ? WATER.lakes.length : 'none'}`);
+        console.log('DIAG named: ' + JSON.stringify(info.filter((i) => i.name !== '-').slice(0, 80)));
+      }
       const dstat = { unnamed: 0 }, DRAIN_MIN_OPEN_MI = ((cfg.finderFilters && cfg.finderFilters.drain) || {}).minOpenWaterMi || 0.3;
       sources.osm_waterways = { label: 'OpenStreetMap waterways (mouths at the bay shoreline)', url: 'https://www.openstreetmap.org', features: mouths.length, year: 'weekly' };
       const kept = [], perZone = {};
