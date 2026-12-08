@@ -718,3 +718,23 @@ export function salinity24h(rows, nowMs, { maxAgeH = 12, minN = 6, min = 0, max 
   return { ppt: round1(win.reduce((t, p) => t + p.v, 0) / win.length), n: win.length, min: round1(Math.min(...win.map((p) => p.v))), max: round1(Math.max(...win.map((p) => p.v))), latestT: rows.find((r) => Date.parse(String(r.t).replace(' ', 'T') + ':00Z') === last.ms).t, ageH: round1(ageH) };
 }
 function r1ok(v, min, max) { return Number.isFinite(v) && v >= min && v <= max; }
+
+/* ---------- Safety checks (DJ, Dec 8) ----------
+ * flowGuard: passes and narrows must carry flowOutDeg (the tide side on the map). Twice on Dec 8 a rebuild reused an
+ * older spot list and the direction fell off the live page with nothing flagging it. ok is false when there are at
+ * least minCount passes/narrows and fewer than minShare of them have a direction. */
+export function flowGuard(candidates, { minShare = 0.5, minCount = 5 } = {}) {
+  const pn = (candidates || []).filter((c) => /-(pass|narrows)-/.test(String(c.id)));
+  const withFlow = pn.filter((c) => Number.isFinite(c.flowOutDeg)).length;
+  const ok = pn.length < minCount || withFlow >= pn.length * minShare;
+  return { ok, n: pn.length, withFlow, reason: `${withFlow} of ${pn.length} passes and narrows carry a flow direction` + (ok ? '' : ` (needs ${Math.round(minShare * 100)}%+)`) };
+}
+/* Age in hours of a gauge stamp given in the gauge's local clock ("2026-12-08 13:12", CO-OPS time_zone=lst_ldt).
+ * null when the stamp cannot be read. Both sides are read as wall-clock time in timeZone, so no offset table is needed. */
+export function localStampAgeH(stamp, nowMs, timeZone = 'America/Chicago') {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(String(stamp || ''));
+  if (!m) return null;
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(nowMs)).map((x) => [x.type, x.value]));
+  const nowWall = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute), at = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+  return (nowWall - at) / 3600000;
+}
