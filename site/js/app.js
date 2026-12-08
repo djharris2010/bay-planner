@@ -826,9 +826,15 @@
       species: f.species, count: count, kept: kept, biggestIn: f.biggestIn !== '' && f.biggestIn != null && +f.biggestIn > 0 ? +f.biggestIn : null,
       lure: String(f.lure || '').trim(), notes: String(f.notes || '').trim(),
       fishedAt: when.toISOString(), at: new Date().toISOString(),
+      hoursFished: +f.hoursFished > 0 ? Math.min(12, +f.hoursFished) : 1,
+      sideFished: f.sideFished || null,
       result: P.catchResult(count)
     };
+    if (f.stopped) { e.stoppedNoFish = true; e.count = 0; e.kept = 0; e.biggestIn = null; e.result = 0; }
     var snap = conditionsAt(s, when, f.species); if (snap) e.conditions = snap;
+    // What the page's own rule said at the time (fish the wind: 8 mph or more, the side the wind blows onto), so the log
+    // can later show whether the suggested side or another one produced. The measured wind comes in later (hourly run).
+    if (snap && snap.windMph >= 8 && snap.windFromDeg != null) e.sideSuggested = P.dirName((snap.windFromDeg + 180) % 360);
     return e;
   }
   function conditionsAt(s, when, species) {
@@ -847,17 +853,28 @@
       waterLevelOffsetFt: day === 0 && a.waterLevel ? a.waterLevel.offsetFt : null, score: r ? Math.round(r.score) : null, source: 'forecast run ' + (DATA.generatedAt || '')
     };
   }
+  // Measured conditions (collector/measured.mjs fills them in from NOAA gauges on the hourly run).
+  function measuredText(m) {
+    if (!m) return '';
+    var p = [];
+    if (m.wind) p.push(Math.round(m.wind.mph) + ' mph ' + P.dirName(m.wind.fromDeg) + (m.wind.gustMph ? ' g' + Math.round(m.wind.gustMph) : ''));
+    if (m.tide) p.push(m.tide.stage + ' tide ' + (m.tide.changeFt > 0 ? '+' : '') + m.tide.changeFt + ' ft');
+    if (m.water) p.push(m.water.f + ' F');
+    return p.join(', ');
+  }
   function renderLog() {
     var m = log.filter(function (e) { return cfg.species === 'both' || !e.species || e.species === cfg.species; });
     var hits = m.filter(function (e) { return e.result >= 1; }).length, fish = m.reduce(function (n, e) { return n + (e.count || 0); }, 0);
     $('lsum').textContent = m.length ? m.length + ' trips logged, ' + hits + ' with fish' + (fish ? ', ' + fish + ' fish' : '') + '.' : 'No trips logged yet. Rankings use the model alone.';
     var rows = log.slice().sort(function (a, b) { return String(b.fishedAt || b.at).localeCompare(String(a.fishedAt || a.at)); }).slice(0, 15);
     $('lcatches').innerHTML = rows.map(function (e) {
-      var c = e.conditions, sp = P.SPECIES[e.species] ? P.SPECIES[e.species].label : (e.species || 'Any');
-      var what = e.count != null ? (e.count ? e.count + ' ' + sp.toLowerCase() + (e.kept ? ' (' + e.kept + ' kept)' : '') + (e.biggestIn ? ', biggest ' + e.biggestIn + ' in' : '') : 'Skunked, ' + sp.toLowerCase())
+      var c = e.conditions, mc = e.measured, sp = P.SPECIES[e.species] ? P.SPECIES[e.species].label : (e.species || 'Any');
+      var what = e.stoppedNoFish ? 'Stopped, no fish (' + sp.toLowerCase() + ')' : e.count != null ? (e.count ? e.count + ' ' + sp.toLowerCase() + (e.kept ? ' (' + e.kept + ' kept)' : '') + (e.biggestIn ? ', biggest ' + e.biggestIn + ' in' : '') : 'Skunked, ' + sp.toLowerCase())
         : sp + ', ' + ['nothing', 'fish', 'good day'][e.result || 0];
       return '<li><span class="num">' + esc(hhmm(e.fishedAt || e.at)) + '</span> ' + esc(e.spotName || e.spotId || '') + ': ' + esc(what) + (e.lure ? ' on ' + esc(e.lure) : '') +
-        (c ? ' <span class="muted">(' + c.windMph + ' mph, ' + esc(c.tideStage || '') + ' tide' + (c.waterF != null ? ', ' + c.waterF + ' F' : '') + (c.score != null ? ', score ' + c.score : '') + ')</span>' : '') +
+        (e.hoursFished ? ' <span class="muted">' + e.hoursFished + ' h' + (e.sideFished ? ', ' + esc(e.sideFished) + ' side' : '') + '</span>' : '') +
+        (measuredText(mc) ? ' <span class="muted meas">(measured: ' + esc(measuredText(mc)) + (c && c.score != null ? '; score ' + c.score : '') + ')</span>'
+          : c ? ' <span class="muted">(forecast: ' + c.windMph + ' mph, ' + esc(c.tideStage || '') + ' tide' + (c.waterF != null ? ', ' + c.waterF + ' F' : '') + (c.score != null ? ', score ' + c.score : '') + (Date.parse(e.fishedAt || e.at) < Date.now() - 3600000 ? '; gauge readings pending' : '') + ')</span>' : '') +
         (e.notes ? ' <span class="muted">' + esc(e.notes) + '</span>' : '') +
         ' <button class="linkbtn" type="button" data-del="' + esc(catchId(e)) + '" aria-label="Delete this entry">×</button></li>';
     }).join('');
@@ -1256,6 +1273,13 @@
     }).join(''));
     var now = new Date(Date.now() - new Date().getTimezoneOffset() * 60000); form.elements.when.value = now.toISOString().slice(0, 16);
     if (!target.bare) form.querySelector('[data-savewrap]').hidden = true;
+    form.querySelector('[data-sides]').insertAdjacentHTML('beforeend', ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW', 'Not sure'].map(function (k) {
+      return '<label><input type="radio" name="side" value="' + (k === 'Not sure' ? '' : k) + '">' + k + '</label>';
+    }).join(''));
+    form.elements.stopped.addEventListener('change', function () {
+      var on = form.elements.stopped.checked; form.querySelector('[data-fishrows]').hidden = on;
+      if (on) { form.elements.count.value = 0; if (+form.elements.hoursFished.value >= 1) form.elements.hoursFished.value = 0.25; }
+    });
     var zn = zoneById[target.area] ? zoneById[target.area].name : '';
     var sub = target.bare ? lat.toFixed(4) + ', ' + lng.toFixed(4) + (zn ? ' · ' + zn : '') + (near && nd <= 1 ? ' · ' + (Math.round(nd * 10) / 10) + ' mi from ' + near.name.split(',').slice(0, 2).join(',') : '')
       : target.name + (zn ? ' · ' + zn : '');
@@ -1268,7 +1292,7 @@
     function snap() {
       var sp = (form.querySelector('[name="species"]:checked') || {}).value || def;
       var c = conditionsAt(target, new Date(form.elements.when.value || Date.now()), sp);
-      form.querySelector('[data-cond]').textContent = c ? 'Saved with it: ' + c.windMph + ' mph ' + P.dirName(c.windFromDeg) + ', ' + (c.tideStage || '?') + ' tide' + (c.waterF != null ? ', ' + c.waterF + ' F' : '') + (c.score != null ? ', score ' + c.score : '') : 'No forecast for that time, so no conditions are saved.';
+      form.querySelector('[data-cond]').textContent = c ? 'Forecast saved with it: ' + c.windMph + ' mph ' + P.dirName(c.windFromDeg) + ', ' + (c.tideStage || '?') + ' tide' + (c.waterF != null ? ', ' + c.waterF + ' F' : '') + (c.score != null ? ', score ' + c.score : '') : 'No forecast for that time. Measured wind, tide and water temp are added from NOAA gauges after you fish.';
     }
     snap(); form.addEventListener('change', snap);
     form.addEventListener('click', function (e) {
@@ -1281,7 +1305,8 @@
     form.querySelector('[data-cancel]').addEventListener('click', function () { pop.close(); });
     form.addEventListener('submit', function (ev) {
       ev.preventDefault(); var f = form.elements;
-      var e = catchEntry(target, { species: (form.querySelector('[name="species"]:checked') || {}).value || def, when: f.when.value, count: f.count.value, kept: f.kept.value, biggestIn: f.biggestIn.value, lure: f.lure.value, notes: f.notes.value });
+      var e = catchEntry(target, { species: (form.querySelector('[name="species"]:checked') || {}).value || def, when: f.when.value, count: f.count.value, kept: f.kept.value, biggestIn: f.biggestIn.value, lure: f.lure.value, notes: f.notes.value,
+        hoursFished: f.hoursFished.value, stopped: f.stopped.checked, sideFished: (form.querySelector('[name="side"]:checked') || {}).value || null });
       if (target.bare) e.pin = true;
       log.push(e); writeLS(LS.log, log); pop.close(); render();
       if (target.bare && f.savePin.checked) openPinForm({ lat: lat, lng: lng }, function (s) {

@@ -188,6 +188,11 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: node collector/feedback.mjs
+      - name: Measured conditions for catches (NOAA gauges; skipped without the secrets)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: node collector/measured.mjs
 
       # ---- Publish (main only; a branch run stops here and checks its own build locally instead)
       - uses: actions/configure-pages@v5

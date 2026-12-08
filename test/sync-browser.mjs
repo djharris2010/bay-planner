@@ -104,10 +104,13 @@ check(!(await A.p.$eval('#pinhint', (e) => e.hidden)), 'tap-the-map hint shows')
 const box = await A.p.$eval('#map', (e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.35 }; });
 await A.p.mouse.click(box.x, box.y);
 await A.p.waitForSelector('.pinsheet .catchform', { timeout: 5000 });
+await A.p.check('.pinsheet [name="stopped"]');
+check(await A.p.$eval('.pinsheet [data-fishrows]', (e) => e.hidden), 'stopped hides the fish rows');
+await A.p.click('.pinsheet [data-sides] label:has-text("SE")');
 await A.p.fill('.pinsheet [name="lure"]', 'map tap'); await A.p.click('.pinsheet button[type="submit"]');
 await A.p.waitForTimeout(2500); await wait(A.p);
 const tap = db.results.find((r) => r.user_id === 'u1' && r.data.lure === 'map tap');
-check(tap && tap.data.result === 0 && typeof tap.data.lat === 'number', 'map-tap catch synced: ' + JSON.stringify(tap && tap.data));
+check(tap && tap.data.result === 0 && tap.data.stoppedNoFish === true && tap.data.sideFished === 'SE' && tap.data.hoursFished === 0.25 && typeof tap.data.lat === 'number', 'map-tap catch synced: ' + JSON.stringify(tap && tap.data));
 check(/Sign in|\u2713/.test(await A.p.textContent('#acctbtn')) && !(await A.p.$eval('#acctbtn', (e) => e.hidden)), 'header account button shows');
 // Delete it (two taps) and the delete syncs.
 const del = await A.p.$('#lcatches li:has-text("gold spoon") [data-del]');
@@ -120,6 +123,8 @@ await A.p.evaluate(() => { const m = JSON.parse(localStorage.getItem('bayplanner
 await A.p.reload({ waitUntil: 'load' }); await wait(A.p);
 check(db.spots.find((r) => r.user_id === 'u1' && r.id === 'local1').deleted === true, 'delete synced as a marker');
 
+// 3b. The hourly run writes measured gauge readings onto a catch (collector/measured.mjs); devices pick them up.
+{ const r = db.results.find((x) => x.user_id === 'u1' && x.data.lure === 'map tap'); r.data = { ...r.data, measured: { at: new Date().toISOString(), wind: { mph: 12.4, fromDeg: 135, gustMph: 17 }, tide: { stage: 'falling', changeFt: -0.21 }, water: { f: 61.5 }, missing: [] } }; }
 // 4. Device B (fresh browser) signs in and gets the server state.
 const B = await page(null, '#access_token=' + tok('u1') + '&refresh_token=r2&expires_in=3600');
 await wait(B.p);
@@ -127,6 +132,8 @@ const mineB = (await ls(B.p, 'bayplanner.myspots.v1')).map((s) => s.id).sort();
 check(JSON.stringify(mineB) === '["srv1"]', 'device B spots: ' + mineB);
 const fbB = await ls(B.p, 'bayplanner.feedback.v1');
 check(fbB && fbB.cand1 && fbB.cand1[0].verdict === 'down', 'device B has the thumb');
+await B.p.evaluate(() => { document.querySelectorAll('details').forEach((d) => { if (/Catch log/.test(d.textContent)) d.open = true; }); });
+check(/measured: 12 mph SE g17, falling tide -0\.21 ft, 61\.5 F/.test(await B.p.textContent('#lcatches')), 'measured conditions shown: ' + (await B.p.textContent('#lcatches')).slice(0, 300));
 check((await ls(B.p, 'bayplanner.log.v1')).length === 2, 'device B has the results (seeded one + map tap; gold spoon deleted)');
 
 // 5. Sign out keeps the data here and shows the form again.

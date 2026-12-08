@@ -125,10 +125,15 @@
 <template id="catchform">
   <form class="pinform catchform">
     <fieldset class="chips" data-sp><legend>Species</legend></fieldset>
-    <label>When <input name="when" type="datetime-local"></label>
+    <label>When (start) <input name="when" type="datetime-local"></label>
+    <label>Hours fished <input name="hoursFished" type="number" min="0.25" max="12" step="0.25" value="1" inputmode="decimal"></label>
+    <label class="chk"><span><input type="checkbox" name="stopped"> Stopped, no fish (quick look, moved on)</span></label>
+    <div data-fishrows>
     <label>Fish caught <span class="stepper"><button type="button" data-step="-1" aria-label="One less">&minus;</button><input name="count" type="number" min="0" max="200" step="1" value="0" inputmode="numeric"><button type="button" data-step="1" aria-label="One more">+</button></span></label>
     <label>Kept <input name="kept" type="number" min="0" max="200" step="1" value="0" inputmode="numeric"></label>
     <label>Biggest (in) <input name="biggestIn" type="number" min="0" max="60" step="0.5" inputmode="decimal"></label>
+    </div>
+    <fieldset class="chips sides" data-sides><legend>Which side did you fish?</legend></fieldset>
     <label>Lure or bait <input name="lure" type="text" maxlength="40"></label>
     <label>Notes <input name="notes" type="text" maxlength="200"></label>
     <p class="cond-snap" data-cond></p>
