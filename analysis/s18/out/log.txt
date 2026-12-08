@@ -43,3 +43,111 @@ R5_llm sheepshead 1962 p_sal 0.00011129050192349711 p_sal_within 0.1306608132034
 R5_llm tarpon 82 p_sal 3.693020378141503e-08 p_sal_within 1.256243775880252e-09 p_turb 0.922462310771259 p_anom 1.8408082973937023e-08
 R5_llm snook 383 p_sal 0.34983206005388456 p_sal_within 0.21321977787811 p_turb 0.010158238061420348 p_anom 0.44097647389351446
 done
+{
+"clarity_baseline": {
+"_how": "sqrt(median NTU / 19, Galveston Bay median); 1.0 = Galveston-typical",
+"bay": {
+"Sabine Lake": {
+"median_ntu": 20.0,
+"mult": 1.03
+},
+"Galveston Bay": {
+"median_ntu": 19.0,
+"mult": 1.0
+},
+"Matagorda Bay": {
+"median_ntu": 23.0,
+"mult": 1.1
+},
+"San Antonio Bay": {
+"median_ntu": 12.0,
+"mult": 0.79
+},
+"Aransas Bay": {
+"median_ntu": 15.0,
+"mult": 0.89
+},
+"Corpus Christi Bay": {
+"median_ntu": 12.0,
+"mult": 0.79
+},
+"Upper Laguna Madre": {
+"median_ntu": 12.0,
+"mult": 0.79
+},
+"Lower Laguna Madre": {
+"median_ntu": 14.0,
+"mult": 0.86
+}
+},
+"zone": {
+"bolivar_east": {
+"median_ntu": 22.0,
+"mult": 1.08
+},
+"christmas": {
+"median_ntu": 20.0,
+"mult": 1.03
+},
+"espiritu_santo": {
+"median_ntu": 9.0,
+"mult": 0.69
+},
+"guadalupe": {
+"median_ntu": 27.0,
+"mult": 1.19
+},
+"lavaca": {
+"median_ntu": 24.0,
+"mult": 1.12
+},
+"lower_gb": {
+"median_ntu": 19.0,
+"mult": 1.0
+},
+"mat_east": {
+"median_ntu": 23.0,
+"mult": 1.1
+},
+"mat_west": {
+"median_ntu": 11.0,
+"mult": 0.76
+},
+"mesquite": {
+"median_ntu": 14.0,
+"mult": 0.86
+},
+"san_antonio": {
+"median_ntu": 12.0,
+"mult": 0.79
+},
+"san_luis": {
+"median_ntu": 14.0,
+"mult": 0.86
+},
+"tres_palacios": {
+"median_ntu": 27.0,
+"mult": 1.19
+},
+"trinity": {
+"median_ntu": 24.0,
+"mult": 1.12
+},
+"upper_gb": {
+"median_ntu": 24.0,
+"mult": 1.12
+},
+"west_bay": {
+"median_ntu": 14.0,
+"mult": 0.86
+}
+}
+}
+}
+R0_galveston {'trout': {'clear': 0.885, 'normal': 0.996, 'stained': 0.862, 'muddy': 0.755, 'p': 0.018}, 'redfish': None, 'drum': {'clear': 1.201, 'normal': 0.965, 'stained': 0.799, 'muddy': 0.743, 'p': 0.00054}, 'flounder': None, 'sheepshead': None}
+R1_matagorda_san_antonio {'trout': {'clear': 0.982, 'normal': 0.997, 'stained': 0.902, 'muddy': 0.835, 'p': 0.02}, 'redfish': {'clear': 1.146, 'normal': 0.993, 'stained': 0.984, 'muddy': 1.02, 'p': 5.1e-05}, 'drum': {'clear': 1.207, 'normal': 0.989, 'stained': 0.922, 'muddy': 0.926, 'p': 1.3e-07}, 'flounder': None, 'sheepshead': {'clear': 1.087, 'normal': 0.989, 'stained': 0.823, 'muddy': 0.726, 'p': 0.003}}
+R2_sabine {'trout': None, 'redfish': {'clear': 1.068, 'normal': 0.984, 'stained': 0.868, 'muddy': 0.831, 'p': 0.04}, 'drum': {'clear': 1.268, 'normal': 0.968, 'stained': 0.846, 'muddy': 0.802, 'p': 3.6e-07}, 'flounder': None, 'sheepshead': None}
+R3_aransas {'trout': None, 'redfish': {'clear': 1.087, 'normal': 0.993, 'stained': 1.007, 'muddy': 1.004, 'p': 0.019}, 'drum': {'clear': 1.151, 'normal': 0.976, 'stained': 0.799, 'muddy': 0.704, 'p': 7.9e-09}, 'flounder': None, 'sheepshead': None}
+R4_corpus_ulm {'trout': {'clear': 0.916, 'normal': 1.028, 'stained': 1.081, 'muddy': 1.07, 'p': 4e-05}, 'redfish': None, 'drum': {'clear': 0.964, 'normal': 1.005, 'stained': 0.972, 'muddy': 0.924, 'p': 0.0013}, 'flounder': {'clear': 0.874, 'normal': 1.052, 'stained': 1.214, 'muddy': 1.283, 'p': 0.00075}, 'sheepshead': {'clear': 0.961, 'normal': 0.986, 'stained': 0.805, 'muddy': 0.673, 'p': 0.025}}
+R5_llm {'trout': {'clear': 0.78, 'normal': 1.089, 'stained': 1.106, 'muddy': 1.026, 'p': 8e-12}, 'redfish': {'clear': 0.883, 'normal': 1.041, 'stained': 1.04, 'muddy': 0.994, 'p': 0.0012}, 'drum': None, 'flounder': {'clear': 0.835, 'normal': 1.073, 'stained': 1.115, 'muddy': 1.09, 'p': 0.021}, 'sheepshead': None}
+{'2': 0.495, '5': 0.597, '8': 0.708, '10': 0.782, '12': 0.852, '15': 0.938, '20': 1.002, '25': 0.955, '30': 0.818, '35': 0.644, 'p': 3.6e-42}
