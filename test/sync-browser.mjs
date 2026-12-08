@@ -49,7 +49,7 @@ const fail = []; const check = (ok, msg) => { if (!ok) fail.push(msg); };
 const b = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}); // same browser as the smoke check
 const errs = [];
 async function page(seed, hash) {
-  const ctx = await b.newContext(); const p = await ctx.newPage();
+  const ctx = await b.newContext({ timezoneId: 'America/Chicago' }); const p = await ctx.newPage();
   p.on('pageerror', (e) => errs.push(e.message));
   p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|tile|net::/i.test(m.text())) errs.push(m.text()); });
   await ctx.route(/^https?:\/\/(?!localhost)/, (r) => r.abort()); // no third-party calls in this test
@@ -65,6 +65,25 @@ const A0 = await page(null, '');
 await A0.p.waitForTimeout(800);
 check(/Sign in to keep/.test(await A0.p.textContent('#acctmsg')), 'signed-out message');
 check(await A0.p.$eval('#acctgoogle', (e) => e.href.includes('/auth/v1/authorize?provider=google')), 'google link');
+// 1b. Match the map (DJ, Dec 8): a catch at a glowing spot saves the side the glow shows for that time. Needs forecast
+// data (CI has the run's latest.json); skipped with a note when the page has none.
+{
+  const ok = await A0.p.waitForFunction(() => window.__bpSides && window.__bpSides.at && Object.keys(window.__bpSides.sides).length, null, { timeout: 8000 }).then(() => true).catch(() => false);
+  if (!ok) console.error('side match: no glowing spots / forecast here; skipped');
+  else {
+    const { id, want, local } = await A0.p.evaluate(() => {
+      const S = window.__bpSides, id = Object.keys(S.sides)[0], d = new Date(S.at), z = (n) => String(n).padStart(2, '0');
+      return { id, want: S.sides[id], local: `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}` };
+    });
+    await A0.p.evaluate((id) => { const b = document.createElement('button'); b.dataset.logcatch = id; b.id = 'tside'; document.body.appendChild(b); }, id);
+    await A0.p.click('#tside'); await A0.p.waitForSelector('.pinsheet .catchform');
+    await A0.p.fill('.pinsheet [name="when"]', local); await A0.p.dispatchEvent('.pinsheet [name="when"]', 'change');
+    await A0.p.click('.pinsheet button[type="submit"]');
+    const e = (await ls(A0.p, 'bayplanner.log.v1')).slice(-1)[0] || {};
+    console.error('side match:', JSON.stringify(want), e.sideRule, e.sideSuggested);
+    check(e.sideRule === want.sideRule && e.sideSuggested === want.sideSuggested && e.sideBackup === want.sideBackup, 'catch side matches the glow: ' + JSON.stringify({ want, got: { sideRule: e.sideRule, sideSuggested: e.sideSuggested, sideBackup: e.sideBackup } }));
+  }
+}
 await A0.ctx.close();
 
 // 2. Device A signs in with local spots, thumbs and a result: one-time import, then pull.

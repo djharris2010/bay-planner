@@ -896,29 +896,48 @@
       result: P.catchResult(count)
     };
     if (f.stopped) { e.stoppedNoFish = true; e.count = 0; e.kept = 0; e.biggestIn = null; e.result = 0; }
-    var snap = conditionsAt(s, when, f.species); if (snap) e.conditions = snap;
-    // What the page's own rule said at the time (fish the wind: 8 mph or more, the side the wind blows onto), so the log
-    // can later show whether the suggested side or another one produced. The measured wind comes in later (hourly run).
-    if (snap && snap.windMph >= 8 && snap.windFromDeg != null) e.sideSuggested = P.dirName((snap.windFromDeg + 180) % 360);
+    var mo = catchMoment(s, when, f.species), snap = mo ? snapOf(mo) : null; if (snap) e.conditions = snap;
+    // The side the map glow showed for this spot at this time (DJ, Dec 8 "Match the map"): the same fishSide() the glow
+    // uses, fed the forecast window and the station the score picked for that time. sideRule says which rule chose it.
+    var sd = mo && mo.r ? fishSide(mo.r, mo.c) : null;
+    if (sd) Object.assign(e, sideRecord(sd, e.sideFished));
     if (snap && e.sideFished) e.sideVsWind = P.sideVsWind(e.sideFished, snap.windFromDeg, snap.windMph); // forecast wind; measured.mjs adds the gauge one
     return e;
   }
-  function conditionsAt(s, when, species) {
+  // Rule names saved on catches: wind-blown (8-15 mph, side the wind blows onto), windward-reef (reef face into the
+  // wind, lee face dim backup), sheltered (above 15 mph), tide (drain mouths; passes/narrows name no compass side),
+  // patch-side (light wind, the reef/grass side the score picked).
+  function sideRule(sd) { return sd.tide ? 'tide' : sd.sheltered ? 'sheltered' : sd.windward ? 'windward-reef' : sd.patch ? 'patch-side' : 'wind-blown'; }
+  function sideRecord(sd, fished) {
+    var o = { sideRule: sideRule(sd), sideSuggested: sd.deg != null ? P.dirName(sd.deg) : null, sideSuggestedDeg: sd.deg != null ? Math.round(sd.deg) : null,
+      sideBackup: sd.dimDeg != null ? P.dirName(sd.dimDeg) : null };
+    if (fished && DIRS[fished] != null && sd.deg != null) {
+      var d = P.angDiff(DIRS[fished], sd.deg), db = sd.dimDeg != null ? P.angDiff(DIRS[fished], sd.dimDeg) : 999;
+      o.sideMatch = d <= 45 ? 'suggested' : db <= 45 ? 'backup' : 'other';
+    }
+    return o;
+  }
+  // The forecast window covering a time, and the spot scored the way the map scores it (best station, learned bias).
+  function catchMoment(s, when, species) {
     if (!DATA.startDate || !bfor(s)) return null;
-    var h = (when.getTime() - dayMs(0)) / 3600000 + utcOffsetH(); // hours since local midnight of the forecast start (offset is negative)
+    var h = (when.getTime() - dayMs(0)) / 3600000 + utcOffsetH();
     if (!(h >= 0) || h >= bfor(s).days.length * 24) return null;
     var day = Math.floor(h / 24), hr = h - day * 24, win = null;
     Object.keys(P.WINDOWS).forEach(function (k) { var w = P.WINDOWS[k]; if (!win && hr >= w[0] && hr < w[1] + 1) win = k; });
     if (!win) return null;
-    var c = bfor(s).days[day].windows[win], a = areaFor(s) || {};
-    // A bare map pin has no spot features to score, so it saves the weather and tide without a score.
-    var r = s.bare ? null : P.scoreSpot(Object.assign({}, s, { passMi: passMiOf(s) }), c, Object.assign({}, cfg, { species: species }), null);
+    var c = bfor(s).days[day].windows[win];
+    var r = s.bare ? null : scoreBest(s, c, Object.assign({}, cfg, { species: species }), P.typeBias(learnLog(), species));
+    return { s: s, day: day, win: win, c: c, r: r };
+  }
+  function snapOf(mo) {
+    var c = mo.c, a = areaFor(mo.s) || {}, r = mo.r, day = mo.day, win = mo.win;
     return {
       window: win, windMph: Math.round(c.windMph), windFromDeg: Math.round(c.windFromDeg), waterF: c.waterF != null ? Math.round(c.waterF * 10) / 10 : null,
       airF: Math.round(c.airF), cloudPct: Math.round(c.cloud * 100), tideStage: c.tideStage, tideRangeFt: c.tideRangeFt != null ? Math.round(c.tideRangeFt * 10) / 10 : null, pressureTrend: c.pressureTrend, frontPhase: c.phase,
       waterLevelOffsetFt: day === 0 && a.waterLevel ? a.waterLevel.offsetFt : null, score: r ? Math.round(r.score) : null, source: 'forecast run ' + (DATA.generatedAt || '')
     };
   }
+  function conditionsAt(s, when, species) { var mo = catchMoment(s, when, species); return mo ? snapOf(mo) : null; }
   // Measured conditions (collector/measured.mjs fills them in from NOAA gauges on the hourly run).
   function measuredText(m) {
     if (!m) return '';
@@ -1146,8 +1165,9 @@
   //    (engine tideWeight). Falling: the open-water side, where the current carries bait out. Rising: the inside.
   // 2) wind over 15 mph: the sheltered (upwind) side. 3) wind 8-15 mph: the wind-blown edge, the side the wind blows
   //    onto (DJ's rule, not yet proven in the net data). 4) lighter wind: the patch's best-scoring side.
-  function fishSide(r) {
-    var at = SHOWN[r.spot.id] || r.spot, c = condOf(r.spot) || {};
+  // cAt: conditions for another time (a catch); r.spot is then already the station scored for that time.
+  function fishSide(r, cAt) {
+    var at = cAt ? r.spot : SHOWN[r.spot.id] || r.spot, c = cAt || condOf(r.spot) || {};
     var moving = c.tideStage === 'falling' || c.tideStage === 'rising';
     if (r.spot.type === 'drain_mouth' && at.orientationDeg != null && moving) {
       var out = c.tideStage === 'falling', tdeg = out ? at.orientationDeg : (at.orientationDeg + 180) % 360;
@@ -1176,7 +1196,7 @@
       return { deg: onto, why: 'Wind-blown edge: the ' + to + ' side, where the ' + w + ' mph ' + from + ' wind blows onto. Your rule, not yet proven in the net data.' };
     }
     if (at.side && DIRS[at.side] != null && r.spot.stations && r.spot.stations.length > 1)
-      return { deg: DIRS[at.side], why: 'Light wind: fish the ' + at.side + ' side, the best of this patch\'s sides for this window (tide ' + c.tideStage + ').' };
+      return { deg: DIRS[at.side], patch: true, why: 'Light wind: fish the ' + at.side + ' side, the best of this patch\'s sides for this window (tide ' + c.tideStage + ').' };
     return null;
   }
   var HOT = []; // hot results this render
@@ -1193,6 +1213,9 @@
     // Only the numbered top 10 in view get a zone (DJ, Dec 8: loose zones with no pin read as noise), and only those
     // scoring map.heatMin or more: below the cutoff a spot keeps its numbered pin but gets no glow and no fish.
     HOT = list.slice(0, TOP_N);
+    // For the browser check that a catch saves the same side the glow shows (test/sync-browser.mjs).
+    window.__bpSides = { day: state.day, win: state.win, sides: {}, at: P.WINDOWS[state.win] ? new Date(dayMs(state.day) + (P.WINDOWS[state.win][0] + 1 - utcOffsetH()) * 3600000).toISOString() : null };
+    HOT.forEach(function (r) { var sd = fishSide(r); if (sd) window.__bpSides.sides[r.spot.id] = sideRecord(sd); });
     // Each zone is the structure the spot was scored on (thin outline), and a glow along the stretch of it the wind
     // blows onto, where bait stacks (DJ, Dec 8: "potential fish location", colored on the same 70-90+ scale as the key).
     // A fish marks the middle of the glow. No usable outline: an oval glow just off the pin on that side.
@@ -1364,8 +1387,10 @@
     var pop = sheetOpen('Log a catch', sub, body, mark);
     function snap() {
       var sp = (form.querySelector('[name="species"]:checked') || {}).value || def;
-      var c = conditionsAt(target, new Date(form.elements.when.value || Date.now()), sp);
-      form.querySelector('[data-cond]').textContent = c ? 'Forecast saved with it: ' + c.windMph + ' mph ' + P.dirName(c.windFromDeg) + ', ' + (c.tideStage || '?') + ' tide' + (c.waterF != null ? ', ' + c.waterF + ' F' : '') + (c.score != null ? ', score ' + c.score : '') : 'No forecast for that time. Measured wind, tide and water temp are added from NOAA gauges after you fish.';
+      var mo = catchMoment(target, new Date(form.elements.when.value || Date.now()), sp), c = mo ? snapOf(mo) : null;
+      var sd = mo && mo.r ? fishSide(mo.r, mo.c) : null, rec = sd ? sideRecord(sd) : null;
+      form.querySelector('[data-cond]').textContent = c ? 'Forecast saved with it: ' + c.windMph + ' mph ' + P.dirName(c.windFromDeg) + ', ' + (c.tideStage || '?') + ' tide' + (c.waterF != null ? ', ' + c.waterF + ' F' : '') + (c.score != null ? ', score ' + c.score : '') +
+        (rec ? '. Map side then: ' + (rec.sideSuggested || 'down-current end') + ' (' + rec.sideRule + (rec.sideBackup ? ', backup ' + rec.sideBackup : '') + ')' : '') : 'No forecast for that time. Measured wind, tide and water temp are added from NOAA gauges after you fish.';
     }
     snap(); form.addEventListener('change', snap);
     form.addEventListener('click', function (e) {

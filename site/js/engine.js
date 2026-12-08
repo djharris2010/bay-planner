@@ -797,7 +797,7 @@
   }
   function catchCsv(log, spotName) {
     // Forecast columns = what the page predicted at logging; meas* = what the NOAA gauges read (filled in by the hourly run).
-    const cols = ['fishedAt', 'hoursFished', 'spot', 'spotType', 'zone', 'lat', 'lng', 'species', 'count', 'stoppedNoFish', 'kept', 'biggestIn', 'lure', 'notes', 'sideFished', 'sideSuggested', 'sideVsWind', 'measSideVsWind',
+    const cols = ['fishedAt', 'hoursFished', 'spot', 'spotType', 'zone', 'lat', 'lng', 'species', 'count', 'stoppedNoFish', 'kept', 'biggestIn', 'lure', 'notes', 'sideFished', 'sideSuggested', 'sideBackup', 'sideRule', 'sideMatch', 'sideVsWind', 'measSideVsWind',
       'windMph', 'windFromDeg', 'waterF', 'tideStage', 'pressureTrend', 'frontPhase', 'score',
       'measWindMph', 'measWindFromDeg', 'measGustMph', 'measWaterF', 'measTideStage', 'measTideChangeFt', 'measStations'];
     const q = (v) => { const t = v == null ? '' : String(v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
@@ -805,7 +805,7 @@
       const c = e.conditions || {}, m = e.measured || {}, mw = m.wind || {}, mt = m.tide || {}, mf = m.water || {};
       const v = { fishedAt: e.fishedAt || e.at, spot: e.spotName || (spotName ? spotName(e.spotId) : '') || e.spotId, spotType: e.spotType, zone: e.zone, species: e.species,
         count: e.count != null ? e.count : '', kept: e.kept, biggestIn: e.biggestIn, lure: e.lure, notes: e.notes,
-        hoursFished: e.hoursFished, lat: e.lat, lng: e.lng, stoppedNoFish: e.stoppedNoFish ? 'yes' : '', sideFished: e.sideFished, sideSuggested: e.sideSuggested, sideVsWind: e.sideVsWind, measSideVsWind: m.sideVsWind,
+        hoursFished: e.hoursFished, lat: e.lat, lng: e.lng, stoppedNoFish: e.stoppedNoFish ? 'yes' : '', sideFished: e.sideFished, sideSuggested: e.sideSuggested, sideBackup: e.sideBackup, sideRule: e.sideRule, sideMatch: e.sideMatch, sideVsWind: e.sideVsWind, measSideVsWind: m.sideVsWind,
         windMph: c.windMph, windFromDeg: c.windFromDeg, waterF: c.waterF, tideStage: c.tideStage, pressureTrend: c.pressureTrend, frontPhase: c.frontPhase, score: c.score,
         measWindMph: mw.mph, measWindFromDeg: mw.fromDeg, measGustMph: mw.gustMph, measWaterF: mf.f, measTideStage: mt.stage, measTideChangeFt: mt.changeFt,
         measStations: [mw.station, mf.station, mt.station].filter(Boolean).join(' ') };
