@@ -46,7 +46,7 @@ const site = http.createServer(async (req, res) => {
 await new Promise((r) => mock.listen(MP, r)); await new Promise((r) => site.listen(SP, r));
 
 const fail = []; const check = (ok, msg) => { if (!ok) fail.push(msg); };
-const b = await chromium.launch();
+const b = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}); // same browser as the smoke check
 const errs = [];
 async function page(seed, hash) {
   const ctx = await b.newContext(); const p = await ctx.newPage();

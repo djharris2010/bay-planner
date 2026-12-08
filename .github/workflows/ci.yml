@@ -108,7 +108,7 @@ jobs:
           set -o pipefail
           npm i --no-save --prefer-offline --no-audit --no-fund playwright@1.49.1
           if node -e "require('playwright').chromium.launch({channel:'chrome'}).then(b=>b.close())"; then
-            export PW_CHANNEL=chrome; echo "using the runner's Chrome: $(google-chrome --version)"
+            export PW_CHANNEL=chrome; echo "PW_CHANNEL=chrome" >> "$GITHUB_ENV"; echo "using the runner's Chrome: $(google-chrome --version)"
           else
             echo "runner Chrome failed; installing Playwright Chromium"; npx playwright install --with-deps chromium
           fi
