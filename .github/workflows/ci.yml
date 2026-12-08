@@ -46,8 +46,8 @@ jobs:
           path: |
             .cache/${{ matrix.region }}/shoreline.json
             .cache/${{ matrix.region }}/shoreline-fine.json
-          key: shoreline-v5-${{ matrix.region }}-${{ steps.week.outputs.w }}
-          restore-keys: shoreline-v5-${{ matrix.region }}-
+          key: shoreline-v6-${{ matrix.region }}-${{ steps.week.outputs.w }}
+          restore-keys: shoreline-v6-${{ matrix.region }}-
       - name: Last good OpenStreetMap answers and spot list for this region (used when the server fails)
         uses: actions/cache/restore@v4
         with:

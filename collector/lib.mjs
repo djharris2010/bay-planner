@@ -454,7 +454,21 @@ export function regionConfig(cfg, id) {
   const regions = regionsOf(cfg), r = regions.find((x) => x.id === id);
   if (!r) throw new Error(`unknown region "${id}" (config.regions: ${regions.map((x) => x.id).join(', ')})`);
   const first = regions[0].id;
-  return { ...cfg, region: { ...cfg.region, id: r.id, name: r.name, bounds: r.bounds }, areas: cfg.areas.filter((a) => (a.region || first) === r.id) };
+  return { ...cfg, region: { ...cfg.region, id: r.id, name: r.name, bounds: r.bounds }, areas: cfg.areas.filter((a) => (a.region || first) === r.id), allAreas: cfg.areas };
+}
+// Which region keeps a spot when region boxes overlap: the region of the nearest zone among the regions whose box holds
+// the spot (all regions when none does). The same answer whichever region built it, so no spot is kept twice or lost.
+export function spotRegion(cfg, lat, lng) {
+  const regions = regionsOf(cfg), first = regions[0].id, areas = cfg.allAreas || cfg.areas;
+  const inBox = (r) => { const [[s, w], [n, e]] = r.bounds; return lat >= s && lat <= n && lng >= w && lng <= e; };
+  let ok = new Set(regions.filter(inBox).map((r) => r.id));
+  if (!ok.size) ok = new Set(regions.map((r) => r.id));
+  let best = null, bd = Infinity;
+  for (const a of areas) {
+    const rid = a.region || first; if (!ok.has(rid)) continue;
+    const d = milesBetween([lat, lng], a.center); if (d < bd) { bd = d; best = rid; }
+  }
+  return best;
 }
 // Join per-region spot files into one. Order follows config.regions; a spot id seen twice (overlapping boxes) keeps
 // the first. Sources sum their feature counts; problems get a region prefix only when there is more than one region.

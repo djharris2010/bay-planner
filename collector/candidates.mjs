@@ -13,7 +13,7 @@ import { readFile, writeFile, mkdir, stat, copyFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell, regionConfig, dropGuard } from './lib.mjs';
+import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell, regionConfig, dropGuard, spotRegion } from './lib.mjs';
 import { overpass, fallbacks } from './overpass.mjs';
 import { buildWaterIndex, fixPin, checkPoint, channelLip, passEdge, inLake, findNarrows, BANK_FT, MAX_MOVE_FT } from './water.mjs';
 import { DEM_SOURCE, BLUETOPO_SOURCE, ringPoints, depthsFromRing, datumStations, nearestDatum, sampleNavd, bluetopoSample, surveyLabel } from './dem.mjs';
@@ -43,6 +43,9 @@ export const LAYERS = [
   { key: 'oyster_galveston', kind: 'reef', label: 'TPWD oyster habitat, Galveston Bay 2008-2016', svc: 'GalvestonBay_TPWDOysterHabitat_2008_2016', year: 2016 },
   { key: 'oyster_east_matagorda', kind: 'reef', label: 'GLO/BioWest oysters, East Matagorda 2007', svc: 'GLO_Oysters_East_Matagorda_2007_BioWest', year: 2007 },
   { key: 'oyster_lavaca_tp', kind: 'reef', label: 'TPWD oyster habitat, Lavaca/Tres Palacios 2020', svc: 'OysterHabitat_LavacaTP_Merge', year: 2020 },
+  // Phase 1 (Dec 8): sidescan + singlebeam survey, 2017, ground-truthed (>80% producer accuracy). Classes "Oyster Reef" and
+  // "Shell Substrate", both natural oyster bed. San Antonio Bay has no public oyster map yet (known gap; seagrass + structure only).
+  { key: 'oyster_espiritu_santo', kind: 'reef', label: 'TPWD oyster habitat, Espiritu Santo Bay 2017', svc: 'Espiritu_Santo_Oyster2017_TPWD', year: 2017 },
   // In-bay restored oyster reefs (DJ, Dec 7): treated as reef/shell like the other oyster layers, no special label.
   { key: 'oyster_restoration_2021', kind: 'reef', label: 'TPWD oyster restoration sites, 2021', svc: 'TPWD_Oyster_Restoration_Sites_Mar2021', year: 2021 },
   { key: 'seagrass_tpwd_2021', kind: 'grass', label: 'TPWD seagrass, merged 2021', svc: 'Seagrass_Merged_Layer__TPWD_2021', year: 2021 }
@@ -138,9 +141,12 @@ function edgePoints(ring, shore) {
 }
 function edgePoint(ring, shore) { return edgePoints(ring, shore)[0]; }
 
+// Nearest zone across ALL regions (cfg.allAreas from regionConfig), so overlapping region boxes never build a spot twice:
+// a spot is kept only by the region that owns its nearest zone (inRegion).
+const allAreas = (cfg) => cfg.allAreas || cfg.areas;
 function zoneOf(cfg, lat, lng) {
   let best = null, bd = Infinity;
-  for (const a of cfg.areas) { const d = milesBetween([lat, lng], a.center); if (d < bd) { bd = d; best = a.id; } }
+  for (const a of allAreas(cfg)) { const d = milesBetween([lat, lng], a.center); if (d < bd) { bd = d; best = a.id; } }
   return best;
 }
 
@@ -249,7 +255,7 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
       if (lip.inside) { const w = lip.widthFt; lip = channelLip(v.ring, v.i, -(CF.lipOffsetFt || 30)); lip.widthFt = w; lip.inside = true; }
       v.pin = lip;
       const area = zoneOf(cfg, v.lat, v.lng);
-      if ((perZone[cellOf(v.lat, v.lng)] || 0) >= STRUCT_PER_CELL || !thinBySpacing(kept, v, SPACING_MI) || milesBetween([v.lat, v.lng], cfg.areas.find((a) => a.id === area).center) > 20) continue;
+      if ((perZone[cellOf(v.lat, v.lng)] || 0) >= STRUCT_PER_CELL || !thinBySpacing(kept, v, SPACING_MI) || milesBetween([v.lat, v.lng], allAreas(cfg).find((a) => a.id === area).center) > 20) continue;
       const f16 = shore ? P.fetchByDir(v.lat, v.lng, shore, 15) : null; if (inGulf(f16)) continue;
       const d = enc.length ? await depthAt(enc, v.lat, v.lng) : null;
       const deepFt = round1(Math.max(v.dM, d ? d.nearDeepM : 0) * M_TO_FT), shallowFt = d ? round1(d.nearShallowM * M_TO_FT) : null;
@@ -325,6 +331,7 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
     try {
       let nNamed = 0;
       for (const p of (cfg.namedPasses && cfg.namedPasses.list) || []) {
+        if (cfg.region.id && spotRegion(cfg, p.lat, p.lng) !== cfg.region.id) continue; // another region's pass
         if (passes.some((q) => milesBetween([q.lat, q.lng], [p.lat, p.lng]) < NAMED_PASS_DUP_MI)) continue;
         await addPass(p.lat, p.lng, p.name, 'Named passes list (USGS GNIS points)', `named pass list, ${p.src}`); nNamed++;
       }
@@ -347,7 +354,7 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
         if (hsc && c.lat > hsc.aboveLat && c.lng < hsc.westOfLng) continue;
         if (passes.some((q) => milesBetween([q.lat, q.lng], [c.lat, c.lng]) < 0.5)) continue;
         const area = zoneOf(cfg, c.lat, c.lng);
-        if (milesBetween([c.lat, c.lng], cfg.areas.find((a) => a.id === area).center) > 20) continue;
+        if (milesBetween([c.lat, c.lng], allAreas(cfg).find((a) => a.id === area).center) > 20) continue;
         if ((perCell[cellOf(c.lat, c.lng)] || 0) >= PER_CELL) continue;
         const edge = passEdge(WATER, c.lat, c.lng, PASS_EDGE_FT), lat = edge ? edge.lat : c.lat, lng = edge ? edge.lng : c.lng;
         const f16 = P.fetchByDir(lat, lng, shore, 15); if (inGulf(f16)) continue;
@@ -374,7 +381,7 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
       for (const { el, tip } of tips) {
         const area = zoneOf(cfg, tip.lat, tip.lng); if (!area) continue;
         // Tidal water only: within 0.5 mi of the bay/Gulf shoreline and 20 mi of a zone center (drops piers on inland ponds).
-        if (distToShoreMi(idx, tip.lat, tip.lng) > 0.5 || milesBetween([tip.lat, tip.lng], cfg.areas.find((a) => a.id === area).center) > 20) continue;
+        if (distToShoreMi(idx, tip.lat, tip.lng) > 0.5 || milesBetween([tip.lat, tip.lng], allAreas(cfg).find((a) => a.id === area).center) > 20) continue;
         if ((perZone[cellOf(tip.lat, tip.lng)] || 0) >= STRUCT_PER_CELL || !thinBySpacing(kept, tip, SPACING_MI * 0.5)) continue;
         const f16 = P.fetchByDir(tip.lat, tip.lng, shore, 15); if (Math.max(...f16) < 0.2) continue; // inland or in a slip
         perZone[cellOf(tip.lat, tip.lng)] = (perZone[cellOf(tip.lat, tip.lng)] || 0) + 1; kept.push(tip); nS++;
@@ -558,7 +565,7 @@ async function main() {
   cands.sort((a, b) => b.acres - a.acres);
   const kept = [], perZone = {};
   for (const c of cands) {
-    if (kept.length >= PER_ZONE * cfg.areas.length) break;
+    if (kept.length >= PER_ZONE * allAreas(cfg).length) break;
     const [clat, clng] = ringCentroid(c.ring); // cheap pre-check before the edge search
     if ((perZone[zoneOf(cfg, clat, clng)] || 0) >= PER_ZONE || !thinBySpacing(kept, { lat: clat, lng: clng }, SPACING_MI * 0.5)) continue;
     const pt = edgePoint(c.ring, shore);
@@ -570,7 +577,7 @@ async function main() {
   console.log('reef/grass kept per layer: ' + LAYERS.map((L) => `${L.key} ${kept.filter((c) => c.layer === L).length}`).join(', ') + '; restoration kept at ' + kept.filter((c) => c.layer.key === 'oyster_restoration_2021').map((c) => `${c.lat.toFixed(4)},${c.lng.toFixed(4)} ${Math.round(c.acres)} ac`).join(' | '));
   let ramps = [];
   try { ramps = await rampsNear(cfg); } catch (e) { problems.push(`Ramps for names: ${e.message}`); }
-  const zoneName = Object.fromEntries(cfg.areas.map((a) => [a.id, a.name]));
+  const zoneName = Object.fromEntries(allAreas(cfg).map((a) => [a.id, a.name]));
 
   let out = [];
   for (const c of kept) {
@@ -645,6 +652,9 @@ async function main() {
     });
   }
 
+  const nAll = out.length;
+  if (cfg.region.id) out = out.filter((c) => spotRegion(cfg, c.lat, c.lng) === cfg.region.id);
+  if (out.length < nAll) console.log(`region filter: ${nAll - out.length} spots belong to another region's zones`);
   const zc = {}; out.forEach((c) => { const z = zoneOf(cfg, c.lat, c.lng); zc[z] = (zc[z] || 0) + 1; });
   console.log('candidates per zone: ' + Object.entries(zc).map(([k, v]) => k + ' ' + v).join(', '));
   console.log('upper_gb structure: ' + out.filter((c) => zoneOf(cfg, c.lat, c.lng) === 'upper_gb' && /-(channel|drain|structure|pass|narrows)-/.test(c.id)).map((c) => c.name + ' @' + c.lat.toFixed(3) + ',' + c.lng.toFixed(3)).join(' | '));

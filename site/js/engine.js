@@ -356,6 +356,23 @@
     lee_pocket:  { falling: 0.6, rising: 0.6, slack: 0.5 },
     structure:   { falling: 0.85, rising: 0.85, slack: 0.4 }
   };
+  /* W1 (DJ, Dec 7: "in Texas we generally fish the wind"; research pt 3): open-bay tides run about a foot, so the
+   * tide factor carries full weight only where the tide is squeezed into current: cuts, drain mouths, jetties and other
+   * hard structure, and anything within 1 mi of a Gulf pass. Open-bay reefs, flats, points and pockets keep 35% of the
+   * tide weight; the weighted average hands the rest to the other factors. 0.35 is a pick, not sourced. */
+  const TIDE_FULL = { cut: 1, drain_mouth: 1, structure: 1 };
+  const TIDE_OPEN_WATER = 0.35;
+  function tideWeight(spot) {
+    return TIDE_FULL[spot.type] || (spot.passMi != null && spot.passMi <= 1) ? 1 : TIDE_OPEN_WATER;
+  }
+  // Phase 1 zones (Espiritu Santo, San Antonio, Guadalupe, Mesquite; research pt 4). Galveston-only rules (Q3 tide-type
+  // bay choice, Q9 white-shrimp bays) name their own zones, so they never fire here (R1).
+  const MID_ZONES = ['espiritu_santo', 'san_antonio', 'guadalupe', 'mesquite'];
+  // Enclosed water: no more than 1.5 mi of open water in any direction (back lakes, coves). A pick, not sourced.
+  function enclosed(spot) { return Array.isArray(spot.fetchByDir) && spot.fetchByDir.length === 16 && Math.max(...spot.fetchByDir) <= 1.5; }
+  // R8 low water: 15+ mph north wind a day or more after the front. Stands in for "2+ days of north wind" until wind
+  // history is passed in. Guide rule (Gray, mid-coast columns), confirmed for this region only.
+  function northBlowout(c) { return c.phase === 'post' && c.hoursSinceFront != null && c.hoursSinceFront >= 24 && c.windMph >= 15 && (c.windFromDeg >= 290 || c.windFromDeg <= 70); }
   const FORAGE_BASE = { drain_mouth: 0.9, shell_edge: 0.8, cut: 0.75, point: 0.7, flat_edge: 0.65, lee_pocket: 0.6, structure: 0.7 };
   const FRONT_FIT = {
     pre:     { shell_edge: 0.9, point: 0.85, flat_edge: 0.85, drain_mouth: 0.8, cut: 0.7, lee_pocket: 0.4 },
@@ -597,6 +614,15 @@
       if (type === 'cut' && nearPass(3)) add('species', 1.1, 'Feb-Apr: sheepshead gather at the passes to spawn.');
       if ((type === 'structure' || nearPass(3)) && c.phase === 'warming') add('front', 1.1, 'Days after an early-spring warm-up: sheepshead stack on the jetties.');
     }
+    if (c.zone && MID_ZONES.indexOf(c.zone) >= 0) {
+      // R6 back lakes stay clear and calm on windy and post-front days: the north-wind fallback (Gray columns).
+      if (enclosed(spot) && (c.windMph >= 15 || c.phase === 'post')) add('clarity', 1.1, 'Back lake: stays clearer than the open bay on a windy or post-front day.');
+      // R8 wind over tide: blown-out water, fish stay deep until the tide returns (score drops tide; see scoreSpot).
+      if (northBlowout(c)) {
+        if ((type === 'cut' || type === 'drain_mouth') && deep >= 4) add('depth', 1.1, 'North wind has blown the water out: fish hold in the deep drains and cuts into the back lakes.');
+        if (type === 'flat_edge') add('depth', 0.9, 'North wind has blown the water out: flats are too shallow.');
+      }
+    }
     // Q3 Galveston bay choice by tide type (zone preference only; P5 highlight unchanged).
     if (c.tideChanges != null && c.zone) {
       if (c.tideChanges >= 4 && ['west_bay', 'bolivar_east', 'lower_gb'].indexOf(c.zone) >= 0) add('tide', 1.05, 'Four-tide day: a guide rule favors West Bay, East Bay and the lower bay.');
@@ -647,13 +673,16 @@
     const before = Object.assign({}, f);
     Object.keys(adj).forEach((k) => { if (f[k] != null) f[k] = adj[k].reduce((v, mm) => adjustFactor(v, mm), f[k]); });
     x.adjusted = Object.keys(adj).filter((k) => before[k] != null).map((k) => ({ factor: k, from: before[k], to: f[k] }));
-    const W = cfg.weights;
+    // R8: after a north blowout the tide table doesn't say where the water is, so tide is left out of the score.
+    if (f.tide != null && cond.zone && MID_ZONES.indexOf(cond.zone) >= 0 && northBlowout(cond)) { f.tide = null; x.tideOff = true; }
+    const W = Object.assign({}, cfg.weights);
+    if (W.tide != null) W.tide *= tideWeight(spot);
     const used = Object.keys(W).filter((k) => f[k] != null);
     const sumW = used.reduce((s, k) => s + W[k], 0) || 1;
     let raw = 0;
     const parts = {};
     Object.keys(W).forEach((k) => {
-      if (f[k] == null) { parts[k] = { value: null, weight: 0, points: 0, missing: true }; return; }
+      if (f[k] == null) { parts[k] = { value: null, weight: 0, points: 0, missing: true, off: k === 'tide' && !!x.tideOff }; return; }
       parts[k] = { value: f[k], weight: W[k], points: (W[k] * f[k] / sumW) * 100 };
       raw += parts[k].points;
     });
@@ -686,13 +715,13 @@
     const spn = speciesOf(cfg);
     if (x.coldGated) out.push({ k: 'species', t: spn.coldGate.text, neg: true });
     if (f.species >= 0.8 && spn.note[spot.type]) out.push({ k: 'species', t: spn.note[spot.type] });
-    if (f.tide == null) { /* no tide data: nothing to say */ }
+    if (f.tide == null) { if (x.tideOff) out.push({ k: 'tide', t: 'Tide left out: the north wind has blown the water out, so the tide table does not say where the water is.' }); }
     else if (f.tide >= 0.75) {
       const t = spot.type === 'drain_mouth' ? (c.tideStage === 'falling' ? 'Falling tide pulls bait out of the drain.' : 'Moving water at the drain mouth.')
         : spot.type === 'cut' ? 'Moving water funnels bait through the cut.'
         : `${c.tideStage === 'rising' ? 'Rising' : 'Falling'} tide keeps bait moving along the edge.`;
       out.push({ k: 'tide', t });
-    } else if (f.tide < 0.4) out.push({ k: 'tide', t: 'Slack or weak tide here; expect a slow bite.', neg: true });
+    } else if (f.tide < 0.4 && tideWeight(spot) === 1) out.push({ k: 'tide', t: 'Slack or weak tide here; expect a slow bite.', neg: true });
     if (f.depth >= 0.75) out.push({ k: 'depth', t: `${spot.depthDeepFt} ft on the deep side next to ${spot.depthShallowFt} ft shallows, a good fit for ${Math.round(c.waterF)}°F water.` });
     else if (f.depth < 0.4) out.push({ k: 'depth', t: `Depth is a poor match for ${Math.round(c.waterF)}°F water (model prefers about ${x.target} ft on the deep side).`, neg: true });
     if (c.waterF < 64 && f.thermal >= 0.55) out.push({ k: 'thermal', t: `Dark ${spot.bottom} bottom in shallow water warms first in the sun.` });
