@@ -1,0 +1,42 @@
+name: TPWD fishing report archive (research)
+
+# Research job (thread "Use weekly fishing reports as a signal", Dec 8 2026). Pulls the public TPWD weekly
+# fishing report archive for coastal water bodies and commits parsed results to analysis/reports/out on the
+# pushing branch. Runs only on pushes to research branches; no effect on the live site.
+on:
+  push:
+    branches: ['claude/project-thread-sotwb4']
+    paths: ['analysis/reports/**', '.github/workflows/reports-archive.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: reports-archive
+  cancel-in-progress: true
+
+jobs:
+  pull:
+    if: "!contains(github.event.head_commit.message, '[results]')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v4
+        with:
+          path: .cache/reports
+          key: reports-raw-${{ hashFiles('analysis/reports/STAGE') }}
+          restore-keys: reports-raw-
+      - run: pip install -q requests beautifulsoup4 pandas
+      - run: bash analysis/reports/run.sh
+      - name: Commit results to this branch
+        if: always()
+        run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add -f analysis/reports/out
+          git commit -qm "Reports: results from run ${{ github.run_id }} [results]" || exit 0
+          for i in 1 2 3; do git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin HEAD:"$GITHUB_REF_NAME" && break; sleep 5; done
