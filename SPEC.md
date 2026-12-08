@@ -38,6 +38,67 @@ Live at https://djharris2010.github.io/bay-planner/, refreshed hourly at :17 by 
 - iPhone app path (home-screen app now; App Store wrapper not decided).
 - Salinity and clarity from 40 years of TPWD nets (S18, Dec 8; see Scoring).
 
+## Settled rules (single source; DJ approved Dec 8, 2026)
+This is the one rules page. Every thread reads it before building, and any PR that changes a rule changes this page in the same PR. Where a detail section further down disagrees with this page, this page wins, and the detail gets fixed. Each rule says how well it is backed: **Data** (measured in TPWD nets or guide reports), **DJ's rule** (his call, not yet proven), **DJ's pick** (a product choice he made), **Design**, or **Standing rule**. Source: the [Dec 8 project review](https://claude.ai/artifact/NrmD7xr3ibUST57Ab4aWSB). Two lines were updated after approval: the alert is now off (PR 77), and the per-spot tide gauge line was added (PR 76).
+
+### Wind
+| Rule | Backing |
+|---|---|
+| Under 8 mph, wind picks no side. The map shows the best-scoring side of a patch, or no side. | Design |
+| From 8 to 15 mph the map lights the wind-blown edge. The label says "your rule, not yet proven in the net data". The score is neutral on wind side in this band. | DJ's rule. TPWD nets (7,405 sets) show no lift or loss. |
+| Flounder keep a mild shelter preference from 8 mph. | Data (0.74 catch ratio on wind-blown shores) |
+| Above 15 mph the map flips to the sheltered side, and the score rewards shelter, starting at 15 and full at 20. | Data |
+| On a reef, the windward face is bright and the lee face is dim, and the fish marker sits on the bright face. Above 15 mph the lee face is the bright one. | DJ's rule |
+| There is no wind bonus in the score. | Data |
+
+### Tide
+| Rule | Backing |
+|---|---|
+| Tide counts in full only at drain mouths, passes, jetties and cuts that funnel water, and at spots within 1 mi of a pass. Open water gets 0.35 of the tide weight. | DJ's rule, backed by tide-range research |
+| At a drain mouth on a moving tide, the tide picks the side: falling lights the mouth, rising lights the inside end. At slack the wind rules apply. | DJ's rule |
+| At passes and narrows on a moving tide the text says the tide decides, but no side is lit until the finder saves a real flow direction. | Design (honest gap) |
+| Dredged channel edges are not funnels. They follow the wind rules. | Design |
+| Each spot reads the NOAA tide gauge on its own water: the nearest gauge within 8 mi that it can see over water (Clear Lake pins read Clear Lake 8770933). A back lake or bayou with no gauge of its own reads the nearest gauge within 3 mi, else its zone's gauge, and its card says highs and lows inside usually come later with a smaller swing. Every card names its gauge. | DJ's pick (PR 76, Dec 8) |
+
+### Map
+| Rule | Backing |
+|---|---|
+| Only the top 10 spots on screen get a zone, and only if they score 70 or more. A slow day leaves the map clear. | DJ's pick |
+| The glow and fish marker stay within 0.3 mi of the pin that was scored. | DJ's pick |
+| A spot stays ranked while its pin or its fish is on the visible map. | DJ's pick |
+| Every map or scoring PR passes the phone-size gate (iPhone Pro Max size) before merge. | Standing rule |
+
+### Boat and alert
+| Rule | Backing |
+|---|---|
+| Boat wind is the sustained 06 to 17 average, not gusts. Good to 15 mph, home above 20. | DJ's rule |
+| 15 to 18 and 20 to 23 mph are tagged borderline. The numbers do not shift. | DJ's pick |
+| The high-score alert is off (PR 77, Dec 8). When it is on, it fires at score 90, looks 5 days ahead, counts borderline-go days, and labels days 4 and 5 "early look". | DJ's pick |
+
+### Spot finder
+| Rule | Backing |
+|---|---|
+| A drain or cut counts only within 1 mi of open bay. Water 0.5 mi wide counts as bay, and tidal back lakes count. This beats "named drains are always kept". | DJ's pick. Merged as built on Dec 8. Marinas and canals are left to thumbs-down. |
+| Pins sit at least 35 ft off the bank. Cuts under 100 ft are skipped. | Design |
+| Industrial channel edges are allowed. Docks, terminals and security zones are not. | DJ's pick |
+| No spot list change merges without DJ seeing the add and drop list. | Standing rule |
+
+### Score and species
+| Rule | Backing |
+|---|---|
+| The score is fish behaviour only. It ignores run distance, access and draft. | Design |
+| Trout is the default, then reds. Flounder are always suggested, with a release-only tag Nov 1 to Dec 14. | DJ's pick |
+| Salinity and clarity curves come from the TPWD net fit. | Data |
+| Two trout rules are flagged "guide reports disagree" and are unchanged for now: summer depth (guides 8 ft, engine 4 ft) and post-front flats. | Open, decide before spring |
+| No red tide, closure, cold-stun or small craft notes. | DJ's pick |
+
+### Process
+| Rule | Backing |
+|---|---|
+| A rule conflict goes to DJ the same day. It is never parked. | Standing rule |
+| Every display or scoring PR gets a second read before merge. Plumbing is exempt. | Standing rule |
+| Unproven rules are labelled as unproven wherever the page states them. | Standing rule |
+
 ## How this was rebuilt
 Rebuilt Dec 4, 2026 from three sources: the chat transcript where the spec was written (turns 112-221), the restored planner page ([01 Fishing - Bay Spot Planner](https://claude.ai/artifact/UcgBZtneWpWAMacugtEfYd), whose engine holds the species rules and data contracts), and the lure cheat sheet. The original's exact wording, its data pipeline diagram and its sources table could not be recovered.
 - **Plain text:** stated in the transcript or read from the planner code.
@@ -191,7 +252,7 @@ Each spot gets a weighted score (0-100) per species, with the reasons and a conf
 - **Confidence:** drops 8% per forecast day out and 7% per year of structure-data age. High at 0.75 and above, Medium at 0.55, else Low. Found spots still marked "unverified" top out at Medium (Dec 8 review).
 - **Feedback bias:** thumbs and fished-it results per spot type and species adjust the species-fit factor (0.85-1.15 strength).
 - **Explanations:** up to three positives and two negatives per spot, in plain language.
-**Live interface:** windows dawn 06-09, midday 10-13, afternoon 14-17 and dusk 17-20; top 10 suggestions, spread across the view (at most 2 suggestions within a circle 1/6 of the map width; your own spots never held back); spot card for the open or top spot (DJ, Dec 7): spot score ring (its best 2 hours) and rank for the picked window; best 2-hour window named with a one-line why only when it beats the rest of the day's median by 5+ points, otherwise "Steady all day, lo-hi" with slack dips flagged; one chart 05-21 with tide curve and high/low times, night shaded, sunrise/sunset; Detail adds hourly bite bars on a fixed 50-100 scale (tap a bar for score, tide, wind) and a slim wind/pressure/air strip; Basic/Detail choice saved in the browser; the "Best bite" headline under the boat badge uses the same 5-point rule (tap opens the card); each day button shows a day score for the zone (average of the top 5 spots' best hours / 10); public ramps hidden below zoom 12; heat zones layer (DJ, Dec 7-8; on by default): only the numbered top 10 in view get a zone; those scoring config map.heatMin (70) or more are colored on the 70-90+ scale and trace the structure they were scored on (the reef or grass outline, or the channel's dredged edge, within 0.6 mi of the pin, saved by the finder as `shape`) as a thin outline, with a glow along the stretch the wind blows onto (where bait stacks; channels light only that stretch, not the whole edge) and a white fish at the middle of the glow (DJ, Dec 8: "potential fish location", replaces the pin chevrons). The glow is worked out in miles by engine `zoneGlow`, not on screen: every pin position (station) of a reef or grass patch carries its own outline piece (0.35 mi, wound clockwise, `shape.in = 'R'`), a stretch counts when its outward face looks toward the side to fish (patches) or lies on that side of the pin (channel edges, banks, jetties), the stretch nearest the pin wins, and nothing past 0.3 mi from the pin is lit, so the fish always sits by its number (test: every spot, every station, 16 winds). Reefs only (DJ, Dec 8): the windward face glows bright with the fish, the lee face dim as the backup; grass, banks, drains and channels light the side the wind blows onto. Drain mouths follow the tide while it is moving, at any wind, because the score gives the tide full weight there (falling: the open-water side; rising: the inside end). Passes and narrows do too, but the finder saves no flow direction for them, so the glow sits on the pin and the text names the down-current end; dredged channel edges follow the wind rules like banks. Above 15 mph everything else flips to the sheltered side (reefs: lee bright, windward dim), and the 8-15 mph text reads "wind-blown edge, your rule, not yet proven" (DJ, Dec 8: the TPWD net-data wind test found no catch lift on wind-blown shores at 8-15 mph and less catch on exposed water above 15). No stretch facing that side within 0.3 mi means an oval glow just off the pin; a spot stays ranked while its pin or its fish is on the part of the map the panel does not cover, and the fish shows the rank number when its pin is not on screen; top-10 spots under 70 keep their numbered pin but get no glow and no fish (DJ, Dec 8: a slow day leaves the map clear); a wind box in the top corner shows the wind for the top spot's zone and the score scale; drains trace the last 0.3 mi of the creek plus the banks at its mouth, passes and narrows their banks near the pin, jetties and piers the structure line (DJ, Dec 7: the structure at every zoom, never a blob); zoomed out (below 11) the zones and fish stand alone, numbered pins appear from zoom 11; side rule: wind 8+ mph means the side the wind blows onto (it stacks bait; Texas fishes the wind), lighter wind means off the mouth of a drain on a falling tide, else the patch's best-scoring side; tapping a zone gives the side and the top 2 reasons; 5-day plan (days 4-5 tagged "Firming up") with days 6-7 dimmed; species selector with All.
+**Live interface:** windows dawn 06-09, midday 10-13, afternoon 14-17 and dusk 17-20; top 10 suggestions, spread across the view (at most 2 suggestions within a circle 1/6 of the map width; your own spots never held back); spot card for the open or top spot (DJ, Dec 7): spot score ring (its best 2 hours) and rank for the picked window; best 2-hour window named with a one-line why only when it beats the rest of the day's median by 5+ points, otherwise "Steady all day, lo-hi" with slack dips flagged; one chart 05-21 with tide curve and high/low times, night shaded, sunrise/sunset; Detail adds hourly bite bars on a fixed 50-100 scale (tap a bar for score, tide, wind) and a slim wind/pressure/air strip; Basic/Detail choice saved in the browser; the "Best bite" headline under the boat badge uses the same 5-point rule (tap opens the card); each day button shows a day score for the zone (average of the top 5 spots' best hours / 10); public ramps hidden below zoom 12; heat zones layer (DJ, Dec 7-8; on by default): only the numbered top 10 in view get a zone; those scoring config map.heatMin (70) or more are colored on the 70-90+ scale and trace the structure they were scored on (the reef or grass outline, or the channel's dredged edge, within 0.6 mi of the pin, saved by the finder as `shape`) as a thin outline, with a glow along the stretch the wind blows onto (where bait stacks; channels light only that stretch, not the whole edge) and a white fish at the middle of the glow (DJ, Dec 8: "potential fish location", replaces the pin chevrons). The glow is worked out in miles by engine `zoneGlow`, not on screen: every pin position (station) of a reef or grass patch carries its own outline piece (0.35 mi, wound clockwise, `shape.in = 'R'`), a stretch counts when its outward face looks toward the side to fish (patches) or lies on that side of the pin (channel edges, banks, jetties), the stretch nearest the pin wins, and nothing past 0.3 mi from the pin is lit, so the fish always sits by its number (test: every spot, every station, 16 winds). Reefs only (DJ, Dec 8): the windward face glows bright with the fish, the lee face dim as the backup; grass, banks, drains and channels light the side the wind blows onto. Drain mouths follow the tide while it is moving, at any wind, because the score gives the tide full weight there (falling: the open-water side; rising: the inside end). Passes and narrows do too, but the finder saves no flow direction for them, so the glow sits on the pin and the text names the down-current end; dredged channel edges follow the wind rules like banks. Above 15 mph everything else flips to the sheltered side (reefs: lee bright, windward dim), and the 8-15 mph text reads "wind-blown edge, your rule, not yet proven" (DJ, Dec 8: the TPWD net-data wind test found no catch lift on wind-blown shores at 8-15 mph and less catch on exposed water above 15). No stretch facing that side within 0.3 mi means an oval glow just off the pin; a spot stays ranked while its pin or its fish is on the part of the map the panel does not cover, and the fish shows the rank number when its pin is not on screen; top-10 spots under 70 keep their numbered pin but get no glow and no fish (DJ, Dec 8: a slow day leaves the map clear); a wind box in the top corner shows the wind for the top spot's zone and the score scale; drains trace the last 0.3 mi of the creek plus the banks at its mouth, passes and narrows their banks near the pin, jetties and piers the structure line (DJ, Dec 7: the structure at every zoom, never a blob); zoomed out (below 11) the zones and fish stand alone, numbered pins appear from zoom 11; side rule: see Settled rules (Wind, Tide): 8-15 mph the wind-blown edge (DJ's rule, unproven), above 15 mph the sheltered side, a drain mouth on a moving tide by the tide, else the patch's best-scoring side; tapping a zone gives the side and the top 2 reasons; 5-day plan (days 4-5 tagged "Firming up") with days 6-7 dimmed; species selector with All.
 **Alert:** an hourly job scores trout and redfish suggestions for the full 5-day plan, days 0-4 (`site/config.json` → `alert.days`, 5; DJ, Dec 7). A score at or above `alert.minScore` (90; DJ, Dec 8: 80 would fire most go-wind days) in a window on a go-wind day (average 06:00-17:00 at or under 15 mph) opens a GitHub issue labeled `spot-alert` with the top 5 spots, at most one a day. Off since Dec 8 08:02 CT (DJ: too many hits, about 36 over 5 days at 90); `alert.enabled` false, flip to true to resume. The hourly job still runs and logs what it would have sent. CI's dry run prints how often each threshold would fire.
 **Still planned** *(from the Salt Strong screenshot review, Dec 4)*
 - Time slider, best-hours banner per spot.
@@ -250,10 +311,10 @@ Waves, wind direction and run length aren't included. Later, if wanted: limits b
 - [x] GitHub account and `bay-planner` repo (Dec 5)
 - [x] Supabase project URL and publishable key (account sync and the catch log are live)
 - [ ] Known spots (ranking test)
-- [ ] Station pick per zone (auto-nearest until pinned)
+- [x] Station pick per zone (auto-nearest until pinned; tides now per spot, PR 76)
 - [ ] Review each species' rules and depth targets against experience
 - [ ] Success metric before the first logged trip (fish per hour, limits per trip, keepers over 20 in, or other)
-- [ ] Spot alert threshold (the alert ships switched off)
+- [x] Spot alert threshold (90, DJ Dec 7-8; then turned off by DJ Dec 8, PR 77)
 - [ ] Esri key expiry date (`map.esriKeyExpires`) for the 30-day warning
 - [ ] Finder thresholds that are still judgment calls (patch size, spacing, caps, side spacing)
 **Unanswered build questions**
