@@ -525,6 +525,14 @@
     return spread(out.sort(function (x, y) { return y.score - x.score; }));
   }
   // The part of the map you can see: the phone's bottom panel (or a side panel) covers some of the map box.
+  // The map center that puts a point in the middle of the part of the map the panel does not cover. On a phone the
+  // panel covers the bottom of the map, so the map's own center sits at the panel's top edge (half hidden).
+  function centerFor(ll, zoom) {
+    var m = MAP.getContainer().getBoundingClientRect(), vb = visibleBounds(), z = zoom == null ? MAP.getZoom() : zoom;
+    var sw = MAP.latLngToContainerPoint(vb.getSouthWest()), ne = MAP.latLngToContainerPoint(vb.getNorthEast());
+    var dx = m.width / 2 - (sw.x + ne.x) / 2, dy = m.height / 2 - (sw.y + ne.y) / 2;
+    return MAP.unproject(MAP.project(L.latLng(ll), z).add([dx, dy]), z);
+  }
   function visibleBounds() {
     var m = MAP.getContainer().getBoundingClientRect(), side = document.getElementById('side'), w = m.width, h = m.height;
     if (side && side.offsetParent !== null) {
@@ -1287,7 +1295,7 @@
       if (!navigator.geolocation) { msg.textContent = 'This browser has no location. Tap the map instead.'; return; }
       msg.textContent = 'Finding you...';
       navigator.geolocation.getCurrentPosition(function (p) {
-        pop.close(); if (MAP) MAP.setView([p.coords.latitude, p.coords.longitude], Math.max(MAP.getZoom(), 13));
+        pop.close(); if (MAP) { var zl = Math.max(MAP.getZoom(), 13); MAP.setView(centerFor([p.coords.latitude, p.coords.longitude], zl), zl); }
         openCatchForm({ lat: p.coords.latitude, lng: p.coords.longitude });
       }, function (er) { msg.textContent = 'Could not get your location (' + er.message + '). Tap the map instead.'; }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
     });
@@ -1415,7 +1423,7 @@
       if (t.dataset.s) {
         state.spot = t.dataset.s;
         var s = SPOTS.filter(function (x) { return x.id === state.spot; })[0];
-        if (s && MAP) { var at = SHOWN[s.id] || s; MAP.panTo([at.lat, at.lng]); return; } // moveend re-renders
+        if (s && MAP) { var at = SHOWN[s.id] || s; MAP.panTo(centerFor([at.lat, at.lng])); return; } // moveend re-renders
       }
       render();
     });

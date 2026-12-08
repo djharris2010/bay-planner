@@ -85,6 +85,15 @@ try {
     } else if (pin1.score == null || pin1.score >= out.heatMin) flag('#1 has no fish at zoom 14');
     else out.note = '#1 scores ' + pin1.score + ', under the cutoff: no glow expected';
   }
+  // Tap the first spot in the list: the app pans to it, and the pin must land on the visible part of the map.
+  const card = await p.evaluate(() => { const c = [...document.querySelectorAll('#side [data-s]')].find((e) => e.offsetParent !== null); if (!c) return null; c.click(); return c.dataset.s; });
+  if (card) { await settle(1500); const at = await p.evaluate((id) => { const t = (window.__bpTop || []).find((x) => x.id === id), m = window.__bpMap; if (!t) return null;
+      const box = m.getContainer().getBoundingClientRect(), side = document.getElementById('side'); let bottom = box.height;
+      if (side && side.offsetParent !== null) { const r = side.getBoundingClientRect(); if (r.top > box.top + 60 && r.top < box.bottom) bottom = r.top - box.top; }
+      const pt = m.latLngToContainerPoint([t.lat, t.lng]); return { x: Math.round(pt.x), y: Math.round(pt.y), w: Math.round(box.width), visibleH: Math.round(bottom) }; }, card);
+    out.tapSpot = at; await shot('5-tap-spot');
+    if (at && !(at.x > 20 && at.x < at.w - 20 && at.y > 20 && at.y < at.visibleH - 20)) flag('tapped a spot in the list and its pin landed off the visible map');
+  }
 } catch (e) { errors.push('gate: ' + e.message); }
 if (errors.length) fails.push('errors');
 out.errors = errors; out.warnings = warns; out.result = fails.length ? 'FAIL: ' + fails.join('; ') : warns.length ? 'PASS with warnings' : 'PASS';
