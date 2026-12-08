@@ -19,6 +19,7 @@
   <div class="tb-row">
     <h1>Bay Spot Planner</h1>
     <select id="zone" aria-label="Jump to zone"></select>
+    <button class="acctbtn" id="acctbtn" type="button" hidden>Sign in</button>
     <span class="sub" id="asof">Loading forecast...</span>
   </div>
   <div class="cond" id="cond" aria-live="polite"></div>
@@ -30,7 +31,7 @@
 
 <main class="stage">
   <div id="map" role="region" aria-label="Map, Crystal Beach to Tres Palacios"></div>
-  <button class="act addpin" id="addpin" type="button">+ Drop a spot</button>
+  <button class="act addpin" id="addpin" type="button">+ Log a catch</button>
   <details class="maplegend" id="maplegend">
     <summary>Map key</summary>
     <ul>
@@ -46,7 +47,7 @@
       <li><span class="lg-noaa"></span>NOAA tide / water station</li>
     </ul>
   </details>
-  <div class="pinhint" id="pinhint" hidden>Tap the map where the spot is. <button type="button" id="pincancel">Cancel</button></div>
+  <div class="pinhint" id="pinhint" hidden>Tap the map where you fished. <button type="button" id="pincancel">Cancel</button></div>
 
   <aside class="panel side" id="side" aria-label="Plan">
     <button class="grab" id="grab" type="button" aria-label="Expand or collapse the list"><span></span></button>
@@ -105,18 +106,8 @@
     <details class="more-panel">
       <summary>Catch log</summary>
       <p class="notice">Log each trip, skunks included. The ranking learns from it a little at a time (at most 15% per spot type). The conditions at the spot are saved with each entry. Stored in this browser, and on your account when signed in.</p>
-      <div class="logform">
-        <div class="ctl"><label class="label" for="lspot">Spot</label><select id="lspot"></select></div>
-        <div class="ctl"><label class="label" for="lsp">Species</label><select id="lsp"></select></div>
-        <div class="ctl"><label class="label" for="lwhen">When</label><input id="lwhen" type="datetime-local"></div>
-        <div class="ctl"><label class="label" for="lcount">Fish caught</label><input id="lcount" type="number" min="0" max="200" step="1" value="0" inputmode="numeric"></div>
-        <div class="ctl"><label class="label" for="lkept">Kept</label><input id="lkept" type="number" min="0" max="200" step="1" value="0" inputmode="numeric"></div>
-        <div class="ctl"><label class="label" for="lbig">Biggest (in)</label><input id="lbig" type="number" min="0" max="60" step="0.5" inputmode="decimal"></div>
-        <div class="ctl"><label class="label" for="llure">Lure or bait</label><input id="llure" type="text" maxlength="40"></div>
-        <div class="ctl wide"><label class="label" for="lnote">Notes</label><input id="lnote" type="text" maxlength="200"></div>
-        <button class="act" id="ladd" type="button">Add catch</button>
-        <button class="act alt-act" id="lcsv" type="button">Export CSV</button>
-      </div>
+      <p class="notice">To log a catch: tap <b>+ Log a catch</b> on the map, or <b>+ Log a catch here</b> on a spot card.</p>
+      <div class="row"><button class="act alt-act" id="lcsv" type="button">Export CSV</button></div>
       <ol class="catches" id="lcatches"></ol>
       <p class="notice" id="lsum"></p>
     </details>
@@ -130,6 +121,21 @@
     <p class="notice">Advisory only. The NWS marine forecast wins on go/stay. Spots are not promises; unmarked pipelines, shell and shallows are real hazards. Check TPWD regulations before keeping fish.</p>
   </aside>
 </main>
+
+<template id="catchform">
+  <form class="pinform catchform">
+    <fieldset class="chips" data-sp><legend>Species</legend></fieldset>
+    <label>When <input name="when" type="datetime-local"></label>
+    <label>Fish caught <span class="stepper"><button type="button" data-step="-1" aria-label="One less">&minus;</button><input name="count" type="number" min="0" max="200" step="1" value="0" inputmode="numeric"><button type="button" data-step="1" aria-label="One more">+</button></span></label>
+    <label>Kept <input name="kept" type="number" min="0" max="200" step="1" value="0" inputmode="numeric"></label>
+    <label>Biggest (in) <input name="biggestIn" type="number" min="0" max="60" step="0.5" inputmode="decimal"></label>
+    <label>Lure or bait <input name="lure" type="text" maxlength="40"></label>
+    <label>Notes <input name="notes" type="text" maxlength="200"></label>
+    <p class="cond-snap" data-cond></p>
+    <label class="chk" data-savewrap><span><input type="checkbox" name="savePin"> Also save this pin as my spot</span></label>
+    <div class="row"><button class="act" type="submit">Log catch</button><button class="act alt-act" type="button" data-cancel>Cancel</button></div>
+  </form>
+</template>
 
 <template id="pinform">
   <form class="pinform">
