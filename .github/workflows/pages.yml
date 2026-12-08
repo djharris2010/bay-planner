@@ -36,7 +36,7 @@ jobs:
       pages: write
       id-token: write
     env:
-      CANDIDATES_VERSION: v21   # bump to force a full spot rebuild of every region (was the candidates-vNN cache key)
+      CANDIDATES_VERSION: v22   # bump to force a full spot rebuild of every region (was the candidates-vNN cache key)
       SHORELINE_VERSION: v6     # bump to force a shoreline refetch (was the shoreline-vN cache key)
       FINDER_VERSION: v18       # a bump turns off the drop guard once; left at v18 for the Phase 1 rebuild (candidates v19) and the heat-zone outline rebuilds (v20, v21) so an OSM outage on deploy cannot blank the upper region
     steps:
@@ -113,9 +113,28 @@ jobs:
         with:
           path: ~/.cache/pip
           key: pip-rasterio-v1
+      - name: Unpack the repo backup of the last good OpenStreetMap answers (branch osm-backup; used only when Overpass and the cache copy both fail)
+        continue-on-error: true
+        run: |
+          mkdir -p .osm-backup
+          if git fetch -q --depth 1 origin osm-backup; then git archive FETCH_HEAD | tar -x -C .osm-backup; echo "osm-backup: $(find .osm-backup -name '*.gz' | wc -l) files"; else echo "osm-backup: no branch yet"; fi
       - name: Shoreline + spot generator, every region (rebuilt weekly or on a version bump; a failed region keeps its cached files)
         id: spots
         run: node collector/spots-all.mjs
+      - name: Back up the last good OpenStreetMap answers to the osm-backup branch (one commit, no history; only when they changed)
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        run: |
+          set -e
+          node collector/osm-backup.mjs .cache .osm-backup
+          export GIT_INDEX_FILE=/tmp/osmb.idx; rm -f "$GIT_INDEX_FILE"
+          git --work-tree=.osm-backup add -A .
+          tree=$(git write-tree)
+          if [ "$tree" = "$(git rev-parse -q --verify 'FETCH_HEAD^{tree}' 2>/dev/null || true)" ]; then echo "osm-backup: unchanged"; exit 0; fi
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email '41898283+github-actions[bot]@users.noreply.github.com'
+          commit=$(git commit-tree "$tree" -m "Last good OpenStreetMap answers ($(date -u +%F))")
+          git push -f origin "$commit:refs/heads/osm-backup"
       - name: Cache key for the weekly files (changes only when a file changed)
         id: ckey
         if: always()
