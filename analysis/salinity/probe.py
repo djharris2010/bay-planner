@@ -10,7 +10,7 @@ zones = [(a["id"], a["name"], a["center"][0], a["center"][1]) for a in cfg["area
 S, N, W, E = 27.9, 30.2, -97.1, -93.6
 def get(u, **kw):
     try:
-        r = requests.get(u, headers=H, timeout=60, **kw); return r
+        r = requests.get(u, headers=H, timeout=(90, 120), **kw); return r
     except Exception as e:
         print("ERR", u[:120], e); return None
 def mi(a, b, c, d):
@@ -19,7 +19,12 @@ def mi(a, b, c, d):
     return 2 * R * math.asin(math.sqrt(h))
 rows, log = [], []
 # ---- TWDB / TPWD coastal sondes
-r = get("https://waterdatafortexas.org/coastal/api/stations", params={"bbox": json.dumps([[W, S], [E, N]]), "all_stations": "true"})
+r = None
+for u in ["https://waterdatafortexas.org/coastal/api/stations", "http://waterdatafortexas.org/coastal/api/stations", "https://www.waterdatafortexas.org/coastal/api/stations"]:
+    try:
+        r = requests.get(u, headers=H, timeout=(120, 120)); log.append(f"TWDB try {u}: {r.status_code}"); break
+    except Exception as e:
+        log.append(f"TWDB try {u}: {type(e).__name__}"); r = None
 log.append(f"TWDB stations: {r.status_code if r is not None else 'ERR'}")
 if r is not None: open(f"{out}/twdb_stations_raw.txt", "w").write(r.text[:200000])
 if r is not None and r.ok:

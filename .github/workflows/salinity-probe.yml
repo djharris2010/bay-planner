@@ -19,4 +19,4 @@ jobs:
       - name: Commit results to the branch
         run: |
           git config user.name "github-actions[bot]"; git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git add analysis/salinity/out && git commit -m "Salinity probe results" && git push || echo "nothing to commit"
+          git add -f analysis/salinity/out && git commit -m "Salinity probe results" && git push || echo "nothing to commit"
