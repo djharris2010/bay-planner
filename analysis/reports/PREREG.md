@@ -48,4 +48,9 @@ Nothing automatically. Each SUPPORTS / CONTRADICTS goes to DJ as an option (keep
 guide-contradicted). No score change without his pick.
 
 ## Amendments
-(none yet)
+- A1 (Dec 8 ~02:05 CT, after seeing page format, before any counting): many weekly texts are copied verbatim from
+  the prior week. Exact duplicate texts within a water body (case and whitespace folded) count once (first date).
+- A2 (same time): early reports carry no "Report by" name. An unattributed report gets the pseudo-author
+  "unattributed:<water body>" so the leave-one-author-out check is not just "drop all old reports".
+- A3: Port O'Connor returned no reports from the archive form; Galveston Bay (6 yrs), Sabine Lake (8) and San
+  Antonio Bay (3) are thin. Tests use what exists.
