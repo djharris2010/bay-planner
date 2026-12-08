@@ -382,11 +382,10 @@
       (s.tide ? tideTag(s.tide, false) : '') + waterLevelLine(a) + riverLine(state.zone) + currentLine(state.zone) +
       (turns ? '<span class="notice num">Tides (' + esc(t ? t.stationName : '') + ', ft MLLW' + offNote + '): ' + turns + '</span>' : '<span class="notice">Tide not loaded for this zone, so tide is left out of the score.</span>') +
       skyLine(z, c) + frontLine(a, b) + gigLine(a, z);
-    // Background reading sits at the bottom of the page under a closed "Notes" line (DJ, Dec 8): what the NWS
-    // forecasters wrote about fronts, the bait note, the species note and the go/stay line.
-    if ($('notesbody')) $('notesbody').innerHTML = afdBlock(a) + baitLine() +
-      '<span class="notice">' + esc(P.SPECIES[cfg.species === 'both' ? ORDER[0] : cfg.species].caveat) + '</span>' +
-      '<span class="notice">Go/stay: the <a href="https://forecast.weather.gov/shmrn.php?mz=' + z.marineZone.toLowerCase() + '" target="_blank" rel="noopener">NWS marine forecast ' + esc(z.marineZone) + '</a> wins over this page.</span>';
+    // Bottom of the page (DJ, Dec 8): what the NWS forecasters wrote about fronts sits under a closed "Notes" line,
+    // and the go/stay line is a one-line footer. The fixed bait and species paragraphs are no longer shown.
+    if ($('notesbody')) { var afdH = afdBlock(a); $('notesbody').innerHTML = afdH; $('notes').hidden = !afdH; }
+    if ($('gostay')) $('gostay').innerHTML = 'Go/stay: the <a href="https://forecast.weather.gov/shmrn.php?mz=' + z.marineZone.toLowerCase() + '" target="_blank" rel="noopener">NWS marine forecast ' + esc(z.marineZone) + '</a> wins over this page.';
     $('water').value = c && c.waterF != null ? Math.round(c.waterF) : '';
     $('waterlbl').textContent = 'Water temp (F), ' + z.name;
   }
@@ -438,11 +437,6 @@
     if (g.level != null) why.push(g.level ? 'water near the table' : 'water running high');
     return '<span class="notice"><b>Gig night 20-23:</b> ' + (g.ok ? 'good, dark and calm' : 'poor') + ' (' + why.join(', ') + '). Flounder are easiest to see on dark, calm nights with the water not blown in.' +
       (function () { var d = new Date(dayMs(state.day)); return P.seasonNote('flounder', d.getUTCMonth() + 1, d.getUTCDate(), state.zone) ? (/^sabine_/.test(state.zone || '') ? ' Closed season on at least one side of the state line (Louisiana Oct 15 to Nov 30, Texas Nov 1 to Dec 14).' : ' Closed season: none can be kept, so no gigging.') : ''; })() + '</span>';
-  }
-  function baitLine() {
-    if (!DATA.startDate) return '';
-    var d = new Date(dayMs(state.day)), notes = P.baitNote(d.getUTCMonth() + 1, d.getUTCDate(), state.zone);
-    return notes.length ? '<span class="notice"><b>Bait:</b> ' + esc(notes.join(' ')) + '</span>' : '';
   }
   // Front check: the computed front (wind shift + temperature drop) and the pressure jump behind it. What the NWS
   // forecasters wrote (afdBlock) goes in the Notes at the bottom of the page.
