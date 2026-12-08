@@ -373,3 +373,23 @@ test('finder feedback: latest verdict per user, counts only', async () => {
   assert.deepEqual(s.thumbsByType, { cut: { up: 0, down: 1 }, shell_edge: { up: 1, down: 0 } });
   assert.deepEqual(s.resultsByType, [{ type: 'cut', species: 'redfish', n: 2, mean: 1 }]);
 });
+
+test('OSM repo backup: packs saved answers gzipped, skips unchanged and truncated files, never deletes', async () => {
+  const { packBackup } = await import('../collector/osm-backup.mjs');
+  const { savedPath } = await import('../collector/overpass.mjs');
+  const { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } = await import('node:fs');
+  const { gunzipSync } = await import('node:zlib');
+  const { join } = await import('node:path'); const { tmpdir } = await import('node:os');
+  const root = mkdtempSync(join(tmpdir(), 'osmb-')), cache = join(root, 'c'), bak = join(root, 'b');
+  mkdirSync(join(cache, 'sabine', 'osm'), { recursive: true });
+  const good = savedPath(join(cache, 'sabine', 'osm'), 'q1', 'drains');
+  writeFileSync(good, JSON.stringify({ saved: 'x', tag: 'drains', data: { elements: [1] } }));
+  writeFileSync(join(cache, 'sabine', 'osm', 'broken.json'), '{"saved":');
+  let r = packBackup(cache, bak);
+  assert.equal(r.written.length, 1);
+  const dest = savedPath(join(bak, 'sabine'), 'q1', 'drains') + '.gz'; // the name overpass.mjs reads back
+  assert.deepEqual(JSON.parse(gunzipSync(readFileSync(dest))).data, { elements: [1] });
+  assert.equal(packBackup(cache, bak).same, 1);
+  writeFileSync(join(bak, 'sabine', 'old.json.gz'), 'kept');
+  packBackup(cache, bak); assert.ok(existsSync(join(bak, 'sabine', 'old.json.gz')));
+});

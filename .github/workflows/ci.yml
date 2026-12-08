@@ -62,6 +62,11 @@ jobs:
         with:
           path: ~/.cache/pip
           key: pip-rasterio-v1
+      - name: Unpack the repo backup of the last good OpenStreetMap answers (branch osm-backup; used only when Overpass and the cache copy both fail)
+        continue-on-error: true
+        run: |
+          mkdir -p .osm-backup
+          if git fetch -q --depth 1 origin osm-backup; then git archive FETCH_HEAD | tar -x -C .osm-backup; echo "osm-backup: $(find .osm-backup -name '*.gz' | wc -l) files"; else echo "osm-backup: no branch yet"; fi
       - name: Shoreline + spot generator, every region (always rebuilt on a PR, drop guard off)
         id: spots
         env:

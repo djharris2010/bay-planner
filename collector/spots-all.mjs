@@ -33,7 +33,9 @@ const age = (p) => { try { return Date.now() - statSync(p).mtimeMs; } catch { re
 export function planRegion({ candAgeMs, candStamp, shoreStamp, candVersion, shoreVersion }) {
   const shoreReset = shoreVersion !== '' && shoreStamp != null && shoreStamp !== shoreVersion;
   const force = candVersion !== '' && candStamp != null && candStamp !== candVersion;
-  return { shoreReset, force, rebuild: force || !(candAgeMs < WEEK_MS) };
+  // A new shoreline moves drain mouths, narrows and the water check, so it also forces a spot rebuild (PR 63 shipped
+  // a shoreline fix that sat unused until the weekly rebuild).
+  return { shoreReset, force: force || shoreReset, rebuild: force || shoreReset || !(candAgeMs < WEEK_MS) };
 }
 
 function run(args, deadline) {
