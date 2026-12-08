@@ -33,7 +33,10 @@ test('named passes in config are inside the coverage area, named and sourced', (
   assert.ok(list.length >= 5);
   for (const p of list) {
     assert.ok(p.name && p.src, `name and source for ${JSON.stringify(p)}`);
-    assert.ok(p.lat > 28.3 && p.lat < 29.8 && p.lng > -96.7 && p.lng < -94.4, `${p.name} inside the region`);
+    const [[s, w], [n, e]] = cfg.region.bounds;
+    assert.ok(p.lat > s && p.lat < n && p.lng > w && p.lng < e, `${p.name} inside the coverage box`);
+    const r = (cfg.regions || []).find((x) => { const [[rs, rw], [rn, re]] = x.bounds; return p.lat > rs && p.lat < rn && p.lng > rw && p.lng < re; });
+    assert.ok(r, `${p.name} inside a region box`);
   }
   assert.ok(!list.some((p) => /rollover/i.test(p.name)), 'Rollover Pass is closed (GLO, 2020)');
 });

@@ -70,7 +70,7 @@
       $('fatal').innerHTML = 'No forecast file yet (' + esc(data._error) + '). The hourly GitHub job writes <code>data/latest.json</code>; locally, run <code>node collector/collect.mjs</code>.';
     }
     rebuild();
-    $('zone').innerHTML = CONFIG.areas.map(function (a) { return '<option value="' + a.id + '">' + esc(a.name) + '</option>'; }).join('');
+    $('zone').innerHTML = zoneOptions();
     $('lsp').innerHTML = ORDER.map(function (k) { return '<option value="' + k + '">' + P.SPECIES[k].label + '</option>'; }).join('');
     $('g').value = cfg.boat.greenMph; $('a').value = cfg.boat.amberMph;
     bind();
@@ -78,6 +78,17 @@
     render();
   }
 
+  // Zone list, grouped by region once there is more than one (coast expansion Phase 1). Zones that name no region
+  // belong to the first one, as in collector/lib.mjs regionConfig.
+  function zoneOptions() {
+    var opt = function (a) { return '<option value="' + a.id + '">' + esc(a.name) + '</option>'; };
+    var regs = CONFIG.regions || [];
+    if (regs.length < 2) return CONFIG.areas.map(opt).join('');
+    return regs.map(function (r) {
+      var zs = CONFIG.areas.filter(function (a) { return (a.region || regs[0].id) === r.id; });
+      return zs.length ? '<optgroup label="' + esc(r.name) + '">' + zs.map(opt).join('') + '</optgroup>' : '';
+    }).join('');
+  }
   function miles(a, b) {
     var R = 3958.8, r = Math.PI / 180, dLat = (b[0] - a[0]) * r, dLon = (b[1] - a[1]) * r;
     var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
@@ -145,6 +156,7 @@
         var st = (DATA.areas[k].nearbyStations || []).filter(function (x) { return x.id === g.station && typeof x.lat === 'number'; })[0];
         if (st) pt = [st.lat, st.lng]; return !!pt;
       });
+      if (!pt && typeof g.lat === 'number' && typeof g.lng === 'number') pt = [g.lat, g.lng];
       if (pt) out.push(pt);
     });
     return (PASSES = out);
@@ -692,7 +704,7 @@
         r.warn.map(function (w) { return '<li class="warn">' + esc(w) + '</li>'; }).join('');
       var bars = Object.keys(r.parts).map(function (k) {
         var p = r.parts[k];
-        return '<div class="bar' + (p.missing ? ' miss' : '') + '">' + P.FACTOR_LABELS[k] + (p.missing ? ' (no data)' : '') + '<div><b style="width:' + Math.round((p.value || 0) * 100) + '%"></b></div></div>';
+        return '<div class="bar' + (p.missing ? ' miss' : '') + '">' + P.FACTOR_LABELS[k] + (p.missing ? (p.off ? ' (left out: wind over tide)' : ' (no data)') : '') + '<div><b style="width:' + Math.round((p.value || 0) * 100) + '%"></b></div></div>';
       }).join('');
       var nr = nearestRamp(s);
       return '<button class="spot" data-s="' + esc(s.id) + '" aria-pressed="' + open + '">' +

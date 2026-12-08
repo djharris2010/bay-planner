@@ -103,6 +103,7 @@ function gulfPassPoints(config, data) {
       const st = (data.areas[k].nearbyStations || []).find((x) => x.id === g.station && typeof x.lat === 'number');
       if (st) { pt = [st.lat, st.lng]; break; }
     }
+    if (!pt && typeof g.lat === 'number' && typeof g.lng === 'number') pt = [g.lat, g.lng];
     if (pt) out.push(pt);
   }
   return out;
