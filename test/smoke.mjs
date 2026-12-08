@@ -32,7 +32,7 @@ try {
   await p.click('[data-sp="trout"]'); await p.waitForTimeout(400);
   out.heat = { shapes: await p.locator('.leaflet-heat-pane path').count(), legend: await p.locator('#maplegend').count() };
   await p.evaluate(() => { const m = window.__bpMap; if (m) m.setZoom(Math.max(11, m.getZoom())); }); await p.waitForTimeout(800);
-  out.heat.pinsZoom11 = await p.locator('.spotpin').count(); out.heat.arrows = await p.locator('.sidearrow').count();
+  out.heat.pinsZoom11 = await p.locator('.spotpin').count(); out.heat.fish = await p.locator('.fishmark').count(); out.heat.windbox = await p.locator('#windbox:not([hidden])').count();
   // Night 20-06 tab (DJ, Dec 8): trout ranked and the night card drawn.
   const nightBtn = p.locator('#win [data-w="night"]');
   if (await nightBtn.isVisible().catch(() => false)) {
