@@ -94,6 +94,11 @@ try {
     out.tapSpot = at; await shot('5-tap-spot');
     if (at && !(at.x > 20 && at.x < at.w - 20 && at.y > 20 && at.y < at.visibleH - 20)) flag('tapped a spot in the list and its pin landed off the visible map');
   }
+  // Extra looks for a review: GATE_VIEWS="name,lat,lng,zoom;..." screenshots each place with a ring on the point.
+  for (const v of (process.env.GATE_VIEWS || '').split(';').filter(Boolean)) { const [name, la, ln, z] = v.split(',');
+    await centerOn(+la, +ln, +z || 13);
+    await p.evaluate(([la2, ln2]) => { window.__gateRing && window.__gateRing.remove(); window.__gateRing = L.circleMarker([la2, ln2], { radius: 22, color: '#ff2d95', weight: 4, fill: false }).addTo(window.__bpMap); }, [+la, +ln]);
+    await shot('view-' + name); }
 } catch (e) { errors.push('gate: ' + e.message); }
 if (errors.length) fails.push('errors');
 out.errors = errors; out.warnings = warns; out.result = fails.length ? 'FAIL: ' + fails.join('; ') : warns.length ? 'PASS with warnings' : 'PASS';
