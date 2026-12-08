@@ -697,7 +697,7 @@
   function showTap(h, pts, day, a, d) {
     var el = document.getElementById('tltap'), p = pts.filter(function (x) { return x.h === h; })[0]; if (!el || !p) return;
     tapH = h; var c = hoursOf(day)[h], hr = a && a.hourly && a.hourly[d * 24 + h];
-    el.textContent = hhs(h) + ':00  score ' + (p.s == null ? 'n/a' : p.s) + (c ? '  tide ' + c.tideStage : '') + (hr ? '  ' + Math.round(hr.windMph) + ' mph ' + P.dirName(hr.windFrom) : '');
+    el.textContent = hhs(h) + ':00  score ' + (p.s == null ? 'n/a' : p.s) + (c ? '  tide ' + c.tideStage : '') + (hr ? '  ' + Math.round(hr.windMph) + ' mph ' + P.dirName(hr.windFrom) + (hr.gustMph != null && hr.gustMph > hr.windMph ? ' gust ' + Math.round(hr.gustMph) : '') : '');
   }
   var X0 = 5, X1 = 21, TLW = 360, NOW = null; // X1 is 30 (06:00 next day) on the night tab // X0/NOW set per card: today starts BACK_H hours before now
   function axisHours() { var f = Math.ceil(X0), step = X1 - f <= 9 ? 1 : 2, out = []; if (step === 2 && f % 2) f++; for (var h = f; h <= X1 - 1; h += step) out.push(h); return out; }
@@ -744,10 +744,11 @@
   }
   function stripSvg(a, d) {
     var hr = a && a.hourly; if (!hr || hr.length < d * 24 + X1) return '';
-    var H = 96, row = function (h) { return hr[d * 24 + h] || {}; }, out = '<div class="tl-strip"><span class="tl-k">Wind, mph (arrow points where it blows; amber over 15)</span><svg viewBox="0 0 ' + TLW + ' ' + H + '" class="tl-svg" aria-label="Wind, pressure and air temperature by hour">';
+    var H = 104, row = function (h) { return hr[d * 24 + h] || {}; }, out = '<div class="tl-strip"><span class="tl-k">Wind, mph (arrow points where it blows; amber over 15; g = NWS gust forecast, shown only when NWS gives one)</span><svg viewBox="0 0 ' + TLW + ' ' + H + '" class="tl-svg" aria-label="Wind, pressure and air temperature by hour">';
     var ah = axisHours(), mid = ah[Math.floor(ah.length / 2)], h0 = ah[0], hz = ah[ah.length - 1];
     ah.forEach(function (h) { var w = row(h), x = tx(h + 0.5), hot = w.windMph > 15;
-      out += '<g transform="translate(' + x.toFixed(1) + ',10) rotate(' + ((w.windFrom + 180) % 360) + ')"><path class="warr' + (hot ? ' hot' : '') + '" d="M0,-7 L4,3 L0,0.5 L-4,3Z"/></g><text class="wn' + (hot ? ' hot' : '') + '" x="' + x.toFixed(1) + '" y="30" text-anchor="middle">' + Math.round(w.windMph) + '</text>'; });
+      out += '<g transform="translate(' + x.toFixed(1) + ',10) rotate(' + ((w.windFrom + 180) % 360) + ')"><path class="warr' + (hot ? ' hot' : '') + '" d="M0,-7 L4,3 L0,0.5 L-4,3Z"/></g><text class="wn' + (hot ? ' hot' : '') + '" x="' + x.toFixed(1) + '" y="30" text-anchor="middle">' + Math.round(w.windMph) + '</text>' +
+      (w.gustMph != null && w.gustMph > w.windMph ? '<text class="wg" x="' + x.toFixed(1) + '" y="40" text-anchor="middle">g' + Math.round(w.gustMph) + '</text>' : ''); });
     var line = function (key, y0, span, cls) {
       var v = []; for (var h = Math.ceil(X0); h <= X1; h++) v.push(row(h)[key]); if (v.some(function (q) { return q == null; })) return '';
       var mn = Math.min.apply(null, v), mx = Math.max.apply(null, v), rg = Math.max(mx - mn, key === 'pressure' ? 3 : 6);
@@ -755,8 +756,8 @@
     };
     var pr = function (h) { var q = row(h).pressure; return q == null ? '?' : inHg(q); };
     if (h0 === 6) mid = 13;
-    out += '<text class="pl" x="0" y="48">Pressure ' + pr(h0) + ' / ' + pr(mid) + ' / ' + pr(hz) + ' inHg</text>' + line('pressure', 64, 10, 'pline');
-    out += '<text class="tl2" x="0" y="80">Air ' + Math.round(row(h0).airF) + ' / ' + Math.round(row(mid).airF) + ' / ' + Math.round(row(hz).airF) + ' F (' + hhs(h0) + ' / ' + hhs(mid) + ' / ' + hhs(hz) + ')</text>' + line('airF', 95, 10, 'aline');
+    out += '<text class="pl" x="0" y="56">Pressure ' + pr(h0) + ' / ' + pr(mid) + ' / ' + pr(hz) + ' inHg</text>' + line('pressure', 72, 10, 'pline');
+    out += '<text class="tl2" x="0" y="88">Air ' + Math.round(row(h0).airF) + ' / ' + Math.round(row(mid).airF) + ' / ' + Math.round(row(hz).airF) + ' F (' + hhs(h0) + ' / ' + hhs(mid) + ' / ' + hhs(hz) + ')</text>' + line('airF', 103, 10, 'aline');
     return out + '</svg></div>';
   }
   // Which NOAA gauge the tide times come from (DJ, Dec 8), and a caution where the spot's water has no gauge of its own.

@@ -260,7 +260,8 @@
         return {
           day: d, window: name,
           windMph: w,
-          gustMph: Math.max(...hrs.map((x) => x.windMph)) * 1.3,
+          // NWS gridpoint gust forecast (DJ, Dec 8: the real number, never invented). Null when NWS gives none.
+          gustMph: (() => { const g = hrs.map((x) => x.gustMph).filter((v) => v != null && Number.isFinite(v)); return g.length ? Math.max(...g) : null; })(),
           windFromDeg: vecMeanDeg(hrs.map((x) => x.windFrom), hrs.map((x) => x.windMph)),
           airF: mean(hrs.map((x) => x.airF)),
           cloud: mean(hrs.map((x) => x.cloud)),

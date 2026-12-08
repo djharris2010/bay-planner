@@ -74,6 +74,7 @@ This is the one rules page. Every thread reads it before building, and any PR th
 | Rule | Backing |
 |---|---|
 | Boat wind is the sustained 06 to 17 average, not gusts. Good to 15 mph, home above 20. | DJ's rule |
+| Gusts are the NWS gridpoint gust forecast, shown on the spot card's wind strip ("g18") only when NWS gives one. No gust is ever invented, and gusts never change the boat call. | DJ's pick (Dec 8) |
 | 15 to 18 and 20 to 23 mph are tagged borderline. The numbers do not shift. | DJ's pick |
 | The high-score alert is off (PR 77, Dec 8). When it is on, it fires at score 90, looks 5 days ahead, counts borderline-go days, and labels days 4 and 5 "early look". | DJ's pick |
 
