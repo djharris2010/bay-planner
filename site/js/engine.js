@@ -163,6 +163,9 @@
   /* ---------- Window building ---------- */
   const WINDOWS = { dawn: [6, 9], midday: [10, 13], afternoon: [14, 17], evening: [17, 20] };
   const HOUR_FIRST = 6, HOUR_LAST = 20; // hourly bite curve range (local hours), same span as the time-of-day windows
+  // Night (DJ, Dec 8): 20:00 to 06:00 next morning, as hours 20-29 of the plan day. Kept out of WINDOWS so day scores,
+  // alerts and the forecast archive stay daytime only. Scored with the day model plus night rules, low confidence.
+  const NIGHT = [20, 29];
 
   // hourly: [{h, windMph, windFrom, airF, cloud, pressure}], h = 0..N-1
   function detectFronts(hourly) {
@@ -229,6 +232,13 @@
       }
       const condFor = (name, a, b) => {
         const hrs = hourly.slice(d * 24 + a, d * 24 + b + 1);
+        let moonLight = null, moonUp = null;
+        if (name === 'night' && sd && o.center) {
+          const base = Date.UTC(sd[0], sd[1] - 1, sd[2]) + (d * 24 - utcOff) * 3600000, ls = [], ups = [];
+          for (let k = a; k <= b; k++) { const ms = base + (k + 0.5) * 3600000, alt = moonAltitude(ms, o.center[0], o.center[1]), cl = hourly[d * 24 + k] ? hourly[d * 24 + k].cloud : 0;
+            ups.push(alt > 0 ? 1 : 0); ls.push(alt > 0 ? moonPhase(ms).illum * Math.min(1, Math.sin(rad(alt)) * 2) * (1 - 0.7 * clamp(cl || 0)) : 0); }
+          moonLight = mean(ls); moonUp = mean(ups);
+        }
         const t = d * 24 + (a + b) / 2;
         const ts = tideAt(t, tides);
         const before = hourly[Math.max(0, d * 24 + a - 6)];
@@ -256,7 +266,8 @@
           duskOverlap: setH != null && a < setH + 2 && b + 1 > setH - 1,
           tideChanges: td ? td.changes : null,
           sunnyWarmDays: sunnyRun,
-          flounderRun: run
+          flounderRun: run,
+          night: name === 'night', moonLight, moonUp
         };
       };
       Object.entries(WINDOWS).forEach(([name, [a, b]]) => { day.windows[name] = condFor(name, a, b); });
@@ -267,6 +278,12 @@
         if (d * 24 + h >= hourly.length) break;
         const wn = Object.keys(WINDOWS).find((k) => h >= WINDOWS[k][0] && h <= WINDOWS[k][1]) || (h < WINDOWS.dawn[0] ? 'dawn' : 'evening');
         day.hours[h] = condFor(wn, h, h);
+      }
+      // Night 20-06: needs the next morning's forecast, so the last forecast day has none.
+      if (d * 24 + NIGHT[1] < hourly.length) {
+        day.windows.night = condFor('night', NIGHT[0], NIGHT[1]);
+        day.night = {};
+        for (let h = NIGHT[0]; h <= NIGHT[1]; h++) day.night[h] = condFor('night', h, h);
       }
       const winds = dayHours.filter((_, i) => i >= 6 && i <= 17);
       const dirs = winds.map((x) => x.windFrom), spd = winds.map((x) => x.windMph);
@@ -356,6 +373,23 @@
     lee_pocket:  { falling: 0.6, rising: 0.6, slack: 0.5 },
     structure:   { falling: 0.85, rising: 0.85, slack: 0.4 }
   };
+  /* W1 (DJ, Dec 7: "in Texas we generally fish the wind"; research pt 3): open-bay tides run about a foot, so the
+   * tide factor carries full weight only where the tide is squeezed into current: cuts, drain mouths, jetties and other
+   * hard structure, and anything within 1 mi of a Gulf pass. Open-bay reefs, flats, points and pockets keep 35% of the
+   * tide weight; the weighted average hands the rest to the other factors. 0.35 is a pick, not sourced. */
+  const TIDE_FULL = { cut: 1, drain_mouth: 1, structure: 1 };
+  const TIDE_OPEN_WATER = 0.35;
+  function tideWeight(spot) {
+    return TIDE_FULL[spot.type] || (spot.passMi != null && spot.passMi <= 1) ? 1 : TIDE_OPEN_WATER;
+  }
+  // Phase 1 zones (Espiritu Santo, San Antonio, Guadalupe, Mesquite; research pt 4). Galveston-only rules (Q3 tide-type
+  // bay choice, Q9 white-shrimp bays) name their own zones, so they never fire here (R1).
+  const MID_ZONES = ['espiritu_santo', 'san_antonio', 'guadalupe', 'mesquite'];
+  // Enclosed water: no more than 1.5 mi of open water in any direction (back lakes, coves). A pick, not sourced.
+  function enclosed(spot) { return Array.isArray(spot.fetchByDir) && spot.fetchByDir.length === 16 && Math.max(...spot.fetchByDir) <= 1.5; }
+  // R8 low water: 15+ mph north wind a day or more after the front. Stands in for "2+ days of north wind" until wind
+  // history is passed in. Guide rule (Gray, mid-coast columns), confirmed for this region only.
+  function northBlowout(c) { return c.phase === 'post' && c.hoursSinceFront != null && c.hoursSinceFront >= 24 && c.windMph >= 15 && (c.windFromDeg >= 290 || c.windFromDeg <= 70); }
   const FORAGE_BASE = { drain_mouth: 0.9, shell_edge: 0.8, cut: 0.75, point: 0.7, flat_edge: 0.65, lee_pocket: 0.6, structure: 0.7 };
   const FRONT_FIT = {
     pre:     { shell_edge: 0.9, point: 0.85, flat_edge: 0.85, drain_mouth: 0.8, cut: 0.7, lee_pocket: 0.4 },
@@ -364,7 +398,7 @@
     stable:  { flat_edge: 0.8, shell_edge: 0.8, point: 0.75, drain_mouth: 0.75, cut: 0.65, lee_pocket: 0.5 }
   };
   const BOTTOM_HEAT = { mud: 1, sand: 0.6, mixed: 0.6, shell: 0.45, grass: 0.45 };
-  const WINDOW_HEAT = { dawn: 0.2, midday: 0.8, afternoon: 1, evening: 0.6 };
+  const WINDOW_HEAT = { dawn: 0.2, midday: 0.8, afternoon: 1, evening: 0.6, night: 0.2 }; // night: no sun, water as cool as at dawn
   const TYPE_LABEL = {
     drain_mouth: 'Drain mouth', cut: 'Cut / gut', shell_edge: 'Shell edge', point: 'Point',
     flat_edge: 'Flat edge', lee_pocket: 'Lee pocket', structure: 'Hard structure'
@@ -597,6 +631,15 @@
       if (type === 'cut' && nearPass(3)) add('species', 1.1, 'Feb-Apr: sheepshead gather at the passes to spawn.');
       if ((type === 'structure' || nearPass(3)) && c.phase === 'warming') add('front', 1.1, 'Days after an early-spring warm-up: sheepshead stack on the jetties.');
     }
+    if (c.zone && MID_ZONES.indexOf(c.zone) >= 0) {
+      // R6 back lakes stay clear and calm on windy and post-front days: the north-wind fallback (Gray columns).
+      if (enclosed(spot) && (c.windMph >= 15 || c.phase === 'post')) add('clarity', 1.1, 'Back lake: stays clearer than the open bay on a windy or post-front day.');
+      // R8 wind over tide: blown-out water, fish stay deep until the tide returns (score drops tide; see scoreSpot).
+      if (northBlowout(c)) {
+        if ((type === 'cut' || type === 'drain_mouth') && deep >= 4) add('depth', 1.1, 'North wind has blown the water out: fish hold in the deep drains and cuts into the back lakes.');
+        if (type === 'flat_edge') add('depth', 0.9, 'North wind has blown the water out: flats are too shallow.');
+      }
+    }
     // Q3 Galveston bay choice by tide type (zone preference only; P5 highlight unchanged).
     if (c.tideChanges != null && c.zone) {
       if (c.tideChanges >= 4 && ['west_bay', 'bolivar_east', 'lower_gb'].indexOf(c.zone) >= 0) add('tide', 1.05, 'Four-tide day: a guide rule favors West Bay, East Bay and the lower bay.');
@@ -608,6 +651,19 @@
       if (inRange(mo, dom, [5, 20], [7, 31]) && (type === 'drain_mouth' || type === 'cut') && c.tideStage === 'falling') add('forage', 1.05, 'Brown shrimp run: falling tide pulls them out of the marsh drains.');
       if (inRange(mo, dom, [10, 15], [11, 25]) && (c.zone === 'bolivar_east' || c.zone === 'trinity') && type === 'cut' && (c.phase === 'post' || c.phase === 'warming')) add('forage', 1.05, 'White shrimp leave the marsh after fronts: open bay off the marsh cuts.');
       if (inRange(mo, dom, [10, 20], [12, 31]) && (type === 'point' || type === 'structure' || (type === 'cut' && nearPass(5)))) add('forage', 1.05, 'Mullet run: shorelines and passes.');
+    }
+    // N1-N3 night rules (DJ picked Dec 8; starting values, low confidence until the catch log has night trips).
+    if (c.night) {
+      const dark = c.moonLight != null && c.moonLight < 0.3, calm = c.windMph < 10, bare = spot.bottom !== 'grass';
+      // N1 trout: Aransas telemetry (Moulton et al. 2017) shows trout moving about 3.6x more at night and using bare bottom.
+      if (species === 'trout') add('species', bare ? 1.05 : 0.9, bare ? 'Night: trout roam and feed over bare bottom (Aransas telemetry).' : 'Night: trout leave grass beds for bare bottom (Aransas telemetry).');
+      // N2 flounder: dark, calm nights put flounder on the shallow edges (TPWD gig survey; gig guides).
+      if (species === 'flounder' && (spot.depthShallowFt || 0) <= 3) {
+        if (dark && calm) add('species', 1.15, 'Dark, calm night: flounder lie up in the shallows to feed.');
+        else if (c.moonLight != null && c.moonLight >= 0.6) add('species', 0.95, 'Bright moon: flounder are spookier in the shallows.');
+      }
+      // N3 moon: bright moonlight spreads trout and reds out; dark nights concentrate them on moving water.
+      if ((species === 'trout' || species === 'redfish') && dark && c.tideStage !== 'slack' && (type === 'cut' || type === 'drain_mouth' || type === 'point')) add('tide', 1.05, 'Dark night with moving water: fish hold where current funnels bait.');
     }
     return { mult: m, adj, notes };
   }
@@ -647,13 +703,16 @@
     const before = Object.assign({}, f);
     Object.keys(adj).forEach((k) => { if (f[k] != null) f[k] = adj[k].reduce((v, mm) => adjustFactor(v, mm), f[k]); });
     x.adjusted = Object.keys(adj).filter((k) => before[k] != null).map((k) => ({ factor: k, from: before[k], to: f[k] }));
-    const W = cfg.weights;
+    // R8: after a north blowout the tide table doesn't say where the water is, so tide is left out of the score.
+    if (f.tide != null && cond.zone && MID_ZONES.indexOf(cond.zone) >= 0 && northBlowout(cond)) { f.tide = null; x.tideOff = true; }
+    const W = Object.assign({}, cfg.weights);
+    if (W.tide != null) W.tide *= tideWeight(spot);
     const used = Object.keys(W).filter((k) => f[k] != null);
     const sumW = used.reduce((s, k) => s + W[k], 0) || 1;
     let raw = 0;
     const parts = {};
     Object.keys(W).forEach((k) => {
-      if (f[k] == null) { parts[k] = { value: null, weight: 0, points: 0, missing: true }; return; }
+      if (f[k] == null) { parts[k] = { value: null, weight: 0, points: 0, missing: true, off: k === 'tide' && !!x.tideOff }; return; }
       parts[k] = { value: f[k], weight: W[k], points: (W[k] * f[k] / sumW) * 100 };
       raw += parts[k].points;
     });
@@ -661,7 +720,7 @@
     const mult = 1; // no multiplier on the total any more; rules and your results move their factor instead
     const score = clamp(raw / 100) * 100;
     const age = Math.max(0, cfg.year - spot.vintage);
-    const conf = clamp(1 - 0.08 * cond.horizonDays - 0.07 * age);
+    const conf = clamp(1 - 0.08 * cond.horizonDays - 0.07 * age) * (cond.night ? 0.6 : 1); // night model is new
     return {
       spot, score, raw, mult, parts,
       confidence: conf >= 0.75 ? 'High' : conf >= 0.55 ? 'Medium' : 'Low',
@@ -686,13 +745,13 @@
     const spn = speciesOf(cfg);
     if (x.coldGated) out.push({ k: 'species', t: spn.coldGate.text, neg: true });
     if (f.species >= 0.8 && spn.note[spot.type]) out.push({ k: 'species', t: spn.note[spot.type] });
-    if (f.tide == null) { /* no tide data: nothing to say */ }
+    if (f.tide == null) { if (x.tideOff) out.push({ k: 'tide', t: 'Tide left out: the north wind has blown the water out, so the tide table does not say where the water is.' }); }
     else if (f.tide >= 0.75) {
       const t = spot.type === 'drain_mouth' ? (c.tideStage === 'falling' ? 'Falling tide pulls bait out of the drain.' : 'Moving water at the drain mouth.')
         : spot.type === 'cut' ? 'Moving water funnels bait through the cut.'
         : `${c.tideStage === 'rising' ? 'Rising' : 'Falling'} tide keeps bait moving along the edge.`;
       out.push({ k: 'tide', t });
-    } else if (f.tide < 0.4) out.push({ k: 'tide', t: 'Slack or weak tide here; expect a slow bite.', neg: true });
+    } else if (f.tide < 0.4 && tideWeight(spot) === 1) out.push({ k: 'tide', t: 'Slack or weak tide here; expect a slow bite.', neg: true });
     if (f.depth >= 0.75) out.push({ k: 'depth', t: `${spot.depthDeepFt} ft on the deep side next to ${spot.depthShallowFt} ft shallows, a good fit for ${Math.round(c.waterF)}°F water.` });
     else if (f.depth < 0.4) out.push({ k: 'depth', t: `Depth is a poor match for ${Math.round(c.waterF)}°F water (model prefers about ${x.target} ft on the deep side).`, neg: true });
     if (c.waterF < 64 && f.thermal >= 0.55) out.push({ k: 'thermal', t: `Dark ${spot.bottom} bottom in shallow water warms first in the sun.` });
@@ -778,6 +837,15 @@
     const noonMin = 720 - 4 * lng - eqt;
     return { riseMs: dateUtcMidnightMs + (noonMin - 4 * ha) * 60000, setMs: dateUtcMidnightMs + (noonMin + 4 * ha) * 60000 };
   }
+  // Moon altitude in degrees (low-precision lunar position, about 1 degree; same approach as the SunCalc library).
+  function moonAltitude(ms, lat, lng) {
+    const dd = ms / 86400000 - 10957.5, L = rad(218.316 + 13.176396 * dd), M = rad(134.963 + 13.064993 * dd), F = rad(93.272 + 13.229350 * dd);
+    const l = L + rad(6.289) * Math.sin(M), b = rad(5.128) * Math.sin(F), e = rad(23.4397);
+    const ra = Math.atan2(Math.sin(l) * Math.cos(e) - Math.tan(b) * Math.sin(e), Math.cos(l));
+    const dec = Math.asin(Math.sin(b) * Math.cos(e) + Math.cos(b) * Math.sin(e) * Math.sin(l));
+    const H = rad(280.16 + 360.9856235 * dd) + rad(lng) - ra, phi = rad(lat);
+    return Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(H)) * 180 / Math.PI;
+  }
   function moonPhase(ms) {
     const SYN = 29.530588853, age = ((((ms - Date.UTC(2000, 0, 6, 18, 14)) / 86400000) % SYN) + SYN) % SYN;
     const illum = (1 - Math.cos((2 * Math.PI * age) / SYN)) / 2;
@@ -787,7 +855,7 @@
   }
 
   return {
-    fetchByDir, frontChecks, sunTimes, moonPhase, baitNote, gigNight, research, adjustFactor, speciesFit, fitsSpecies, FIT_MIN, seasonNote,
+    fetchByDir, frontChecks, sunTimes, moonPhase, moonAltitude, NIGHT, baitNote, gigNight, research, adjustFactor, speciesFit, fitsSpecies, FIT_MIN, seasonNote,
     DEFAULT_CONFIG, FACTOR_LABELS, TYPE_LABEL, WINDOWS, SPECIES, SPECIES_LIST,
     detectFronts, tideAt, tideDay, buildDays, boatStatus, typeBias,
     scoreSpot, rankSpots, dirName, vecMeanDeg, angDiff
