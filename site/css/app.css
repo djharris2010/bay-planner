@@ -305,7 +305,21 @@ details.afd li { margin-bottom: 4px; }
 .day .firm-tag { align-self: flex-start; font-size: 11px; padding: 0 6px; border-radius: 8px; border: 1px dashed var(--ink-2); color: var(--ink-2); }
 /* Heat zones (DJ, Dec 7) */
 .heatwhy { margin: 4px 0 0; padding-left: 16px; }
-.heatlegend { position: absolute; right: 10px; top: 62px; z-index: 900; display: grid; grid-template-columns: auto 60px auto; gap: 1px 5px; align-items: center; padding: 4px 7px; border-radius: 7px; background: rgba(11,23,28,.72); color: #e4eef1; font-size: 10px; }
-.heatlegend i { height: 8px; border-radius: 4px; background: linear-gradient(90deg, rgb(42,157,143), rgb(233,196,106), rgb(231,111,81)); }
-.heatlegend small { grid-column: 1 / -1; text-align: center; opacity: .7; }
+/* Map key (DJ, Dec 7): collapsible, phone-first; closed it is one small button under the layer control. */
+.maplegend { position: absolute; right: 10px; top: 62px; z-index: 900; max-width: 240px; max-height: 240px; overflow: auto; border-radius: 8px; background: rgba(11,23,28,.85); color: #e4eef1; font-size: 11px; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+.maplegend summary { cursor: pointer; padding: 6px 10px; font-weight: 700; list-style: none; }
+.maplegend summary::-webkit-details-marker { display: none; }
+.maplegend summary::before { content: '\25B8  '; } .maplegend[open] summary::before { content: '\25BE  '; }
+.maplegend ul { list-style: none; margin: 0; padding: 0 8px 8px; display: grid; gap: 4px; }
+.maplegend li { display: grid; grid-template-columns: 50px 1fr; align-items: center; gap: 5px; line-height: 1.2; }
+.maplegend li > span { justify-self: center; }
+.lg-pin { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--sp-yellow); background: #fff; color: #0f2a33; font: 700 11px var(--f-display); }
+.lg-pin.top { background: var(--sp-yellow); color: var(--on-yellow); } .lg-pin.cand { border-style: dashed; } .lg-pin.sel { outline: 3px solid #fff; outline-offset: 2px; }
+.lg-sp { display: flex; gap: 1px; } .lg-sp .dot { margin: 0; width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.lg-grad { display: grid; grid-template-columns: auto 1fr auto; gap: 2px; align-items: center; width: 54px; font-size: 9px; }
+.lg-grad i { height: 8px; border-radius: 4px; background: linear-gradient(90deg, rgb(42,157,143), rgb(233,196,106), rgb(231,111,81)); }
+.lg-edge { width: 40px; height: 18px; border-radius: 9px 9px 6px 6px; background: rgba(233,196,106,.35); border: 2px solid rgba(233,196,106,.9); border-top-width: 6px; }
+.lg-reef { width: 30px; height: 16px; border: 2px solid #ff9f6b; background: rgba(255,159,107,.25); border-radius: 3px; }
+.lg-ramp { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; background: #fff; color: #0f2a33; font-size: 10px; }
+.lg-noaa { width: 12px; height: 12px; border-radius: 50%; background: #0e7c86; border: 2px solid #fff; }
 .sidearrow svg { display: block; overflow: visible; transform-origin: 8px 8px; }

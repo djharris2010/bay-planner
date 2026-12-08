@@ -941,8 +941,15 @@
       var big = px && L.bounds(px).getSize().x + L.bounds(px).getSize().y >= 2 * HALO_MIN_PX;
       if (big) {
         if (sh.closed) shapes.push(L.polygon(sh.pts, { pane: 'heatPane', color: col, weight: 2, opacity: 0.9, fillColor: col, fillOpacity: 0.35 }));
-        var edge = sh.closed ? sideRun(px, sd) : sh.pts;
-        if (edge) shapes.push(L.polyline(edge.map ? edge.map(function (q) { return q.x != null ? MAP.unproject(q, zm) : q; }) : edge, { pane: 'heatPane', color: col, weight: sh.closed ? 6 : 8, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }));
+        // A piece of a big reef or grass outline: the whole piece thin, then the stretch on the fishing side of the pin bold.
+        // A channel's dredged edge is the drop itself, so all of it is bold.
+        var chan = /-channel-/.test(r.spot.id), edge;
+        // Soft glow along the whole piece so it reads as a zone at mid zoom, not just a thin line.
+        shapes.push(L.polyline(sh.pts, { pane: 'heatPane', color: col, weight: 16, opacity: 0.25, lineCap: 'round', lineJoin: 'round' }));
+        if (sh.closed) edge = sideRun(px, sd, null);
+        else if (chan) edge = px;
+        else { shapes.push(L.polyline(sh.pts, { pane: 'heatPane', color: col, weight: 3, opacity: 0.7, lineCap: 'round', lineJoin: 'round' })); edge = sideRun(px, sd, MAP.project([a.lat, a.lng], zm)); }
+        if (edge) shapes.push(L.polyline(edge.map(function (q) { return MAP.unproject(q, zm); }), { pane: 'heatPane', color: col, weight: chan ? 8 : 6, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }));
       } else {
         shapes.push(L.circleMarker([a.lat, a.lng], { pane: 'heatPane', radius: Math.max(HALO_MIN_PX, (HALO_MI[r.spot.type] || 0.35) * 1609.34 / mPerPx), stroke: false, fillColor: col, fillOpacity: 0.55 }));
       }
@@ -958,23 +965,30 @@
     });
   }
 
-  // The longest run of outline points that face the side to fish (within 70 degrees of it, seen from the middle).
-  function sideRun(px, sd) {
+  // The longest run of outline points that face the side to fish (within 70 degrees of it). Seen from the middle of a
+  // closed outline, or from the pin (`from`) for an open piece of a big one.
+  function sideRun(px, sd, from) {
     if (!sd) return null;
-    var n = px.length - 1, cx = 0, cy = 0, i; if (n < 3) return null;
-    for (i = 0; i < n; i++) { cx += px[i].x; cy += px[i].y; } cx /= n; cy /= n;
-    var ok = []; for (i = 0; i < n; i++) { var b = Math.atan2(px[i].x - cx, cy - px[i].y) * 180 / Math.PI, g = Math.abs(((b - sd.deg) % 360 + 540) % 360 - 180); ok.push(g <= 70); }
-    var best = null, start = ok.indexOf(false); if (start < 0) return px;
-    var run = [];
-    for (var k = 1; k <= n; k++) { var j = (start + k) % n; if (ok[j]) run.push(px[j]); else { if (!best || run.length > best.length) best = run; run = []; } }
-    if (run.length && (!best || run.length > best.length)) best = run;
-    return best && best.length > 1 ? best : null;
+    var closed = !from, n = closed ? px.length - 1 : px.length, cx = 0, cy = 0, i;
+    if (n < (closed ? 3 : 2)) return null;
+    if (closed) { for (i = 0; i < n; i++) { cx += px[i].x; cy += px[i].y; } cx /= n; cy /= n; } else { cx = from.x; cy = from.y; }
+    var ok = []; for (i = 0; i < n; i++) { var b = Math.atan2(px[i].x - cx, cy - px[i].y) * 180 / Math.PI, g = Math.abs(((b - sd.deg) % 360 + 540) % 360 - 180); ok.push(g <= 70 || (!closed && Math.hypot(px[i].x - cx, px[i].y - cy) < 6)); }
+    var best = [], run = [], k;
+    if (closed) {
+      var start = ok.indexOf(false); if (start < 0) return px;
+      for (k = 1; k <= n; k++) { var j = (start + k) % n; if (ok[j]) run.push(px[j]); else { if (run.length > best.length) best = run; run = []; } }
+    } else for (k = 0; k < n; k++) { if (ok[k]) run.push(px[k]); else { if (run.length > best.length) best = run; run = []; } }
+    if (run.length > best.length) best = run;
+    return best.length > 1 ? best : null;
   }
+
 
 
   function renderMap(list) {
     if (!MAP) return;
     renderHeat(list);
+    var key = document.getElementById('maplegend');
+    if (key && !key.dataset.wired) { key.dataset.wired = '1'; key.open = readLS('bayplanner.key.v1', false) === true; key.addEventListener('toggle', function () { writeLS('bayplanner.key.v1', key.open); }); }
     var lg = document.getElementById('heatlegend');
     if (lg) { lg.hidden = !MAP.hasLayer(LAY.heat); var hl = document.getElementById('heatlo'); if (hl) hl.textContent = heatMin(); }
     LAY.spots.clearLayers(); LAY.cands.clearLayers();
