@@ -385,9 +385,10 @@ export function waterwayMouths(ways, idx, maxMi = 0.1) {
 
 // ---- River flow ----
 // Fresh-water flag for a gauge with seasonal floors (config highCfs / highHoldDays, 4 seasons Jan-Mar, Apr-Jun, Jul-Sep,
-// Oct-Dec, TCEQ 30 TAC 298.355). The latest reading counts as today's value next to the daily means; the newest day at or
-// above its own season's floor starts a hold of that season's days, so a spike or a late daily mean never flickers the
-// flag. Dates are Central (the USGS daily means are local days). days = [{t:'YYYY-MM-DD', v}] sorted oldest first.
+// Oct-Dec, TCEQ 30 TAC 298.355; floors from 298.380). days = [{t:'YYYY-MM-DD' Central, v}] sorted oldest first: the
+// collector passes each day's higher of the daily mean and the highest live reading (last 19 days), so a pulse between
+// daily means keeps its hold on later runs. The latest reading counts as today's value. The newest day at or above its
+// own season's floor starts a hold of that season's days.
 export function freshFlag(g, days, nowCfs, nowIso) {
   if (!g || !Array.isArray(g.highCfs) || g.highCfs.length !== 4) return null;
   const ms = Date.parse(nowIso); if (!isFinite(ms)) return null;

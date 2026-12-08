@@ -79,6 +79,9 @@ test('freshFlag: seasonal floor now, hold after a pulse, off after the hold', ()
   // a spike with no daily mean yet starts the hold from today (Central date)
   const sp = freshFlag(g, [{ t: '2026-12-07', v: 50 }], 600, '2026-12-09T03:00:00Z');
   assert.equal(sp.fresh, true); assert.equal(sp.lastHighAt, '2026-12-08'); assert.equal(sp.ageDays, 0);
+  // next run: the spike day is carried in days (collector merges live peaks), reading back down, hold continues
+  const nx = freshFlag(g, [{ t: '2026-12-08', v: 600 }], 300, '2026-12-10T15:00:00Z');
+  assert.equal(nx.fresh, true); assert.equal(nx.ageDays, 2);
   assert.equal(freshFlag(g, pulse, NaN, '2026-12-08T10:00:00Z').fresh, true); // NaN reading: daily means still count
   assert.equal(freshFlag(g, pulse, 40, 'bad'), null); // unparseable time
 });

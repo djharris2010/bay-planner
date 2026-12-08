@@ -422,7 +422,21 @@ async function main() {
         if (best && best.dt < 86400000) weekAgo = best.v;
       }
       const st = flowStats(days.map((x) => x.v), cfs, weekAgo);
-      const fr = freshFlag(g, days, cfs, at);
+      let flagDays = days;
+      if (Array.isArray(g.highCfs)) {
+        // Fresh flag: also count each Central day's highest live reading over the longest hold (19 days), so a pulse that
+        // crossed the floor between daily means keeps its hold on later runs (Fable re-read).
+        const cont = await getJson(`${OGC}/continuous/items?${q}&time=P19D&limit=3000&f=json`).catch(() => null);
+        const peak = new Map(days.map((x) => [String(x.t).slice(0, 10), x.v]));
+        for (const x of (cont && cont.features) || []) {
+          const v = Number(x.properties.value), ms = Date.parse(x.properties.time);
+          if (!isFinite(v) || !isFinite(ms)) continue;
+          const d = new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+          if (!(peak.get(d) >= v)) peak.set(d, v);
+        }
+        flagDays = [...peak].map(([t, v]) => ({ t, v })).sort((a, b) => (a.t < b.t ? -1 : 1));
+      }
+      const fr = freshFlag(g, flagDays, cfs, at);
       out.rivers.push({ ...g, cfs, at, ...st, ...(fr || {}), source: `https://waterdata.usgs.gov/monitoring-location/USGS-${g.id}/` });
       console.log(`river ${g.river}: ${cfs} cfs at ${at}, ${st.pct}th pct of ${st.days} days, ${st.trend}` + (fr ? `; fresh ${fr.fresh} (floor ${fr.floorCfs}, last at/above ${fr.lastHighAt || 'none in a year'})` : ''));
     } catch (e) {
