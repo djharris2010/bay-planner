@@ -834,7 +834,8 @@
     LAY.ramps = L.layerGroup().addTo(MAP);
     LAY.spots = L.layerGroup().addTo(MAP);
     LAY.cands = L.layerGroup().addTo(MAP);
-    LAY.heat = L.layerGroup().addTo(MAP); // vectors sit in the overlay pane, under every pin
+    MAP.createPane('heatPane'); MAP.getPane('heatPane').style.zIndex = 390; MAP.getPane('heatPane').style.opacity = 0.6; // one opacity for the pane, so merged halos read as one zone
+    LAY.heat = L.layerGroup().addTo(MAP);
     var menu = {}; Object.keys(BASES).forEach(function (k) { if (k !== 'aerial') menu[BASES[k].name] = base[BASES[k].name]; });
     var ctrl = L.control.layers(menu, { 'Heat zones': LAY.heat, 'Your spots': LAY.spots, 'Suggested spots': LAY.cands, 'Public ramps': LAY.ramps, 'NOAA stations': LAY.stations, 'Zone labels': LAY.zones }, { collapsed: true, position: 'topright' }).addTo(MAP);
     addReefs(ctrl);
@@ -889,45 +890,68 @@
     state.zone = zoneOf(c.lat, c.lng);
   }
 
-  /* Heat zones (DJ, Dec 7): every scored spot in view, binned into screen hexes; each hex takes its best spot's score
-   * for the picked species, day and window, so it is condition-driven, never "habitat = fish". Below the cutoff stays clear.
-   * Tap a hex for why it is hot today (the spot's own reasons). */
-  // Fixed cutoff (DJ, Dec 7): a hex shows only when its best spot is projected hot (score >= heatMin in config, start 70),
-  // so a slow day stays mostly clear. Color steps from the cutoff (teal) to 90+ (coral).
-  var HEAT_PX = 14, HEAT_HI = 90;
+  /* Heat zones (DJ, Dec 7): drawn from the hot spots themselves. Every spot scoring at least map.heatMin (DJ: start 70)
+   * for the picked species, day and window gets a halo sized by spot type; halos that touch merge into one zone, which
+   * takes its best spot's color. Condition-driven only, never "habitat = fish": a slow day leaves the map clear.
+   * Zoomed out (below PIN_ZOOM) the zones stand alone; zoomed in, the numbered pins and "fish this side" arrows show. */
+  var HEAT_HI = 90, PIN_ZOOM = 11, HALO_MIN_PX = 13;
+  var HALO_MI = { cut: 0.3, structure: 0.3, drain_mouth: 0.35, shell_edge: 0.5, flat_edge: 0.5, lee_pocket: 0.4 };
   function heatMin() { return (CONFIG.map && CONFIG.map.heatMin) || 70; }
   function heatColor(v) {
     var lo = heatMin(), t = Math.max(0, Math.min(1, (v - lo) / Math.max(5, HEAT_HI - lo)));
     var stops = [[42, 157, 143], [233, 196, 106], [231, 111, 81]], i = t < 0.5 ? 0 : 1, f = t < 0.5 ? t * 2 : (t - 0.5) * 2;
-    var c = stops[i].map(function (a, k) { return Math.round(a + (stops[i + 1][k] - a) * f); });
-    return 'rgb(' + c.join(',') + ')';
+    return 'rgb(' + stops[i].map(function (a, k) { return Math.round(a + (stops[i + 1][k] - a) * f); }).join(',') + ')';
   }
+  var DIRS = { N: 0, NNE: 22.5, NE: 45, ENE: 67.5, E: 90, ESE: 112.5, SE: 135, SSE: 157.5, S: 180, SSW: 202.5, SW: 225, WSW: 247.5, W: 270, WNW: 292.5, NW: 315, NNW: 337.5 };
+  // Which side to fish, only from data the score already uses (nothing new is guessed):
+  // 1) reef/grass patches scored on several sides: the side the score picked; 2) drain mouths on a falling tide: off the
+  // mouth on the bay side, where the drain flushes bait; 3) otherwise, wind 8 mph or more: the lee (downwind) side.
+  function fishSide(r) {
+    var at = SHOWN[r.spot.id] || r.spot, c = cond(r.spot.area) || {};
+    if (at.side && DIRS[at.side] != null && r.spot.stations && r.spot.stations.length > 1)
+      return { deg: DIRS[at.side], why: 'Fish the ' + at.side + ' side: it scores best of this patch\'s sides for this window' + (c.windMph != null ? ' (' + Math.round(c.windMph) + ' mph ' + P.dirName(c.windFromDeg) + ' wind, tide ' + c.tideStage + ')' : '') + '.' };
+    if (r.spot.type === 'drain_mouth' && c.tideStage === 'falling' && at.orientationDeg != null)
+      return { deg: at.orientationDeg, why: 'Set up off the mouth on the bay side (' + P.dirName(at.orientationDeg) + '): the falling tide pulls bait out of the drain.' };
+    if (c.windMph >= 8 && c.windFromDeg != null) {
+      var lee = (c.windFromDeg + 180) % 360;
+      return { deg: lee, why: 'Fish the ' + P.dirName(lee) + ' (lee) side, out of the ' + Math.round(c.windMph) + ' mph ' + P.dirName(c.windFromDeg) + ' wind.' };
+    }
+    return null;
+  }
+  var HOT = []; // hot results this render, for the pins and arrows
   function renderHeat(list) {
     if (!MAP || !LAY.heat) return;
-    LAY.heat.clearLayers();
+    LAY.heat.clearLayers(); HOT = [];
     if (!MAP.hasLayer(LAY.heat)) return;
-    var z = MAP.getZoom(), R = HEAT_PX, W = Math.sqrt(3) * R, cells = {};
-    list.forEach(function (r) {
-      var at = SHOWN[r.spot.id] || r.spot, p = MAP.project([at.lat, at.lng], z);
-      var q = (p.x * Math.sqrt(3) / 3 - p.y / 3) / R, rr = p.y * 2 / 3 / R;
-      var x = q, zz = rr, y = -x - zz, rx = Math.round(x), ry = Math.round(y), rz = Math.round(zz);
-      var dx = Math.abs(rx - x), dy = Math.abs(ry - y), dz = Math.abs(rz - zz);
-      if (dx > dy && dx > dz) rx = -ry - rz; else if (dy > dz) ry = -rx - rz; else rz = -rx - ry;
-      var k = rx + ',' + rz;
-      var c = cells[k] || (cells[k] = { best: r, n: 0 });
-      c.n++; if (r.score > c.best.score) c.best = r;
-    });
     var lo = heatMin();
-    Object.keys(cells).forEach(function (k) {
-      var c = cells[k], best = c.best, v = Math.round(best.score); if (v < lo) return;
-      var kk = k.split(',').map(Number), cx = W * (kk[0] + kk[1] / 2), cy = 1.5 * R * kk[1];
-      var pts = []; for (var i = 0; i < 6; i++) { var a = Math.PI / 180 * (60 * i - 30); pts.push(MAP.unproject([cx + R * Math.cos(a), cy + R * Math.sin(a)], z)); }
-      var why = best.why.filter(function (w) { return !w.neg; }).slice(0, 3).map(function (w) { return '<li>' + esc(w.t) + '</li>'; }).join('');
-      L.polygon(pts, { stroke: true, color: heatColor(v), weight: 1, opacity: 0.9, fillColor: heatColor(v), fillOpacity: 0.25 + 0.35 * Math.max(0, Math.min(1, (v - lo) / Math.max(5, HEAT_HI - lo))), className: 'heathex' })
-        .bindTooltip(v + ' &middot; ' + esc(best.spot.name.split(',')[0]), { direction: 'top', sticky: true })
-        .bindPopup('<b>' + v + '</b> ' + esc(P.SPECIES[best.species || cfg.species].label.toLowerCase()) + ' &middot; ' + esc(best.spot.name.split(',')[0]) +
-          (c.n > 1 ? ' <span class="meta">(best of ' + c.n + ' spots here)</span>' : '') + '<br><b>Why it is hot ' + esc(dayDate(state.day).label) + ' ' + WIN_LABEL[state.win] + ':</b><ul class="heatwhy">' + why + '</ul>', { autoPan: false }) // a pan re-renders the map, which would close the popup
-        .addTo(LAY.heat);
+    HOT = list.filter(function (r) { return r.score >= lo; });
+    // Merge touching halos (union-find on halo overlap).
+    var n = HOT.length, par = HOT.map(function (_, i) { return i; });
+    function find(i) { while (par[i] !== i) i = par[i] = par[par[i]]; return i; }
+    // Halo radius in screen pixels: the type's size in miles, but never under HALO_MIN_PX so zones stay visible zoomed out.
+    var zm = MAP.getZoom(), mPerPx = 40075016.686 * Math.cos(MAP.getCenter().lat * Math.PI / 180) / Math.pow(2, zm + 8);
+    var at = HOT.map(function (r) { return SHOWN[r.spot.id] || r.spot; }), pt = at.map(function (a) { return MAP.project([a.lat, a.lng], zm); });
+    var rad = HOT.map(function (r) { return Math.max(HALO_MIN_PX, (HALO_MI[r.spot.type] || 0.35) * 1609.34 / mPerPx); });
+    for (var i = 0; i < n; i++) for (var j = i + 1; j < n; j++) if (pt[i].distanceTo(pt[j]) < rad[i] + rad[j]) par[find(i)] = find(j);
+    var zones = {};
+    HOT.forEach(function (r, i) { var k = find(i), z = zones[k] || (zones[k] = { best: r, members: [] }); z.members.push(i); if (r.score > z.best.score) z.best = r; });
+    Object.keys(zones).forEach(function (k) {
+      var z = zones[k], best = z.best, v = Math.round(best.score), col = heatColor(v), side = fishSide(best);
+      var why = best.why.filter(function (w) { return !w.neg; }).slice(0, 2).map(function (w) { return '<li>' + esc(w.t) + '</li>'; }).join('');
+      var pop = '<b>' + v + '</b> ' + esc(P.SPECIES[best.species || cfg.species].label.toLowerCase()) + ' &middot; ' + esc(best.spot.name.split(',')[0]) +
+        (z.members.length > 1 ? ' <span class="meta">(best of ' + z.members.length + ' hot spots in this zone)</span>' : '') +
+        '<br><b>Why it is hot ' + esc(dayDate(state.day).label) + ' ' + WIN_LABEL[state.win] + ':</b><ul class="heatwhy">' + (side ? '<li><b>' + esc(side.why) + '</b></li>' : '') + why + '</ul>';
+      z.members.forEach(function (i) {
+        L.circleMarker([at[i].lat, at[i].lng], { radius: rad[i], pane: 'heatPane', stroke: false, fillColor: col, fillOpacity: 1, interactive: true })
+          .bindPopup(pop, { autoPan: false }).bindTooltip(v + ' &middot; ' + esc(best.spot.name.split(',')[0]), { sticky: true }).addTo(LAY.heat);
+      });
+    });
+    // "Fish this side" arrows next to each hot spot, only when zoomed in.
+    if (MAP.getZoom() >= PIN_ZOOM) HOT.forEach(function (r, i) {
+      var sd = fishSide(r); if (!sd) return;
+      // A small chevron in the zone's color, 24 px out from the pin toward the side to fish (not a ramp-style triangle).
+      var svg = '<svg width="16" height="16" viewBox="-8 -8 16 16" style="transform:rotate(' + sd.deg + 'deg) translateY(-24px)"><path d="M-6 3 L0 -4 L6 3" fill="none" stroke="#0b171c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M-6 3 L0 -4 L6 3" fill="none" stroke="' + heatColor(r.score) + '" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      L.marker([at[i].lat, at[i].lng], { icon: L.divIcon({ className: 'sidearrow', html: svg, iconSize: [16, 16], iconAnchor: [8, 8] }), interactive: false, keyboard: false, zIndexOffset: -50 }).addTo(LAY.heat);
     });
   }
 
@@ -942,6 +966,8 @@
       var rk = rank[s.id], sp = rk ? rk.r.species : (cfg.species === 'both' ? ORDER[0] : cfg.species);
       // Suggestions: only the top TOP_N for this species, day and window are drawn (plus the one you opened).
       if (s.source === 'candidate' && s.id !== state.spot && (!rk || rk.i > TOP_N)) return;
+      // Zoomed out with heat zones on, the zones stand alone; numbered suggestion pins appear from PIN_ZOOM in (DJ, Dec 7).
+      if (s.source === 'candidate' && s.id !== state.spot && MAP.hasLayer(LAY.heat) && MAP.getZoom() < PIN_ZOOM) return;
       var isSel = s.id === state.spot;
       var html = '<span class="pin ' + sp + (s.source === 'candidate' ? ' cand' : '') + (rk && rk.i <= 3 ? ' top' : '') + (isSel ? ' sel' : '')+ '">' + (rk ? rk.i : '') + '</span>';
       var at = SHOWN[s.id] || s;
