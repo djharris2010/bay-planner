@@ -28,6 +28,12 @@ try {
     await p.click(`[data-sp="${sp}"]`); await p.waitForTimeout(500);
     out[sp] = { cards: await p.locator('#spots .spot').count(), pins: await p.locator('.spotpin').count(), curveBars: await p.locator('#curve .cb').count(), curve: (await p.locator('#curve .tl-best').textContent().catch(() => '')) || '', dayScores: await p.locator('#days .dscore').count(), curveScores: await p.evaluate(() => [...document.querySelectorAll('#curve .cb')].map((e) => ((e.querySelector('title') || {}).textContent || '').match(/score (\d+)/)?.[1] || null).join(' ')) };
   }
+  // Night 20-06 tab (DJ, Dec 8): trout ranked and the night card drawn.
+  const nightBtn = p.locator('#win [data-w="night"]');
+  if (await nightBtn.isVisible().catch(() => false)) {
+    await p.click('[data-sp="trout"]'); await nightBtn.click(); await p.waitForTimeout(500);
+    out.night = { cards: await p.locator('#spots .spot').count(), curveBars: await p.locator('#curve .cb').count(), conf: await p.locator('#curve .tl-conf').count() };
+  }
   // Zoom out to the whole region so every zone's suggestions are in view.
   await p.evaluate(() => { const m = window.__bpMap; if (m) m.setZoom(8); });
   await p.waitForTimeout(800);
@@ -58,7 +64,9 @@ const fails = [];
 if (errors.length) fails.push('errors');
 if (!(out.tiles >= 4)) fails.push('no map tiles');
 if (!out.trout || !(out.trout.cards + out.redfish.cards > 0)) fails.push('no ranked spots');
-if (out.trout && out.trout.cards > 0 && !(out.trout.curveBars >= 10)) fails.push('no bite curve');
+// Today's chart starts 4 h before now (DJ, Dec 8), so late in the day it can hold as few as 5 hourly bars.
+if (out.trout && out.trout.cards > 0 && !(out.trout.curveBars >= 5)) fails.push('no bite curve');
+if (out.night && out.night.cards > 0 && !(out.night.curveBars >= 5 && out.night.conf === 1)) fails.push('night card not drawn');
 if (out.trout && out.trout.cards > 0 && !(out.trout.dayScores >= 3)) fails.push('no day scores');
 if (!(out.flounderRegion > 0) && !(out.flounder && out.flounder.cards > 0)) fails.push('no flounder spots');
 if (wantSw && !out.sw) fails.push('no service worker');
