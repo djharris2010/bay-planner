@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { applySpotDrops } from '../collector/lib.mjs';
+import { applySpotDrops, applySpotPins } from '../collector/lib.mjs';
 
 const cfg = JSON.parse(readFileSync(new URL('../site/config.json', import.meta.url), 'utf8'));
 
@@ -17,11 +17,12 @@ test('spotDrops: drops by id, and a nudged pin of the same kind within nearFt', 
   assert.deepEqual(doc.candidates.map((c) => c.id), ['cand-drain-29_0191--95_2192', 'cand-narrows-29_0300--95_2192']);
 });
 
-test('spotDrops: config list (15 narrows Dec 8, then 34 drains and channel edges), each unique with a reason', () => {
+test('spotDrops: config list (15 narrows, 34 drains and channel edges, then 45 from the coast sweep), each unique with a reason', () => {
   const s = cfg.spotDrops.spots;
-  assert.equal(s.length, 49);
-  assert.equal(new Set(s.map((x) => x.id)).size, 49);
-  for (const x of s) { assert.match(x.id, /^cand-(narrows|drain|channel)-/); assert.ok(x.why && isFinite(x.lat) && isFinite(x.lng)); }
+  assert.equal(s.length, 94);
+  assert.equal(new Set(s.map((x) => x.id)).size, 94);
+  for (const x of s) { assert.match(x.id, /^cand-(narrows|drain|channel|pass)-/); assert.ok(x.why && isFinite(x.lat) && isFinite(x.lng)); }
+  assert.deepEqual(s.filter((x) => /^cand-pass-/.test(x.id)).map((x) => x.id), ['cand-pass-28_7290--95_6929'], 'only Brown Cedar Cut (sanded shut)');
   assert.equal(s.filter((x) => /^cand-narrows-/.test(x.id)).length, 15);
 });
 
@@ -31,10 +32,31 @@ test('spotDrops: on the snapshot, every listed spot still there is dropped and n
   const n = snap.candidates.length, d = applySpotDrops(snap, cfg.spotDrops);
   assert.ok(d.length >= present);
   assert.equal(snap.candidates.length, n - d.length);
-  for (const id of d) assert.match(id, /^cand-(narrows|drain|channel)-/);
+  for (const id of d) assert.match(id, /^cand-(narrows|drain|channel|pass)-/);
 });
 
 test('spotDrops: no list or empty doc is a no-op', () => {
   assert.deepEqual(applySpotDrops({ candidates: [{ id: 'cand-narrows-1--1', lat: 1, lng: 1 }] }, null), []);
   assert.deepEqual(applySpotDrops(null, cfg.spotDrops), []);
+});
+
+test('spotPins: moves the nearest spot of that kind to the photo-checked point, once; other kinds and far spots stay', () => {
+  const doc = { candidates: [
+    { id: 'cand-pass-29_0848--95_1191', lat: 29.08483, lng: -95.11913, basis: 'San Luis Pass' },
+    { id: 'cand-drain-29_0848--95_1191', lat: 29.08483, lng: -95.11913 },
+    { id: 'cand-pass-29_0701--95_1443', lat: 29.0701, lng: -95.1443 },
+  ] };
+  const pins = { nearFt: 600, spots: [{ kind: 'pass', near: [29.08483, -95.11913], to: [29.08131, -95.12027], why: 'test' }] };
+  assert.deepEqual(applySpotPins(doc, pins), ['cand-pass-29_0848--95_1191']);
+  assert.deepEqual([doc.candidates[0].lat, doc.candidates[0].lng], [29.08131, -95.12027]);
+  assert.deepEqual([doc.candidates[1].lat, doc.candidates[2].lat], [29.08483, 29.0701]);
+  applySpotPins(doc, pins); // already moved: matched at `to`, basis noted once
+  assert.equal((doc.candidates[0].basis.match(/pin moved by hand/g) || []).length, 1);
+  assert.deepEqual(applySpotPins(doc, null), []);
+});
+
+test('spotPins: config moves San Luis Pass and Cedar Bayou, each with a reason', () => {
+  const s = cfg.spotPins.spots;
+  assert.deepEqual(s.map((x) => x.name), ['San Luis Pass', 'Cedar Bayou']);
+  for (const x of s) { assert.equal(x.kind, 'pass'); assert.ok(x.why && x.near.length === 2 && x.to.length === 2); }
 });

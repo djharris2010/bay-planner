@@ -758,3 +758,29 @@ export function applySpotDrops(doc, drops) {
   });
   return out;
 }
+
+// Hand pin moves after a photo check (config.spotPins, DJ Dec 8): the spot of `kind` nearest to `near` (or already at
+// `to`) within nearFt gets its pin set to `to`. Applied at the region merge after spotDrops, so no rebuild is needed and a
+// rebuild that nudges the finder's pin still matches. The id stays, so thumbs and logs keep pointing at the spot.
+// Returns the ids moved.
+export function applySpotPins(doc, pins) {
+  const list = (pins && pins.spots) || [], nearFt = (pins && pins.nearFt) || 600, out = [];
+  if (!doc || !Array.isArray(doc.candidates) || !list.length) return out;
+  const kind = (id) => (String(id).match(/^cand-([a-z]+)-/) || [])[1] || null;
+  const ft = (a, b) => { const dy = (a[0] - b[0]) * 364000, dx = (a[1] - b[1]) * 364000 * Math.cos((a[0] * Math.PI) / 180); return Math.hypot(dx, dy); };
+  for (const p of list) {
+    let best = null, bd = Infinity;
+    for (const c of doc.candidates) {
+      if (kind(c.id) !== p.kind || !isFinite(c.lat)) continue;
+      const d = Math.min(ft([c.lat, c.lng], p.near), ft([c.lat, c.lng], p.to));
+      if (d <= nearFt && d < bd) { bd = d; best = c; }
+    }
+    if (!best) continue;
+    if (best.lat !== p.to[0] || best.lng !== p.to[1]) {
+      best.lat = p.to[0]; best.lng = p.to[1];
+      if (best.basis && !/pin moved by hand/.test(best.basis)) best.basis += `; pin moved by hand after a photo check (${p.why})`;
+    }
+    out.push(best.id);
+  }
+  return out;
+}
