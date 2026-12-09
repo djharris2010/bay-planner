@@ -25,7 +25,8 @@ const series = async (id, product) => {
 };
 const dayMean = (h, date) => { const v = []; for (let k = 0; k < 24; k++) { const x = h[`${date} ${String(k).padStart(2, '0')}:00`]; if (x != null) v.push(x); } return v.length >= 18 ? v.reduce((s, x) => s + x, 0) / v.length : null; };
 const addDays = (d, n) => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
-const LEADS = 7, DAMPS = [0, 0.1, 0.2, 0.3, 0.4, 0.5];
+const LEADS = 7, DAMPS = [0, 0.1, 0.2, 0.3, 0.4, 0.5], STARTS = ['06', '12', '16'];
+const sameHr = {}; for (const sh of STARTS) for (const ro of ['all', 'noRollover']) sameHr[sh + '|' + ro] = Array.from({ length: LEADS }, () => []);
 const err = {}; DAMPS.forEach((d) => { err[d] = Array.from({ length: LEADS }, () => []); });
 const perGauge = {}, worst = [];
 for (const [id, name] of Object.entries(GAUGES)) {
@@ -37,6 +38,12 @@ for (const [id, name] of Object.entries(GAUGES)) {
     const hourly = []; let ok = true;
     for (let k = 0; k < LEADS; k++) { const dd = addDays(d0, k); for (let hh = 0; hh < 24; hh++) { const x = A[`${dd} ${String(hh).padStart(2, '0')}:00`]; hourly.push({ airF: x ?? null }); } if (dayMean(A, dd) == null) ok = false; }
     if (!ok) continue;
+    // Fable fix (a): truth at the same clock hour on day k, for 06/12/16 starts, damp 0.3
+    for (const sh of STARTS) {
+      const ws = W[`${d0} ${sh}:00`]; if (ws == null) continue;
+      const p = projectWater(ws, hourly, LEADS, 0.3);
+      for (let k = 1; k < LEADS; k++) { const o = W[`${addDays(d0, k)} ${sh}:00`]; if (o == null) continue; sameHr[sh + '|all'][k].push(p[k] - o); if (id !== '8770971') sameHr[sh + '|noRollover'][k].push(p[k] - o); }
+    }
     for (const damp of DAMPS) {
       const p = projectWater(w0, hourly, LEADS, damp);
       for (let k = 1; k < LEADS; k++) {
@@ -48,7 +55,7 @@ for (const [id, name] of Object.entries(GAUGES)) {
   }
 }
 const st = (a) => a.length ? { n: a.length, bias: +(a.reduce((s, x) => s + x, 0) / a.length).toFixed(2), mae: +(a.reduce((s, x) => s + Math.abs(x), 0) / a.length).toFixed(2), p90: +a.map(Math.abs).sort((x, y) => x - y)[Math.floor(a.length * 0.9)].toFixed(1), over3: +(a.filter((x) => Math.abs(x) >= 3).length / a.length * 100).toFixed(0) } : null;
-const res = { damps: Object.fromEntries(DAMPS.map((d) => [d, err[d].map(st)])), perGauge: Object.fromEntries(Object.entries(perGauge).map(([k, v]) => [k, { name: v.name, waterH: v.waterH, airH: v.airH, lead: v.e.map(st) }])), worstCount: worst.length, worst: worst.slice(0, 60) };
+const res = { sameHour: Object.fromEntries(Object.entries(sameHr).map(([k, v]) => [k, v.map(st)])), damps: Object.fromEntries(DAMPS.map((d) => [d, err[d].map(st)])), perGauge: Object.fromEntries(Object.entries(perGauge).map(([k, v]) => [k, { name: v.name, waterH: v.waterH, airH: v.airH, lead: v.e.map(st) }])), worstCount: worst.length, worst: worst.slice(0, 60) };
 // TWDB coastal station list
 const tw = await get('https://waterdatafortexas.org/coastal/api/stations');
 res.twdb = (tw || []).filter((s) => s.coordinates && s.coordinates[1] > 27.9 && s.coordinates[1] < 30.2 && s.coordinates[0] > -97.3 && s.coordinates[0] < -93.5 && (!s.stationstatus || s.stationstatus.name !== 'retired'))
@@ -57,6 +64,8 @@ await writeFile(new URL('proj.json', OUT), JSON.stringify(res, null, 1));
 const md = ['# Projected water temp: error by lead (backtest)', '', 'Method error only: measured air stands in for the NWS forecast. Error = projected minus measured daily mean water, F. Cold months Nov-Mar 2023-26 + Nov-Dec 2026.', '',
   '| Lead (days) | ' + DAMPS.map((d) => `damp ${d} MAE / bias / p90 / % off 3F+`).join(' | ') + ' |', '|---|' + DAMPS.map(() => '---').join('|') + '|'];
 for (let k = 1; k < LEADS; k++) md.push(`| ${k} | ` + DAMPS.map((d) => { const s = res.damps[d][k]; return s ? `${s.mae} / ${s.bias} / ${s.p90} / ${s.over3}% (n ${s.n})` : ''; }).join(' | ') + ' |');
+md.push('', '## Same-hour truth (Fable fix a), damp 0.3: MAE / bias / % off 3F+', '', '| Lead | ' + Object.keys(res.sameHour).join(' | ') + ' |', '|---|' + Object.keys(res.sameHour).map(() => '---').join('|') + '|');
+for (let k = 1; k < LEADS; k++) md.push(`| ${k} | ` + Object.values(res.sameHour).map((a) => a[k] ? `${a[k].mae} / ${a[k].bias} / ${a[k].over3}%` : '').join(' | ') + ' |');
 md.push('', '## Per gauge, damp 0.3 (live setting), MAE by lead 1-6', '', '| Gauge | water h | air h | ' + [1, 2, 3, 4, 5, 6].map((k) => 'L' + k).join(' | ') + ' |', '|---|---|---|' + '---|'.repeat(6));
 for (const g of Object.values(res.perGauge)) md.push(`| ${g.name} | ${g.waterH} | ${g.airH} | ` + [1, 2, 3, 4, 5, 6].map((k) => g.lead[k] ? g.lead[k].mae : '').join(' | ') + ' |');
 md.push('', `Misses of 6 F or more at damp 0.3: ${worst.length}`, '', '## TWDB coastal stations not retired, in box', '', ...res.twdb.map((s) => `- ${s.code} ${s.desc} (${s.agency}, ${s.status}) ${s.bay} last ${s.max}`));
