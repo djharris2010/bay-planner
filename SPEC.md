@@ -264,7 +264,7 @@ DJ asked for days with high water movement to stand out in the day strip, since 
 - **Wind override:** if six or more hours that day have a northerly wind (290°-70°) of 15 mph or more, the card adds "North wind may drain the flats". That is a rule of thumb, not a measured offset.
 
 ### Spot plans
-The bait part is built as the spot card's one "Throw" line (see Settled rules, Score and species; Dec 9). No source tags on the page (no fixed text rule). Backup lure, tide timing and reassess cue are not built. The lure cheat sheet ([01 Fishing - Redfish and trout lure cheat sheet](https://claude.ai/artifact/RbNy8aDP2CPNGT7BRVCWGh)) is the starting rule set. Each plan ends with a **regulations line** per species (season, bag, size), and a closed fishery is never ranked as a harvest target.
+The bait part is built as the spot card's one "Throw" line (see Settled rules, Score and species; Dec 9). No source tags on the page (no fixed text rule). Backup lure, tide timing and reassess cue are not built. The bait rules come from the TPWD weekly report tables (coast-data/tpwd-lures-tables.md), not the older lure cheat sheet. Each plan ends with a **regulations line** per species (season, bag, size), and a closed fishery is never ranked as a harvest target.
 
 ### Boat wind status
 Wind only, information only (not scored). Set by DJ Dec 5: sustained wind, not gusts, judged on the average hourly NWS wind from 06:00 to 17:00.
