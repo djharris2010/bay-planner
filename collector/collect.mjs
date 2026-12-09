@@ -13,7 +13,7 @@ const P = createRequire(import.meta.url)('../site/js/engine.js');
 import {
   flowStats, currentEvents, dailyMeans, flounderRunStart,
   localDate, localMidnightMs, nearestStations, milesBetween, nwsToHourly, coopsHilo, projectWater, round1, round2, parseRamps,
-  waterLevelOffset, pressureToHourly, openMeteoRows, pickSpotGauges, crossesLand, salinity24h, frontLines, applyTideOffset, localStampToH, localStampAgeH
+  waterLevelOffset, pressureToHourly, openMeteoRows, pickSpotGauges, crossesLand, salinity24h, frontLines, applyTideOffset, localStampToH, localStampAgeH, waterTempTryIds
 } from './lib.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -194,10 +194,8 @@ async function main() {
       a.tides = [];
     }
 
-    // Water temperature: pinned station, else nearest gauges that answer with a reading.
-    const tryIds = area.waterTempStation
-      ? [String(area.waterTempStation)]
-      : a.nearbyStations.filter((s) => s.waterTempListed || s.waterLevel).slice(0, 6).map((s) => s.id);
+    // Water temperature: pinned gauge(s) first, then the nearest gauges that answer (waterTempTryIds).
+    const { ids: tryIds, pinned: wtPinned } = waterTempTryIds(area, a.nearbyStations);
     // A stuck gauge keeps answering with its last reading (DJ, Dec 8): one older than config waterTemp.maxAgeH
     // (12 h) is skipped like a gauge with no reading, so the next gauge is tried and, with none, the zone has no
     // live water temperature this run.
@@ -209,7 +207,7 @@ async function main() {
         const ageH = localStampAgeH(r.t, Date.now(), config.timeZone || 'America/Chicago');
         if (ageH == null || ageH > wtMaxAgeH) { a.problems.push(`Water temperature: gauge ${id} reading from ${r.t} is ${ageH == null ? 'undated' : Math.round(ageH) + ' h old'}, ignored`); continue; }
         const meta = a.nearbyStations.find((s) => s.id === id) || {};
-        water = { ...r, station: id, stationName: meta.name || null, miles: meta.miles ?? null, pinned: !!area.waterTempStation };
+        water = { ...r, station: id, stationName: meta.name || null, miles: meta.miles ?? null, pinned: wtPinned.includes(id) };
         break;
       } catch { /* try the next gauge */ }
     }
