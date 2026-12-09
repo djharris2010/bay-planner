@@ -103,3 +103,16 @@ for var in ('wl7', 'off7'):
                 s = compare(dd[qq == 0], dd[qq == 2], f'{sp}_{term}', higher)
                 out.append(f"| {sp} {term} {'higher' if higher else 'lower'} in low water | {s['na']} | {s['nb']} | {s['pa']} | {s['pb']} | {s['ratio']} | {s['p']} | {s['drop_top']} | {s['capped']} | {s['verdict']} |")
 open(f'{HERE}/out/wl-test.md', 'a').write('\n'.join(out) + '\n'); print('\n'.join(out))
+# Season AND era controlled: level anomaly vs that region's mean for the calendar month (all years), thirds within region x year.
+df['wl7a'] = df.wl7 - df.groupby(['region', 'month']).wl7.transform('mean')
+out = ['', '## Season + era controlled: monthly level anomaly, thirds within region x year', '', hdr]
+for reg in ['galveston', 'matagorda', 'sabine']:
+    d = df[(df.region == reg) & df.wl7a.notna()].copy()
+    q = d.groupby('year').wl7a.transform(lambda x: pd.qcut(x.rank(method='first'), 3, labels=False) if len(x) >= 6 else pd.Series(1, index=x.index))
+    out.append(f'| {reg}, wl7 anomaly | | | | | | | | | |')
+    for sp in ['trout', 'redfish']:
+        dd = d[d[f'has_{sp}']]; qq = q[dd.index]
+        for term, higher in (('ANYLOC', True), ('DEEP', True), ('DRAINONLY', True), ('MARSHLAKE', False), ('SHELL', True), ('FLAT', False)):
+            s = compare(dd[qq == 0], dd[qq == 2], f'{sp}_{term}', higher)
+            out.append(f"| {sp} {term} {'higher' if higher else 'lower'} in low water | {s['na']} | {s['nb']} | {s['pa']} | {s['pb']} | {s['ratio']} | {s['p']} | {s['drop_top']} | {s['capped']} | {s['verdict']} |")
+open(f'{HERE}/out/wl-test.md', 'a').write('\n'.join(out) + '\n'); print('\n'.join(out))
