@@ -585,7 +585,9 @@ export function linesNear(lines, lat, lng, mi = 0.25, maxParts = 3, maxPts = 30)
 // sees `fetchMi` (0.5 mi) or more of water in at least `dirs` (4) of 16 directions, or sits in a tidal back lake
 // (`isBay`, optional). The search walks out from the pin through the water in ~100 ft steps (so it follows a bend in a
 // narrow bayou), breadth first, up to `mi` of travel. Returns the travel in miles to the nearest bay point, or null.
-export function openBayWithin(lat, lng, lines, { mi = 1, fetchMi = 0.5, dirs = 4, step = 0.02, isBay = null, maxNodes = 12000 } = {}) {
+// isWater (optional, DJ Dec 8): a point only counts as open bay when isWater says it is on mapped water; running out of
+// search budget is a fail.
+export function openBayWithin(lat, lng, lines, { mi = 1, fetchMi = 0.5, dirs = 4, step = 0.02, isBay = null, isWater = null, maxNodes = 12000 } = {}) {
   const kx = 69.17 * Math.cos((lat * Math.PI) / 180), ky = 69.05, R = mi + fetchMi + 0.1, segs = [];
   for (const l of lines || []) for (let i = 0; i < l.length - 1; i++) {
     const ax = (l[i][1] - lng) * kx, ay = (l[i][0] - lat) * ky, bx = (l[i + 1][1] - lng) * kx, by = (l[i + 1][0] - lat) * ky;
@@ -623,7 +625,9 @@ export function openBayWithin(lat, lng, lines, { mi = 1, fetchMi = 0.5, dirs = 4
       nodes++;
       if (isBay && isBay(lat + y / ky, lng + x / kx)) return Math.round(d * 100) / 100;
       const f = DIRS.map(([dx, dy]) => ray(x, y, dx, dy, fetchMi));
-      if (f.filter((v) => v >= fetchMi - 1e-9).length >= dirs) return Math.round(d * 100) / 100;
+      // DJ, Dec 8 (math fix 1): open fetch only counts as bay on mapped water (isWater, the coastline's water side).
+      // Without it, a point far from any shoreline line saw open "fetch" over land and passed at once.
+      if (f.filter((v) => v >= fetchMi - 1e-9).length >= dirs && (!isWater || isWater(lat + y / ky, lng + x / kx))) return Math.round(d * 100) / 100;
       for (let k = 0; k < 16; k++) {
         const st = Math.min(step, f[k] - 0.004);
         if (st < step * 0.5 || d + st > mi + 1e-9) continue;
@@ -633,8 +637,8 @@ export function openBayWithin(lat, lng, lines, { mi = 1, fetchMi = 0.5, dirs = 4
     }
     frontier = next;
   }
-  // Ran out of search budget with water still to walk: unknown, so keep the spot (never drop on a budget limit).
-  return frontier.length ? mi : null;
+  // Ran out of search budget (DJ, Dec 8, math fix 1): no bay was found, so the spot fails. It used to be kept.
+  return null;
 }
 
 /* ---------- Tide gauge per spot (DJ, Dec 8) ----------

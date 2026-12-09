@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell, regionConfig, dropGuard, spotRegion, shapeNear, linesNear, clockwiseRing, openBayWithin } from './lib.mjs';
 import { overpass, fallbacks } from './overpass.mjs';
-import { buildWaterIndex, fixPin, checkPoint, channelLip, passEdge, inLake, findNarrows, flowOut, BANK_FT, MAX_MOVE_FT } from './water.mjs';
+import { buildWaterIndex, fixPin, checkPoint, channelLip, passEdge, inLake, findNarrows, flowOut, mappedWater, BANK_FT, MAX_MOVE_FT } from './water.mjs';
 import { DEM_SOURCE, BLUETOPO_SOURCE, ringPoints, depthsFromRing, datumStations, nearestDatum, sampleNavd, bluetopoSample, surveyLabel } from './dem.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -299,7 +299,7 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
         // It replaces the old 0.3 mi test for unnamed drains and wins over "named drains are always kept".
         // Unnamed ones that fail are skipped here so they do not use up a grid cell's slots; named ones are tested and
         // reported in the drop list where the spots are thinned.
-        if (!m.name && openBayWithin(lat, lng, shore, { ...OPEN_BAY, isBay: WATER ? (la, ln) => inLake(WATER, la, ln) : null }) == null) continue;
+        if (!m.name && openBayWithin(lat, lng, shore, { ...OPEN_BAY, isBay: WATER ? (la, ln) => inLake(WATER, la, ln) : null, isWater: mappedWater(WATER) }) == null) continue;
         perZone[cellOf(m.lat, m.lng)] = (perZone[cellOf(m.lat, m.lng)] || 0) + 1; kept.push(m);
         const d = enc.length ? await depthAt(enc, lat, lng) : null, b = bottomFor(lat, lng);
         // Heat-zone shape (DJ, Dec 7): the last 0.3 mi of the bayou or creek, plus the banks right at its mouth.
@@ -421,6 +421,23 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
 // it says per cell whether the depth was measured or interpolated between soundings, and from which survey and year.
 // BlueTopo cells that are only NOAA's generalized fill (no survey behind them) fall back to NCEI CUDEM. Chart bands
 // stay in the basis for comparison, and the run logs how often the depth falls inside the charted band (within 1 ft).
+// DJ, Dec 8 (finder math fixes 1 + 2): the water check and the depth check can slide a pin up to MAX_MOVE_FT, after the
+// open-bay and Gulf tests ran at the first pin. Run them again where the pin ended up: drains and narrows need bay water
+// within OPEN_BAY.mi on mapped water; drains, narrows and channel edges must not be in the Gulf surf (the East Matagorda
+// ICW pin was moved onto the beach). Channel edges skip the open-bay test: the ICW land cuts and Moses Lake channel are
+// real, fished water more than 1 mi from open bay (photo check).
+function finalBayCheck(out, shore, problems) {
+  if (!shore) return out;
+  const isBay = WATER ? (la, ln) => inLake(WATER, la, ln) : null, isWater = mappedWater(WATER);
+  return out.filter((c) => {
+    const kind = (String(c.id).match(/^cand-([a-z]+)-/) || [])[1];
+    if (kind !== 'drain' && kind !== 'narrows' && kind !== 'channel') return true;
+    if (inGulf(P.fetchByDir(c.lat, c.lng, shore, 15))) { problems.push(`Dropped ${c.name}: in the Gulf surf after the pin moved`); return false; }
+    if (kind !== 'channel' && openBayWithin(c.lat, c.lng, shore, { ...OPEN_BAY, isBay, isWater }) == null) { problems.push(`Dropped ${c.name}: no bay water within ${OPEN_BAY.mi} mi after the pin moved`); return false; }
+    return true;
+  });
+}
+
 async function applyDem(out, cfg, problems, sources) {
   let stations = [];
   try { stations = await datumStations(getJson, cfg.region.bounds); } catch (e) { problems.push(`Tide datums: ${e.message}`); return null; }
@@ -670,7 +687,7 @@ async function main() {
     if (c.kind !== 'pass' && !thinBySpacing(out, c, SPACING_MI * 0.5)) continue;
     // DJ, Dec 8 (5b): drains and cuts count only with open bay water within about 1 mi by water; ones far up a bayou
     // or deep in back marsh were outranking the bay on windy days.
-    if ((c.kind === 'drain' || c.kind === 'narrows') && shore && openBayWithin(c.lat, c.lng, shore, { ...OPEN_BAY, isBay: WATER ? (la, ln) => inLake(WATER, la, ln) : null }) == null) {
+    if ((c.kind === 'drain' || c.kind === 'narrows') && shore && openBayWithin(c.lat, c.lng, shore, { ...OPEN_BAY, isBay: WATER ? (la, ln) => inLake(WATER, la, ln) : null, isWater: mappedWater(WATER) }) == null) {
       problems.push(`Dropped ${c.label}, ${placeName(c.lat, c.lng, ramps, zoneName[c.area])}: no bay water within ${OPEN_BAY.mi} mi`);
       continue;
     }
@@ -705,6 +722,7 @@ async function main() {
   // CI only: the outlines, so a cloud session (which can't reach TPWD) can mock up the heat zones from the log.
   if (process.env.CI) console.log('SHAPES_JSON ' + JSON.stringify(Object.fromEntries(out.filter((c) => c.shape).map((c) => [c.id, c.stations && c.stations.length > 1 ? { ...c.shape, st: c.stations.map((t) => t.shape || null) } : c.shape]))));
   const demStats = await applyDem(out, cfg, problems, sources);
+  out = finalBayCheck(out, shore, problems);
   if (demStats) console.log(`depth: ${demStats.points} points; BlueTopo ${demStats.bluetopo} (${demStats.measured} measured, ${demStats.interpolated} interpolated), CUDEM ${demStats.dem}; inside the charted band (+-1 ft) at ${demStats.agree} of ${demStats.compared} compared`);
 
   const doc = {

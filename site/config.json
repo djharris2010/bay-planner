@@ -740,7 +740,7 @@
     ]
   },
   "finderFilters": {
-    "_readme": "Spot finder filters (DJ, Dec 7). Channel edges: pins go on the lip ~30 ft outside the dredged cut; cuts narrower than minCutWidthFt are skipped (DJ: 100 ft); industrial channels are dropped by name pattern, and the Houston Ship Channel above Morgans Point (north of aboveLat and west of westOfLng) is dropped. Drains and narrows: kept only with open bay water (0.5 mi fetch in 4 of 16 directions; tidal back lakes count) within 1 mi by water (DJ, Dec 8; collector/candidates.mjs OPEN_BAY). Passes: pin is passEdgeFt off the nearer bank toward the pass center. Offsets and the Morgans Point box are judgment calls.",
+    "_readme": "Spot finder filters (DJ, Dec 7). Channel edges: pins go on the lip ~30 ft outside the dredged cut; cuts narrower than minCutWidthFt are skipped (DJ: 100 ft); industrial channels are dropped by name pattern, and the Houston Ship Channel above Morgans Point (north of aboveLat and west of westOfLng) is dropped. Drains and narrows: kept only with open bay water (0.5 mi fetch in 4 of 16 directions, at a point on mapped water: coastline water side, a tidal back lake or a bay-sized water area) within 1 mi by water; a walk that runs out of steps fails (DJ, Dec 8; collector/candidates.mjs OPEN_BAY). The open-bay and Gulf tests run again after the water and depth checks move a pin; channel edges get the Gulf test only. Passes: pin is passEdgeFt off the nearer bank toward the pass center. Offsets and the Morgans Point box are judgment calls.",
     "channel": {
       "lipOffsetFt": 30,
       "insideBelowWidthFt": 300,
@@ -754,7 +754,9 @@
         "Alcoa",
         "West Wye",
         "Brazosport",
-        "Oil Dock"
+        "Oil Dock",
+        "Texas City Industrial Canal",
+        "Newport Channel"
       ],
       "shipChannelAboveMorgansPoint": {
         "aboveLat": 29.685,
