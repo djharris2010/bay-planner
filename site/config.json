@@ -781,7 +781,11 @@
       {"id": "cand-drain-29_8596--93_9329", "lat": 29.85964, "lng": -93.93163, "why": "photo sweep Dec 8 (DJ picked 45): marina and residential canal by a levee"},
       {"id": "cand-drain-30_0734--93_7440", "lat": 30.07341, "lng": -93.74402, "why": "photo sweep Dec 8 (DJ picked 45): in town"},
       {"id": "cand-drain-29_8912--94_0489", "lat": 29.89145, "lng": -94.04967, "why": "photo sweep Dec 8 (DJ picked 45): on a levee road in town"},
-      {"id": "cand-pass-28_7290--95_6929", "lat": 28.72886, "lng": -95.69265, "why": "photo sweep Dec 8 (DJ picked 45): cut sanded shut, pin in the Gulf surf"}
+      {"id": "cand-pass-28_7290--95_6929", "lat": 28.72886, "lng": -95.69265, "why": "photo sweep Dec 8 (DJ picked 45): cut sanded shut, pin in the Gulf surf"},
+      {"id": "cand-structure-29_3674--94_8928", "lat": 29.3674, "lng": -94.8928, "why": "photo check of PR 93 adds Dec 9: Texas City industrial dock"},
+      {"id": "cand-structure-29_4558--95_0617", "lat": 29.4558, "lng": -95.0617, "why": "photo check of PR 93 adds Dec 9: residential yard on a Dickinson canal"},
+      {"id": "cand-narrows-28_3369--96_6024", "lat": 28.3369, "lng": -96.6024, "why": "photo check of PR 93 adds Dec 9: pin on marsh, no pinch"},
+      {"id": "cand-narrows-28_1688--96_8302", "lat": 28.1688, "lng": -96.8302, "why": "photo check of PR 93 adds Dec 9: pin on marsh (shifted twin of the old 28_1670 pin)"}
     ]
   },
   "spotPins": {
