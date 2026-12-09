@@ -5,4 +5,4 @@ site/data/shoreline.json
 .cache/
 out/
 .osm-backup/
-analysis/wt-swap/out/latest.json
+analysis/wt-swap/out/*.json
