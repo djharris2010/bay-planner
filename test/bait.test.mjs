@@ -23,12 +23,15 @@ test('weight from fish depth, one size heavier in wind or current', () => {
   assert.equal(P.baitLine(spot(), cond(58, 8), cfg('trout'), { windAvgMph: 16 }).weight, '1/4 oz');
   assert.equal(P.baitLine(spot({ type: 'cut' }), cond(58, 8), cfg('trout')).weight, '1/4 oz');
   assert.equal(P.baitLine(spot({ type: 'cut' }), Object.assign(cond(58, 8), { tideStage: 'slack' }), cfg('trout')).weight, '1/8 oz');
-  for (const [ft, oz] of [[2.9, '1/16 oz'], [3, '1/8 oz'], [5.9, '1/8 oz'], [6, '1/4 oz']]) {
+  for (const [ft, oz] of [[2.7, '1/16 oz'], [2.8, '1/8 oz'], [3, '1/8 oz'], [5.7, '1/8 oz'], [5.8, '1/4 oz'], [6, '1/4 oz']]) {
     const s = spot({ depthDeepFt: ft });
     const c = cond(50, 8); // trout target 6.5 ft at 50 F, so fish depth = deep side
     assert.equal(P.baitLine(s, c, cfg('trout')).weight, oz, ft + ' ft');
   }
   assert.equal(P.baitLine(spot({ depthQuality: 'none' }), cond(58, 8), cfg('trout')).weight, '1/8-1/4 oz');
+  assert.equal(P.baitLine(spot({ type: 'cut' }), Object.assign(cond(58, 8), { tideStage: 'unknown' }), cfg('trout')).weight, '1/8 oz');
+  // shown depth and weight agree: 5.8 ft prints ~6 ft and gets the 6 ft weight
+  assert.match(P.baitLine(spot({ depthDeepFt: 5.8 }), cond(50, 8), cfg('trout')).text, /1\/4 oz.*fish ~6 ft/);
 });
 
 test('cork rigs give a leader of fish depth minus 1 ft, 1.5-4 ft', () => {
