@@ -58,7 +58,9 @@ export function indexEntry(kind, layers, polys, bytes) {
   return { file: `data/habitat-${kind}.json`, years: [lo, hi], polygons: polys.length, kb: Math.round(bytes / 1024), layers: layers.map((L, i) => ({ label: L.label, n: polys.filter((p) => p[0] === i).length })) };
 }
 
-const getJson = async (u) => { const r = await fetch(u, { signal: AbortSignal.timeout(45000) }); if (!r.ok) throw new Error(`HTTP ${r.status}`); const j = await r.json(); if (j.error) throw new Error(j.error.message || 'service error'); return j; };
+const getOnce = async (u) => { const r = await fetch(u, { signal: AbortSignal.timeout(45000) }); if (!r.ok) throw new Error(`HTTP ${r.status}`); const j = await r.json(); if (j.error) throw new Error(j.error.message || 'service error'); return j; };
+// One dropped connection must not cost a whole layer for the run: three tries, 2 s then 5 s apart.
+const getJson = async (u) => { for (let t = 0; ; t++) { try { return await getOnce(u); } catch (err) { if (t >= 2) throw err; console.log(`  habitat: retry ${t + 1} after ${err.message}`); await new Promise((ok) => setTimeout(ok, t ? 5000 : 2000)); } } };
 
 async function fetchLayer(svc, boxes, li, seen, kind) {
   const url = `${TPWD}/${svc}/FeatureServer/0`, meta = await getJson(`${url}?f=json`);
