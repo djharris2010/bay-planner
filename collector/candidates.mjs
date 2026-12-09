@@ -13,7 +13,7 @@ import { readFile, writeFile, mkdir, stat, copyFile, utimes } from 'node:fs/prom
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell, regionConfig, dropGuard, spotRegion, shapeNear, linesNear, clockwiseRing, openBayWithin } from './lib.mjs';
+import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell, regionConfig, dropGuard, spotRegion, shapeNear, linesNear, clockwiseRing, openBayWithin, spotId } from './lib.mjs';
 import { overpass, fallbacks } from './overpass.mjs';
 import { buildWaterIndex, fixPin, checkPoint, channelLip, passEdge, inLake, findNarrows, flowOut, mappedWater, BANK_FT, MAX_MOVE_FT } from './water.mjs';
 import { DEM_SOURCE, BLUETOPO_SOURCE, ringPoints, depthsFromRing, datumStations, nearestDatum, sampleNavd, bluetopoSample, surveyLabel } from './dem.mjs';
@@ -329,12 +329,15 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
       // A pin moved by hand after a photo check (config.spotPins, DJ Dec 8) is placed here, before the water check, depth,
       // flow direction and place name are worked out, so all of them come from the new point (Fable).
       const hp = handPin(cfg, 'pass', [lat, lng]);
+      // The id stays the one the finder's own pin gives (Fable): thumbs, fished-it and catch logs keep pointing at the
+      // spot, and the merge fallback (applySpotPins) keeps the same id.
+      const idAt = hp ? [Math.round(lat * 1e5) / 1e5, Math.round(lng * 1e5) / 1e5] : null;
       if (hp) { lat = hp.to[0]; lng = hp.to[1]; srcNote += `; pin moved by hand after a photo check (${hp.why})`; }
       const area = zoneOf(cfg, lat, lng);
       let d = enc.length ? await depthAt(enc, lat, lng) : null; if (d && d.atM[1] <= 0) d = null; // drying center: depth unknown
       const b = bottomFor(lat, lng), f16 = P.fetchByDir(lat, lng, shore, 15);
       const pl = linesNear(shore, lat, lng, 0.3, 3); // the pass's banks near the pin
-      out.push({ kind: 'pass', lat, lng, area, f16, label: /pass|cut|roads|channel/i.test(name) ? name : `${name} (narrows)`, type: 'cut', bottom: b ? b.bottom : 'mixed',
+      out.push({ kind: 'pass', lat, lng, area, f16, ...(idAt ? { idAt } : {}), label: /pass|cut|roads|channel/i.test(name) ? name : `${name} (narrows)`, type: 'cut', bottom: b ? b.bottom : 'mixed',
         ...(pl.length ? { shape: { lines: pl } } : {}),
         depthShallowFt: d ? d.shallowFt : 3, depthDeepFt: d ? d.deepFt : 8, depthKnown: !!d && d.quality === 'chart', depthQuality: d ? d.quality : 'none', vintage: 'weekly', chartFt: d ? [round1(d.atM[0] * M_TO_FT), round1(d.atM[1] * M_TO_FT)] : null,
         basis: `${name} (${srcNote}): a constriction where tide current runs; ` + (d ? `NOAA chart band ${ftR(d.atM)} ft` + (d.nearDeepM > d.atM[0] ? `, deepest nearby ${round1(d.nearDeepM * M_TO_FT)} ft` : '') : 'no usable chart depth (placeholder 3-8 ft)'),
@@ -711,7 +714,7 @@ async function main() {
       if (flow) flowLog.push(`${c.label}, ${placeName(lat, lng, ramps, zoneName[c.area])} @${lat},${lng}: ${flow.deg == null ? 'no side' : 'out ' + P.dirName(flow.deg) + ' (' + flow.deg + ')'}; ${flow.why}`);
     }
     out.push({
-      id: `cand-${c.kind}-${lat.toFixed(4)}-${lng.toFixed(4)}`.replace(/\./g, '_'),
+      id: spotId(c.kind, c.idAt || [lat, lng]),
       name: `${c.label}, ${placeName(lat, lng, ramps, zoneName[c.area])}`, lat, lng, type: c.type, bottom: c.bottom,
       depthShallowFt: c.depthShallowFt, depthDeepFt: c.depthDeepFt, depthKnown: c.depthKnown, depthQuality: c.depthQuality, chartFt: c.chartFt,
       orientationDeg: mx * 22.5, fetchMi: c.f16 ? c.f16[mx] : 3, drain: c.kind === 'narrows' ? c.current : c.kind === 'drain' || c.kind === 'pass' ? 1 : 0.5,

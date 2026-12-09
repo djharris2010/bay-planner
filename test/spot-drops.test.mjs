@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { applySpotDrops, applySpotPins } from '../collector/lib.mjs';
+import { applySpotDrops, applySpotPins, spotId } from '../collector/lib.mjs';
 
 const cfg = JSON.parse(readFileSync(new URL('../site/config.json', import.meta.url), 'utf8'));
 
@@ -64,4 +64,14 @@ test('spotPins: config moves San Luis Pass and Cedar Bayou, each with a reason',
   const s = cfg.spotPins.spots;
   assert.deepEqual(s.map((x) => x.name), ['San Luis Pass', 'Cedar Bayou']);
   for (const x of s) { assert.equal(x.kind, 'pass'); assert.ok(x.why && x.near.length === 2 && x.to.length === 2); }
+});
+
+test('spotPins: finder path and merge fallback give the same id (the pre-move pin), so logs stay attached', () => {
+  const live = { id: 'cand-pass-29_0848--95_1191', lat: 29.08483, lng: -95.11913 };
+  assert.equal(spotId('pass', [29.08483, -95.11913]), live.id); // finder: id from idAt, the pin before the hand move
+  const doc = { candidates: [{ ...live }] };
+  applySpotPins(doc, cfg.spotPins);
+  assert.equal(doc.candidates[0].id, live.id);
+  assert.deepEqual([doc.candidates[0].lat, doc.candidates[0].lng], cfg.spotPins.spots[0].to);
+  assert.deepEqual([doc.candidates[0].depthShallowFt, doc.candidates[0].depthDeepFt], [3, 8]);
 });

@@ -759,9 +759,12 @@ export function applySpotDrops(doc, drops) {
   return out;
 }
 
+// Spot id from its kind and the finder's own pin (4 decimals). A pin moved by hand keeps the id of its pre-move point.
+export function spotId(kind, [lat, lng]) { return `cand-${kind}-${lat.toFixed(4)}-${lng.toFixed(4)}`.replace(/\./g, '_'); }
+
 // Hand pin moves after a photo check (config.spotPins, DJ Dec 8): the spot of `kind` nearest to `near` (or already at
 // `to`) within nearFt gets its pin set to `to`. Applied at the region merge after spotDrops, so no rebuild is needed and a
-// rebuild that nudges the finder's pin still matches. The id stays, so thumbs and logs keep pointing at the spot.
+// rebuild that nudges the finder's pin still matches. Both paths keep the id of the pre-move pin (spotId), so thumbs and logs stay attached.
 // The finder already places these pins (handPin in candidates.mjs) so depth and flow come from the new point; this is the
 // fallback for a spot list built before the entry. Returns 'id (moved N ft)' or 'id (already in place)' per entry matched.
 export function applySpotPins(doc, pins) {
@@ -785,7 +788,7 @@ export function applySpotPins(doc, pins) {
       movedFt = Math.round(ft([best.lat, best.lng], p.to));
       best.lat = p.to[0]; best.lng = p.to[1];
       for (const k of ['depthMeasured', 'depthSurvey', 'depthNote', 'depthMeasuredShare', 'demFt', 'chartFt', 'flowOutDeg']) delete best[k];
-      best.depthKnown = false; best.depthQuality = 'none';
+      best.depthKnown = false; best.depthQuality = 'none'; best.depthShallowFt = 3; best.depthDeepFt = 8; // pass placeholder
       if (best.basis && !/pin moved by hand/.test(best.basis)) best.basis += `; pin moved by hand after a photo check (${p.why}); depth not measured at this pin`;
     }
     out.push(best.id + (movedFt ? ` (moved ${movedFt} ft)` : ' (already in place)'));
