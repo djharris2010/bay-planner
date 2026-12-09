@@ -786,7 +786,8 @@
       {"id": "cand-structure-29_4558--95_0617", "lat": 29.4558, "lng": -95.0617, "why": "photo check of PR 93 adds Dec 9: residential yard on a Dickinson canal"},
       {"id": "cand-narrows-28_3369--96_6024", "lat": 28.3369, "lng": -96.6024, "why": "photo check of PR 93 adds Dec 9: pin on marsh, no pinch"},
       {"id": "cand-narrows-28_1688--96_8302", "lat": 28.1688, "lng": -96.8302, "why": "photo check of PR 93 adds Dec 9: pin on marsh (shifted twin of the old 28_1670 pin)"},
-      {"id": "cand-narrows-29_1215--95_0936", "lat": 29.1215, "lng": -95.0936, "why": "photo check of PR 93 adds Dec 9 (Fable): marsh shoreline facing open water, no pinch"}
+      {"id": "cand-narrows-29_1215--95_0936", "lat": 29.1215, "lng": -95.0936, "why": "photo check of PR 93 adds Dec 9 (Fable): marsh shoreline facing open water, no pinch"},
+      {"id": "cand-drain-29_5814--94_9263", "lat": 29.5814, "lng": -94.9263, "why": "same unnamed stream as cand-drain-29_5847--94_9218 (on land beside a pond); the Dec 9 deploy placed its pin 0.3 mi away, past the 300 ft match"}
     ]
   },
   "spotPins": {
