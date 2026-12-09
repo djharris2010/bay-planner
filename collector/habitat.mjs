@@ -44,9 +44,17 @@ export const NOT_REEF = /spoil|channel|dredg|placement|disposal/i;
 // Returns a test for one feature's attributes: 'FIELD=value' of the first non-reef class it carries, else null.
 export const notReef = (features) => { const fields = Object.keys(classTally(features)); return (attrs) => { for (const k of fields) { const v = attrs[k]; if (typeof v === 'string' && NOT_REEF.test(v)) return `${k}=${v.trim()}`; } return null; }; };
 
+// A merged layer's label carries the merge date, not the survey dates. Where the features name their survey in a
+// "Survey" field ("GalvST1987", "NOAA2007SAB"), the years come from there. Returns [first, last] or null.
+export function surveyYears(features) {
+  const ys = [];
+  for (const f of features || []) for (const [k, v] of Object.entries(f.attributes || {})) { if (!/^survey$/i.test(k) || typeof v !== 'string') continue; const m = v.match(/(19|20)\d\d/); if (m) ys.push(+m[0]); }
+  return ys.length ? [Math.min(...ys), Math.max(...ys)] : null;
+}
+
 // The index entry for one kind: what the layer menu and map key need without loading the outlines.
 export function indexEntry(kind, layers, polys, bytes) {
-  const ys = layers.map(labelYears), lo = Math.min(...ys.map((y) => y[0])), hi = Math.max(...ys.map((y) => y[1]));
+  const ys = layers.map((L) => L.years || labelYears(L)), lo = Math.min(...ys.map((y) => y[0])), hi = Math.max(...ys.map((y) => y[1]));
   return { file: `data/habitat-${kind}.json`, years: [lo, hi], polygons: polys.length, kb: Math.round(bytes / 1024), layers: layers.map((L, i) => ({ label: L.label, n: polys.filter((p) => p[0] === i).length })) };
 }
 
@@ -72,6 +80,7 @@ async function fetchLayer(svc, boxes, li, seen, kind) {
   if (skip) for (const f of all) { const w = skip(f.attributes || {}); if (w) why[w] = (why[w] || 0) + 1; }
   const out = toPolys(all, li, seen, meta.objectIdField, skip);
   console.log(`  habitat ${kind} classes, ${svc}: ` + (Object.keys(tally).map((k) => `${k}: ` + Object.entries(tally[k]).map(([v, c]) => `${v}=${c}`).join(', ')).join(' | ') || 'no class-like field') + (skip ? `; left off as not reef: ${Object.entries(why).map(([w, c]) => `${w} x${c}`).join(', ') || 'none'} (of ${all.length}, counted per region box)` : ''));
+  out.years = surveyYears(all);
   return out;
 }
 
@@ -84,7 +93,7 @@ async function main() {
   for (const kind of ['reef', 'grass']) {
     const layers = LAYERS.filter((L) => L.kind === kind), polys = [], seen = new Set(), bad = [];
     for (let i = 0; i < layers.length; i++) {
-      try { const p = await fetchLayer(layers[i].svc, boxes, i, seen, kind); polys.push(...p); console.log(`  habitat ${kind}: ${layers[i].label}: ${p.length} polygons`); }
+      try { const p = await fetchLayer(layers[i].svc, boxes, i, seen, kind); polys.push(...p); if (p.years) layers[i] = { ...layers[i], years: p.years }; console.log(`  habitat ${kind}: ${layers[i].label}: ${p.length} polygons`); }
       catch (err) { bad.push(`${layers[i].label}: ${err.message}`); }
     }
     const file = resolve(ROOT, `site/data/habitat-${kind}.json`);
@@ -95,7 +104,7 @@ async function main() {
       console.log(`habitat ${kind}: NOT refreshed (${bad.join(' | ') || 'no polygons returned'}); ${kept ? 'keeping the earlier copy' : 'layer not offered this run'}`);
       continue;
     }
-    const body = JSON.stringify({ generated: new Date().toISOString(), kind, source: TPWD, layers: layers.map((L) => ({ label: L.label, year: L.year })), polys });
+    const body = JSON.stringify({ generated: new Date().toISOString(), kind, source: TPWD, layers: layers.map((L) => ({ label: L.label, year: L.year, years: L.years || labelYears(L) })), polys });
     await writeFile(file, body);
     index[kind] = indexEntry(kind, layers, polys, Buffer.byteLength(body)); fresh++;
     const verts = polys.reduce((a, p) => a + p[1].reduce((b, r) => b + r.length / 2, 0), 0);

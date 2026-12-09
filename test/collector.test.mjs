@@ -334,7 +334,7 @@ test('spot alert: CST offset and the issue text', async () => {
 });
 
 test('habitat layers: rings flattened and rounded, repeats across region boxes skipped, index carries years and sizes', async () => {
-  const { toPolys, labelYears, indexEntry, classTally, notReef } = await import('../collector/habitat.mjs');
+  const { toPolys, labelYears, indexEntry, classTally, notReef, surveyYears } = await import('../collector/habitat.mjs');
   const seen = new Set();
   const f = [
     { attributes: { OBJECTID: 1 }, geometry: { rings: [[[-95.123456, 29.123456], [-95.1, 29.1], [-95.1, 29.2], [-95.123456, 29.123456]], [[-95, 29], [-94.9, 29]]] } },
@@ -358,6 +358,11 @@ test('habitat layers: rings flattened and rounded, repeats across region boxes s
   assert.deepEqual(classTally(cls), { Habitat: { 'Oyster Reef': 1, 'Dredge Spoil': 1 } });
   assert.deepEqual(labelYears({ label: 'TPWD oyster habitat, Galveston Bay 2008-2016', year: 2016 }), [2008, 2016]);
   assert.deepEqual(labelYears({ label: 'no year here', year: 2021 }), [2021, 2021]);
+  // The merged seagrass layer: survey years come from each feature's Survey value, not the 2021 merge date.
+  const sv = ['GalvST1987', 'AransasCCBEP1994', 'XmasST1998', 'MataSABEG2001', 'NOAA2004', 'NOAA2007SAB', 'MataTPWD2015Manual', 'WBayTPWD2017'].map((v) => ({ attributes: { Survey: v, SurveyName: 'TPWD TOP 15' } }));
+  assert.deepEqual(surveyYears(sv), [1987, 2017]);
+  assert.equal(surveyYears(cls), null, 'no Survey field: the label years stand');
+  assert.deepEqual(indexEntry('grass', [{ label: 'TPWD seagrass, merged 2021', year: 2021, years: [1987, 2017] }], [[0, []]], 10).years, [1987, 2017]);
   const e = indexEntry('reef', [{ label: 'A 2007', year: 2007 }, { label: 'B 2008-2016', year: 2016 }], [[0, []], [1, []], [1, []]], 2048);
   assert.deepEqual([e.file, e.years, e.polygons, e.kb, e.layers.map((x) => x.n)], ['data/habitat-reef.json', [2007, 2016], 3, 2, [1, 2]]);
 });

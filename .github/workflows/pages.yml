@@ -214,8 +214,8 @@ jobs:
             site/data/habitat.json
             site/data/habitat-reef.json
             site/data/habitat-grass.json
-          key: habitat-v3-${{ steps.habwk.outputs.wk }}
-          restore-keys: habitat-v3-
+          key: habitat-v4-${{ steps.habwk.outputs.wk }}
+          restore-keys: habitat-v4-
       - name: Habitat map layers (TPWD oyster reef and seagrass outlines)
         id: habitat
         if: steps.habcache.outputs.cache-hit != 'true'
@@ -230,7 +230,7 @@ jobs:
             site/data/habitat.json
             site/data/habitat-reef.json
             site/data/habitat-grass.json
-          key: habitat-v3-${{ steps.habwk.outputs.wk }}
+          key: habitat-v4-${{ steps.habwk.outputs.wk }}
       - name: Latest satellite pass (Sentinel-2, display only)
         run: node collector/satellite.mjs
       - name: Finder feedback from the account database (skipped without the secrets)
