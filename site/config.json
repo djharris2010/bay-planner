@@ -80,7 +80,8 @@
         -94.76
       ],
       "tideStation": null,
-      "waterTempStation": null,
+      "_waterTempSrc": "DJ, Dec 9: Eagle Point 8771013 tracked the in-bay Trinity Bay sondes (USGS TRIN, FISH) closer than the nearer Morgans Point in Nov-Mar 2023-26 (mean miss 1.1-1.5 F vs 2.0-2.2 F). Falls back to the nearest reporting gauge. analysis/wt-swap",
+      "waterTempStation": ["8771013"],
       "marineZone": "GMZ335",
       "marineZoneName": "Galveston Bay"
     },
@@ -199,7 +200,8 @@
         -96.24
       ],
       "tideStation": null,
-      "waterTempStation": null,
+      "_waterTempSrc": "DJ, Dec 9: Port Lavaca 8773259 tracked the in-bay Tres Palacios sonde (USGS TPAL) closest in Nov-Mar 2023-26 (mean miss 1.6 F; Matagorda City 1.7, the nearer Port O'Connor 2.8). Falls back to the nearest reporting gauge. analysis/wt-swap",
+      "waterTempStation": ["8773259"],
       "marineZone": "GMZ330",
       "marineZoneName": "Matagorda Bay"
     },

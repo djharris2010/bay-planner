@@ -29,7 +29,7 @@ jobs:
     timeout-minutes: 60   # each region keeps its own 20 min budget inside the spot step; a normal hourly run is ~2 min
     environment:
       name: ${{ github.ref == 'refs/heads/main' && 'github-pages' || '' }}
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment2.outputs.page_url || steps.deployment3.outputs.page_url }}
     permissions:
       contents: write   # snapshot step commits snapshots/ to main when the suggested spots change
       issues: write     # high-score spot alert opens an issue assigned to the owner
@@ -224,8 +224,25 @@ jobs:
         if: github.ref == 'refs/heads/main'
         with:
           path: site
+      # GitHub's publish step fails now and then on their side ("Fetching artifact metadata failed", 4 times on Dec 9).
+      # Retry it in the same run on the same artifact: wait 30 s, at most 2 retries. Re-running the whole job instead
+      # uploads a second github-pages artifact and fails ("Multiple artifacts ... count 2").
       - id: deployment
         if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Publish failed, retry 1 of 2 in 30 s
+        if: github.ref == 'refs/heads/main' && steps.deployment.outcome == 'failure'
+        run: sleep 30
+      - id: deployment2
+        if: github.ref == 'refs/heads/main' && steps.deployment.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Publish failed again, retry 2 of 2 in 30 s
+        if: github.ref == 'refs/heads/main' && steps.deployment2.outcome == 'failure'
+        run: sleep 30
+      - id: deployment3
+        if: github.ref == 'refs/heads/main' && steps.deployment2.outcome == 'failure'
         uses: actions/deploy-pages@v4
 
       # ---- Re-check after every deploy: page errors, map tiles, ranked spots, service worker

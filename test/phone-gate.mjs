@@ -48,6 +48,18 @@ try {
   if (!(out.tiles >= 4)) fails.push('no map tiles at phone size');
   await p.click('[data-sp="trout"]').catch(() => {}); await settle(800);
   await shot('1-open');
+  // Zoomed out to the bay: the numbered top 10 keep their glow and fish, and ranks 11-40 at the cutoff or better show
+  // as small dim marks (at most 30). The marks are gone once the numbered pins show (zoom 11+).
+  {
+    await p.evaluate(() => window.__bpMap.setView([29.42, -94.82], 10, { animate: false })); await settle(1500);
+    const u = await p.evaluate(() => ({ n: window.__bpUnder, drawn: document.querySelectorAll('.undermark').length, top: (window.__bpTop || []).length, fish: document.querySelectorAll('.fishmark').length }));
+    out.bayZoom = u;
+    if (u.n > 30 || u.drawn !== u.n) fails.push('bay zoom: ' + u.drawn + ' dim marks drawn for ' + u.n + ' spots (cap 30)');
+    await shot('bay-zoom');
+    await p.evaluate(() => window.__bpMap.setZoom(11, { animate: false })); await settle(1200);
+    const u2 = await p.evaluate(() => ({ n: window.__bpUnder, drawn: document.querySelectorAll('.undermark').length }));
+    if (u2.n !== 0 || u2.drawn !== 0) fails.push('dim marks still drawn at zoom 11');
+  }
   // Zoom in until the numbered pins show.
   // Zoom in on the top-ranked spot of the opening view (the middle of a zone can be marsh with no spots).
   await p.evaluate(() => { const m = window.__bpMap, t = (window.__bpTop || [])[0]; if (!t) m.setZoom(Math.max(12, m.getZoom())); return t || null; }).then((t) => t && centerOn(t.lat, t.lng, 12)); await settle();
@@ -70,6 +82,9 @@ try {
     if (d > GLOW_MI + 32 / s.pxPerMi) far.push(`#${pin.t} ${d === Infinity ? 'no fish' : d.toFixed(2) + ' mi'}`);
   }
   out.fishFarFromPin = far; if (far.length) flag('fish not by its pin: ' + far.join(', '));
+  // No fish may sit under its own numbered pin (DJ, Dec 9: a no-side spot hid its fish under the number).
+  out.fishPx = await p.evaluate(() => window.__bpFishPx === Infinity ? null : window.__bpFishPx);
+  if (out.fishPx != null && out.fishPx < 20) fails.push('a fish sits ' + out.fishPx + ' px from its own pin, under the number');
   await shot('2-zoom12');
   // Zoom in on the #1 spot, then on its fish: the zone must stay on the visible map.
   const one = s.pins.find((x) => x.t === '1');
@@ -97,6 +112,22 @@ try {
   const pinEl = p.locator('.spotpin:has([data-score])').first();
   if (await pinEl.count()) { await pinEl.tap({ force: true }); await settle(900); const s1 = await seen('#spots .spot[aria-pressed="true"]'); out.pinTap = s1; if (!s1.open || !s1.card) fails.push('tapping a pin with the panel closed did not show its card'); await p.locator('#grab').tap(); await settle(400); }
   if (await p.evaluate(() => !document.getElementById('best').hidden)) { await p.locator('#best').tap(); await settle(900); const s2 = await seen(); out.bestTap = s2; if (!s2.open || !s2.card) fails.push('tapping the best-bite line with the panel closed did not show the card'); await p.locator('#grab').tap(); await settle(400); }
+  // The open panel covers the map's top boxes where they reach under it (the wind box hid the card title on days over 15 mph).
+  // The wind box is made as tall as on a windy day, and the layer menu is left open, before the panel opens.
+  await p.evaluate(() => { const w = document.getElementById('windbox'); if (w) { w.hidden = false; w.style.paddingBottom = '70px'; } const lc = document.querySelector('.leaflet-control-layers'); if (lc) lc.classList.add('leaflet-control-layers-expanded'); });
+  await p.locator('#grab').tap(); await settle(400);
+  const cover = await p.evaluate(() => { const side = document.getElementById('side'), top = side.getBoundingClientRect().top, bad = []; let under = 0;
+    for (const c of document.querySelectorAll('.leaflet-top .leaflet-control, #addpin, #maplegend')) { const r = c.getBoundingClientRect(); if (!r.width || r.bottom <= top + 2) continue; under++;
+      const e = document.elementFromPoint(r.left + r.width / 2, Math.min(r.bottom, innerHeight) - 2); if (!e || !side.contains(e)) bad.push(c.id || c.className); }
+    return { open: side.classList.contains('open'), under, bad, menuOpen: !!document.querySelector('.leaflet-control-layers-expanded') }; });
+  await p.locator('#grab').tap(); await settle(400);
+  const back = await p.evaluate(() => { const w = document.getElementById('windbox'); w.style.paddingBottom = ''; const hit = (c) => { if (!c) return false; const r = c.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && c.contains(e); };
+    return { wind: hit(w), layers: hit(document.querySelector('.leaflet-control-layers')), add: hit(document.getElementById('addpin')) }; });
+  out.openCover = { ...cover, back };
+  if (!cover.open || !cover.under) fails.push('open-panel cover check did not run (panel ' + (cover.open ? 'open' : 'closed') + ', boxes under it ' + cover.under + ')');
+  if (cover.bad.length) fails.push('map box shows over the open panel: ' + cover.bad.join(', '));
+  if (cover.menuOpen) fails.push('the layer menu stayed open under the open panel');
+  if (!back.wind || !back.layers || !back.add) fails.push('map boxes did not come back after the panel closed: ' + JSON.stringify(back));
   await p.locator('#grab').tap(); await settle(400);
   if (!(await p.evaluate(() => document.getElementById('side').classList.contains('open') && document.getElementById('sp').offsetParent !== null && document.getElementById('spots').offsetParent !== null))) fails.push('panel did not open to species and the spot list');
   const card = await p.evaluate(() => { const c = [...document.querySelectorAll('#side [data-s]')].find((e) => e.offsetParent !== null); if (!c) return null; c.click(); return c.dataset.s; });
