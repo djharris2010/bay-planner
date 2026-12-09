@@ -4,10 +4,26 @@ robots https://www.texassaltwaterfishingmagazine.com 200 4251
 503 https://www.texassaltwaterfishingmagazine.com/sitemap.xml
 xml ERR no element found: line 1, column 0
 sitemap https://www.texassaltwaterfishingmagazine.com/sitemap.xml 0 0
-tsf article urls 0 winter 0
+guide columns 15 ['/guides/all-authors-guides', '/guides/capt-bills-fish-talk', '/guides/catching-up-with-cliff', '/guides/dickie-colburn-s-sabine-scene', '/guides/hooked-up-with-rowsey', '/guides/lower-coast', '/guides/mickey-on-galveston', '/guides/mid-coast-bays-with-the-grays', '/guides/middle-coast', '/guides/non-current', '/guides/south-padre-fishing-scene', '/guides/the-buzz-on-galveston-bay', '/guides/the-view-from-matagorda', '/guides/upper-coast', '/guides/waynes-port-mansfield-report']
+column /guides/all-authors-guides pages 2 urls so far 0
+column /guides/capt-bills-fish-talk pages 10 urls so far 71
+column /guides/catching-up-with-cliff pages 5 urls so far 97
+column /guides/dickie-colburn-s-sabine-scene pages 78 urls so far 482
+column /guides/hooked-up-with-rowsey pages 2 urls so far 482
+column /guides/lower-coast pages 2 urls so far 482
+column /guides/mickey-on-galveston pages 12 urls so far 573
+column /guides/mid-coast-bays-with-the-grays pages 2 urls so far 573
+column /guides/middle-coast pages 2 urls so far 573
+column /guides/non-current pages 2 urls so far 573
+column /guides/south-padre-fishing-scene pages 2 urls so far 573
+column /guides/the-buzz-on-galveston-bay pages 9 urls so far 636
+column /guides/the-view-from-matagorda pages 2 urls so far 636
+column /guides/upper-coast pages 2 urls so far 636
+column /guides/waynes-port-mansfield-report pages 2 urls so far 636
+tsf article urls 636 winter 172
 robots https://bolivarpeninsulatexas.com 200 183
-ERR ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response')) https://bolivarpeninsulatexas.com/wp-json/wp/v2/posts?search=fishing%20report&per_page=50&page=3
+400 https://bolivarpeninsulatexas.com/wp-json/wp/v2/posts?search=fishing%20report&per_page=50&page=3
 400 https://bolivarpeninsulatexas.com/wp-json/wp/v2/posts?search=fishing%20report&per_page=50&page=3
 400 https://bolivarpeninsulatexas.com/wp-json/wp/v2/posts?search=fishing%20report&per_page=50&page=3
 bolivar posts 71
-tsf fetched 0 of 0 elapsed 77
+tsf fetched 636 of 636 elapsed 1765
