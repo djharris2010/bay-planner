@@ -99,6 +99,7 @@ jobs:
         run: node collector/alert.mjs
       # Oyster reef and seagrass outlines for the two habitat map layers (display only). The surveys are years old, so
       # they are fetched once a week and kept in the Actions cache; a failed fetch keeps last week's copy.
+      # Bump the v number in the key whenever collector/habitat.mjs changes what it writes, or the old copy is reused.
       - id: habwk
         run: echo "wk=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
       - id: habcache
@@ -108,8 +109,8 @@ jobs:
             site/data/habitat.json
             site/data/habitat-reef.json
             site/data/habitat-grass.json
-          key: habitat-v1-${{ steps.habwk.outputs.wk }}
-          restore-keys: habitat-v1-
+          key: habitat-v2-${{ steps.habwk.outputs.wk }}
+          restore-keys: habitat-v2-
       - name: Habitat map layers (TPWD oyster reef and seagrass outlines)
         id: habitat
         if: steps.habcache.outputs.cache-hit != 'true'
@@ -124,7 +125,7 @@ jobs:
             site/data/habitat.json
             site/data/habitat-reef.json
             site/data/habitat-grass.json
-          key: habitat-v1-${{ steps.habwk.outputs.wk }}
+          key: habitat-v2-${{ steps.habwk.outputs.wk }}
       - name: Latest satellite pass (Sentinel-2, display only)
         run: node collector/satellite.mjs
       - name: Forecast archive + check, dry run (saved forecasts vs NOAA gauges and airports for yesterday; commits nothing)
