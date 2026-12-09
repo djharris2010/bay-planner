@@ -161,6 +161,16 @@ export function coopsHilo(predictions, startDate) {
 
 /* ---------- Water temperature ---------- */
 
+// Gauges to try for a zone's water temperature, in order (DJ, Dec 9): the zone's pinned gauge(s) first
+// (config waterTempStation, a station id or a list), then the nearest gauges with a water temp or water level feed,
+// so a pinned gauge that is down or stale falls back to the nearest one that reports. n caps the nearest list.
+export function waterTempTryIds(area, nearbyStations, n = 6) {
+  const pin = area && area.waterTempStation;
+  const pinned = (Array.isArray(pin) ? pin : pin ? [pin] : []).map(String);
+  const near = (nearbyStations || []).filter((s) => s.waterTempListed || s.waterLevel).slice(0, n).map((s) => String(s.id));
+  return { ids: [...new Set([...pinned, ...near])], pinned };
+}
+
 // Day 0 is the gauge reading. Later days are projected from the air temperature trend and labeled as estimates.
 // Water follows the change in daily mean air temperature at a damped rate (0.3); the 0.3 is a GUESS for DJ to tune.
 export function projectWater(measuredF, hourly, nDays = 7, damp = 0.3) {
