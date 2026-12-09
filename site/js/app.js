@@ -1016,6 +1016,7 @@
         var h = HAB[kind], group = L.layerGroup(), inner = null, loading = false;
         var yrs = e.years[0] === e.years[1] ? String(e.years[0]) : e.years[0] + '-' + e.years[1];
         var st = window.__bpHabitat[kind] = { group: group, loaded: false, drawn: 0, polygons: e.polygons, kb: e.kb };
+        Array.prototype.forEach.call(document.querySelectorAll('[data-habyr="' + kind + '"]'), function (el) { el.textContent = ' (' + yrs + ')'; }); // survey years in the map key
         function show() { var on = !!inner && MAP.hasLayer(group) && MAP.getZoom() >= HAB_ZOOM; if (inner) { if (on && !group.hasLayer(inner)) group.addLayer(inner); if (!on && group.hasLayer(inner)) group.removeLayer(inner); } st.drawn = on ? e.polygons : 0; }
         function load() {
           if (inner || loading) return show(); loading = true; var t0 = Date.now();

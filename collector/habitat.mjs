@@ -40,7 +40,9 @@ export function classTally(features) {
 }
 // Oyster surveys also map ground that is not reef (dredge spoil, channel). Those classes are left off the reef layer.
 export const NOT_REEF = /spoil|channel|dredg|placement|disposal/i;
-export const notReef = (attrs) => Object.values(attrs).some((v) => typeof v === 'string' && v.length < 60 && NOT_REEF.test(v));
+// Only class-like fields are tested (the ones classTally keeps), so a reef NAMED after a channel is never dropped.
+// Returns a test for one feature's attributes: 'FIELD=value' of the first non-reef class it carries, else null.
+export const notReef = (features) => { const fields = Object.keys(classTally(features)); return (attrs) => { for (const k of fields) { const v = attrs[k]; if (typeof v === 'string' && NOT_REEF.test(v)) return `${k}=${v.trim()}`; } return null; }; };
 
 // The index entry for one kind: what the layer menu and map key need without loading the outlines.
 export function indexEntry(kind, layers, polys, bytes) {
@@ -53,22 +55,23 @@ const getJson = async (u) => { const r = await fetch(u, { signal: AbortSignal.ti
 async function fetchLayer(svc, boxes, li, seen, kind) {
   const url = `${TPWD}/${svc}/FeatureServer/0`, meta = await getJson(`${url}?f=json`);
   const page = !!(meta.advancedQueryCapabilities && meta.advancedQueryCapabilities.supportsPagination), size = Math.min(meta.maxRecordCount || 1000, 1000);
-  const out = [], all = [];
+  const all = [];
   for (const [[s, w], [n, e]] of boxes) {
     for (let offset = 0; offset < 100000; offset += size) {
       const q = new URLSearchParams({ where: '1=1', geometry: `${w},${s},${e},${n}`, geometryType: 'esriGeometryEnvelope', inSR: '4326', outSR: '4326', spatialRel: 'esriSpatialRelIntersects', outFields: '*', returnGeometry: 'true', geometryPrecision: '5', maxAllowableOffset: String(OFFSET_DEG), f: 'json' });
       if (page) { q.set('resultOffset', String(offset)); q.set('resultRecordCount', String(size)); }
       const j = await getJson(`${url}/query?${q}`);
-      all.push(...(j.features || []).map((f) => ({ attributes: f.attributes })));
-      out.push(...toPolys(j.features, li, seen, meta.objectIdField, kind === 'reef' ? notReef : null));
+      all.push(...(j.features || []));
       const more = !!j.exceededTransferLimit && (j.features || []).length > 0;
       if (!more) break;
       // More features than one answer holds and no way to ask for the rest: a cut-off map must not pass as whole.
       if (!page || offset + size >= 100000) throw new Error('answer cut off (exceededTransferLimit) and the rest could not be paged');
     }
   }
-  const tally = classTally(all), dropped = kind === 'reef' ? all.filter((f) => notReef(f.attributes)).length : 0;
-  console.log(`  habitat ${kind} classes, ${svc}: ` + (Object.keys(tally).map((k) => `${k}: ` + Object.entries(tally[k]).map(([v, c]) => `${v}=${c}`).join(', ')).join(' | ') || 'no class-like field') + (kind === 'reef' ? `; left off as not reef: ${dropped} of ${all.length} (counted per region box)` : ''));
+  const tally = classTally(all), skip = kind === 'reef' ? notReef(all) : null, why = {};
+  if (skip) for (const f of all) { const w = skip(f.attributes || {}); if (w) why[w] = (why[w] || 0) + 1; }
+  const out = toPolys(all, li, seen, meta.objectIdField, skip);
+  console.log(`  habitat ${kind} classes, ${svc}: ` + (Object.keys(tally).map((k) => `${k}: ` + Object.entries(tally[k]).map(([v, c]) => `${v}=${c}`).join(', ')).join(' | ') || 'no class-like field') + (skip ? `; left off as not reef: ${Object.entries(why).map(([w, c]) => `${w} x${c}`).join(', ') || 'none'} (of ${all.length}, counted per region box)` : ''));
   return out;
 }
 

@@ -350,7 +350,11 @@ test('habitat layers: rings flattened and rounded, repeats across region boxes s
   assert.equal(toPolys(g, 0, seen2, 'GID').length + toPolys(g, 0, seen2, 'GID').length, 1, 'the service\'s own id field is used for repeats');
   // Non-reef classes in an oyster survey (spoil, channel) are left off; the tally lists every class-like field.
   const cls = [{ attributes: { OBJECTID: 5, Habitat: 'Oyster Reef' }, geometry: f[0].geometry }, { attributes: { OBJECTID: 6, Habitat: 'Dredge Spoil' }, geometry: f[0].geometry }];
-  assert.equal(toPolys(cls, 2, new Set(), 'OBJECTID', notReef).length, 1);
+  assert.equal(toPolys(cls, 2, new Set(), 'OBJECTID', notReef(cls)).length, 1);
+  assert.equal(notReef(cls)(cls[1].attributes), 'Habitat=Dredge Spoil');
+  // A name field (more than 15 different values) is never tested: a reef named after a channel stays.
+  const named = Array.from({ length: 20 }, (_, i) => ({ attributes: { OBJECTID: i, Habitat: 'Oyster Reef', Name: i ? 'Reef ' + i : 'Ship Channel Reef' }, geometry: f[0].geometry }));
+  assert.equal(toPolys(named, 3, new Set(), 'OBJECTID', notReef(named)).length, 20);
   assert.deepEqual(classTally(cls), { Habitat: { 'Oyster Reef': 1, 'Dredge Spoil': 1 } });
   assert.deepEqual(labelYears({ label: 'TPWD oyster habitat, Galveston Bay 2008-2016', year: 2016 }), [2008, 2016]);
   assert.deepEqual(labelYears({ label: 'no year here', year: 2021 }), [2021, 2021]);
