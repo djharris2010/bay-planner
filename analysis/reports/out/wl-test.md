@@ -208,3 +208,47 @@ reports with a 7-day level: 6981 of 8311
 | redfish MARSHLAKE lower in low water | 254 | 247 | 0.268 | 0.308 | 1.15 | 0.33 | 1.15 | 1.35 | NO SIGNAL |
 | redfish SHELL higher in low water | 254 | 247 | 0.079 | 0.081 | 0.97 | 1.0 | 0.56 | 1.18 | NO SIGNAL |
 | redfish FLAT lower in low water | 254 | 247 | 0.098 | 0.113 | 1.15 | 0.66 | 1.03 | 0.89 | NO SIGNAL |
+
+## Season + era controlled: monthly level anomaly, thirds within region x year
+
+| test | n low | n high | share low | share high | ratio (pred dir) | p | drop top author | capped | verdict |
+|---|---|---|---|---|---|---|---|---|---|
+| galveston, wl7 anomaly | | | | | | | | | |
+| trout ANYLOC higher in low water | 1600 | 1557 | 0.776 | 0.764 | 1.01 | 0.47 | 1.03 | 1.02 | NO SIGNAL |
+| trout DEEP higher in low water | 1600 | 1557 | 0.236 | 0.223 | 1.06 | 0.37 | 1.04 | 1.15 | NO SIGNAL |
+| trout DRAINONLY higher in low water | 1600 | 1557 | 0.045 | 0.048 | 0.95 | 0.74 | 0.97 | 0.94 | NO SIGNAL |
+| trout MARSHLAKE lower in low water | 1600 | 1557 | 0.028 | 0.027 | 0.98 | 1.0 | 0.93 | 1.36 | NO SIGNAL |
+| trout SHELL higher in low water | 1600 | 1557 | 0.374 | 0.355 | 1.06 | 0.25 | 1.11 | 1.16 | NO SIGNAL |
+| trout FLAT lower in low water | 1600 | 1557 | 0.297 | 0.345 | 1.16 | 0.0042 | 1.17 | 1.05 | NO SIGNAL |
+| redfish ANYLOC higher in low water | 1428 | 1401 | 0.709 | 0.725 | 0.98 | 0.36 | 0.97 | 0.94 | NO SIGNAL |
+| redfish DEEP higher in low water | 1428 | 1401 | 0.127 | 0.121 | 1.05 | 0.65 | 1.03 | 0.92 | NO SIGNAL |
+| redfish DRAINONLY higher in low water | 1428 | 1401 | 0.077 | 0.088 | 0.88 | 0.31 | 0.83 | 0.77 | NO SIGNAL |
+| redfish MARSHLAKE lower in low water | 1428 | 1401 | 0.094 | 0.103 | 1.1 | 0.45 | 1.2 | 1.39 | NO SIGNAL |
+| redfish SHELL higher in low water | 1428 | 1401 | 0.16 | 0.175 | 0.92 | 0.31 | 0.92 | 0.95 | NO SIGNAL |
+| redfish FLAT lower in low water | 1428 | 1401 | 0.191 | 0.206 | 1.08 | 0.35 | 1.05 | 1.21 | NO SIGNAL |
+| matagorda, wl7 anomaly | | | | | | | | | |
+| trout ANYLOC higher in low water | 278 | 268 | 0.651 | 0.698 | 0.93 | 0.27 | 0.93 | 0.95 | NO SIGNAL |
+| trout DEEP higher in low water | 278 | 268 | 0.09 | 0.075 | 1.21 | 0.54 | 1.24 | 1.52 | NO SIGNAL |
+| trout DRAINONLY higher in low water | 278 | 268 | 0.007 | 0.007 | 0.96 | 1.0 | 0.52 | 0.0 | NO SIGNAL |
+| trout MARSHLAKE lower in low water | 278 | 268 | 0.022 | 0.052 | 2.42 | 0.069 | 2.25 | 2.17 | NO SIGNAL |
+| trout SHELL higher in low water | 278 | 268 | 0.273 | 0.269 | 1.02 | 0.92 | 1.0 | 1.17 | NO SIGNAL |
+| trout FLAT lower in low water | 278 | 268 | 0.406 | 0.451 | 1.11 | 0.3 | 1.07 | 0.99 | NO SIGNAL |
+| redfish ANYLOC higher in low water | 285 | 273 | 0.681 | 0.656 | 1.04 | 0.59 | 1.01 | 0.97 | NO SIGNAL |
+| redfish DEEP higher in low water | 285 | 273 | 0.116 | 0.125 | 0.93 | 0.8 | 1.23 | 1.87 | NO SIGNAL |
+| redfish DRAINONLY higher in low water | 285 | 273 | 0.032 | 0.022 | 1.44 | 0.6 | 1.82 | 4.12 | NO SIGNAL |
+| redfish MARSHLAKE lower in low water | 285 | 273 | 0.105 | 0.121 | 1.15 | 0.59 | 1.25 | 1.88 | NO SIGNAL |
+| redfish SHELL higher in low water | 285 | 273 | 0.179 | 0.234 | 0.76 | 0.12 | 0.84 | 0.89 | NO SIGNAL |
+| redfish FLAT lower in low water | 285 | 273 | 0.4 | 0.392 | 0.98 | 0.86 | 1.12 | 1.17 | NO SIGNAL |
+| sabine, wl7 anomaly | | | | | | | | | |
+| trout ANYLOC higher in low water | 307 | 284 | 0.564 | 0.577 | 0.98 | 0.74 | 1.02 | 0.94 | NO SIGNAL |
+| trout DEEP higher in low water | 307 | 284 | 0.072 | 0.06 | 1.2 | 0.62 | 1.74 | 1.42 | NO SIGNAL |
+| trout DRAINONLY higher in low water | 307 | 284 | 0.01 | 0.018 | 0.56 | 0.49 | 0.48 | 0.24 | NO SIGNAL |
+| trout MARSHLAKE lower in low water | 307 | 284 | 0.033 | 0.049 | 1.51 | 0.4 | 2.07 | 1.32 | NO SIGNAL |
+| trout SHELL higher in low water | 307 | 284 | 0.28 | 0.243 | 1.15 | 0.35 | 1.14 | 1.45 | NO SIGNAL |
+| trout FLAT lower in low water | 307 | 284 | 0.176 | 0.208 | 1.18 | 0.35 | 1.55 | 1.44 | NO SIGNAL |
+| redfish ANYLOC higher in low water | 252 | 244 | 0.746 | 0.795 | 0.94 | 0.2 | 0.95 | 0.98 | NO SIGNAL |
+| redfish DEEP higher in low water | 252 | 244 | 0.048 | 0.045 | 1.06 | 1.0 | 1.19 | 2.23 | NO SIGNAL |
+| redfish DRAINONLY higher in low water | 252 | 244 | 0.056 | 0.057 | 0.97 | 1.0 | 0.83 | 0.41 | NO SIGNAL |
+| redfish MARSHLAKE lower in low water | 252 | 244 | 0.286 | 0.295 | 1.03 | 0.84 | 1.15 | 1.31 | NO SIGNAL |
+| redfish SHELL higher in low water | 252 | 244 | 0.103 | 0.074 | 1.4 | 0.27 | 0.88 | 1.91 | NO SIGNAL |
+| redfish FLAT lower in low water | 252 | 244 | 0.111 | 0.111 | 1.0 | 1.0 | 0.83 | 0.7 | NO SIGNAL |
