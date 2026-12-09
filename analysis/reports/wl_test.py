@@ -67,3 +67,17 @@ for var, nm in (('wl7', 'observed level (MLLW)'), ('off7', 'observed minus predi
                 out.append(f"| {sp} {term} {'higher' if higher else 'lower'} in low water | {s['na']} | {s['nb']} | {s['pa']} | {s['pb']} | {s['ratio']} | {s['p']} | {s['drop_top']} | {s['capped']} | {s['verdict']} |")
     out.append('')
 open(f'{HERE}/out/wl-test.md', 'w').write('\n'.join(out) + '\n'); print('\n'.join(out))
+# Season control: thirds computed within each calendar month (per region), so low/high water is relative to that month.
+out = ['', '## Season-controlled: lowest vs highest third WITHIN each calendar month, by region', '', hdr]
+for var in ('wl7', 'off7'):
+    for reg in ['galveston', 'matagorda', 'sabine']:
+        d = df[(df.region == reg) & df[var].notna()].copy()
+        if len(d) < 60: continue
+        q = d.groupby('month')[var].transform(lambda x: pd.qcut(x.rank(method='first'), 3, labels=False))
+        out.append(f'| {reg}, {var} (within-month thirds) | | | | | | | | | |')
+        for sp in ['trout', 'redfish']:
+            dd = d[d[f'has_{sp}']]; qq = q[dd.index]
+            for term, higher in (('DEEP', True), ('DRAIN', True), ('SHELL', True), ('FLAT', False)):
+                s = compare(dd[qq == 0], dd[qq == 2], f'{sp}_{term}', higher)
+                out.append(f"| {sp} {term} {'higher' if higher else 'lower'} in low water | {s['na']} | {s['nb']} | {s['pa']} | {s['pb']} | {s['ratio']} | {s['p']} | {s['drop_top']} | {s['capped']} | {s['verdict']} |")
+open(f'{HERE}/out/wl-test.md', 'a').write('\n'.join(out) + '\n'); print('\n'.join(out))
