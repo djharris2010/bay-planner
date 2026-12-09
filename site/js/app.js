@@ -998,22 +998,66 @@
    * to that pass's scenes so everything shown is from the one labeled date; areas that pass missed stay see-through.
    * Nothing here feeds the spot finder or the score. Tiles are cross-origin, so the service worker never caches them. */
   function satDateLabel(d) { var p = d.split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2])).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' }); }
-  /* Reefs (DJ, Dec 7): in-bay oyster reef sites from TPWD as outlines, on by default. No Gulf reefs. The spot finder
-   * reads the same TPWD layer as reef/shell; this layer is the map view. collector/reefs.mjs writes data/reefs.json. */
-  function addReefs(ctrl) {
-    getJSON('data/reefs.json').then(function (j) {
-      if (!j || !j.reefs || !j.reefs.length) return;
-      var lay = L.layerGroup();
-      j.reefs.forEach(function (r) {
-        var bits = [r.kind, r.year ? String(r.year) : ''].filter(Boolean).map(esc).join(' &middot; ');
-        var pop = '<b>' + esc(r.name || 'Oyster reef') + '</b>' + (bits ? '<br>' + bits : '') + '<br><span class="meta">Source: TPWD oyster restoration sites</span>';
-        var shape = r.ring && r.ring.length > 2
-          ? L.polygon(r.ring, { color: '#ff9f6b', weight: 2, fillColor: '#ff9f6b', fillOpacity: 0.25, className: 'reefshape' })
-          : L.circleMarker([r.lat, r.lng], { radius: 5, color: '#ff9f6b', weight: 2, fillOpacity: 0.25 });
-        shape.bindTooltip(esc(r.name || 'Oyster reef'), { direction: 'top', sticky: true }).bindPopup(pop).addTo(lay);
+  /* Habitat layers (DJ, Dec 9): full oyster reef and seagrass outlines from the TPWD surveys, DISPLAY ONLY. Off by
+   * default; the outlines load the first time a layer is ticked and draw from zoom HAB_ZOOM in. Two muted colors kept
+   * off the score scale and thinner than the scored glow, each over a dark casing so it shows on imagery. The survey
+   * years are in the layer name. A bay with no survey shows nothing: unmapped, not empty. The old "Reefs" layer
+   * (restoration sites only) is folded into the oyster layer. The spot finder reads the same surveys itself. */
+  var HAB_ZOOM = 11, HAB = { reef: { name: 'Oyster reef', color: '#f1e3c4', dash: null }, grass: { name: 'Seagrass', color: '#b9e6a0', dash: '4 3' } };
+  function addHabitat(ctrl) {
+    getJSON('data/habitat.json').then(function (idx) {
+      window.__bpHabitat = {};
+      Object.keys(HAB).forEach(function (kind) {
+        var e = idx && idx[kind]; if (!e || !e.polygons) return;
+        var h = HAB[kind], group = L.layerGroup(), inner = null, loading = false;
+        var yrs = e.years[0] === e.years[1] ? String(e.years[0]) : e.years[0] + '-' + e.years[1];
+        var st = window.__bpHabitat[kind] = { group: group, loaded: false, drawn: 0, polygons: e.polygons, kb: e.kb };
+        function show() { var on = !!inner && MAP.hasLayer(group) && MAP.getZoom() >= HAB_ZOOM; if (inner) { if (on && !group.hasLayer(inner)) group.addLayer(inner); if (!on && group.hasLayer(inner)) group.removeLayer(inner); } st.drawn = on ? e.polygons : 0; }
+        function load() {
+          if (inner || loading) return show(); loading = true;
+          getJSON(e.file).then(function (j) {
+            if (!MAP.getPane('habPane')) { MAP.createPane('habPane'); MAP.getPane('habPane').style.zIndex = 380; }
+            var rend = L.canvas({ pane: 'habPane', padding: 0.3 }), fg = L.layerGroup();
+            j.polys.forEach(function (p) {
+              var rings = p[1].map(function (r) { var o = []; for (var i = 0; i < r.length; i += 2) o.push([r[i], r[i + 1]]); return o; }), L0 = j.layers[p[0]] || {};
+              L.polygon(rings, { renderer: rend, pane: 'habPane', color: '#0b171c', weight: 3, opacity: 0.45, fill: false, interactive: false }).addTo(fg);
+              L.polygon(rings, { renderer: rend, pane: 'habPane', color: h.color, weight: 1.2, opacity: 0.95, dashArray: h.dash, fillColor: h.color, fillOpacity: 0.1 })
+                .bindPopup('<b>' + esc(h.name) + '</b><br><span class="meta">' + esc(L0.label || '') + '</span>', { autoPan: false }).addTo(fg);
+            });
+            inner = fg; st.loaded = true; loading = false; show();
+          }).catch(function () { loading = false; });
+        }
+        MAP.on('overlayadd', function (ev) { if (ev.layer === group) load(); });
+        MAP.on('overlayremove', function (ev) { if (ev.layer === group) show(); });
+        MAP.on('zoomend', show);
+        ctrl.addOverlay(group, h.name + ' (TPWD ' + yrs + ')');
       });
-      lay.addTo(MAP); ctrl.addOverlay(lay, 'Reefs'); window.__bpReefs = { layer: lay, n: j.reefs.length };
-    }).catch(function () { /* no reef file this run: the layer is simply not offered */ });
+    }).catch(function () { /* no habitat index this run: the layers are simply not offered */ });
+  }
+  /* Structure layer (DJ, Dec 9): the dredged channel edges, jetties and piers the spots were found on, DISPLAY ONLY,
+   * off by default, from zoom HAB_ZOOM in. Drawn from the outlines already saved on the spots (within 0.6 mi of a
+   * pin), so it is not a full chart of every channel or pier. Neutral color, off the score scale. */
+  function addStructures(ctrl) {
+    var group = L.layerGroup(), inner = null, st = window.__bpStruct = { group: group, drawn: 0, shapes: 0 };
+    function build() {
+      if (!MAP.getPane('habPane')) { MAP.createPane('habPane'); MAP.getPane('habPane').style.zIndex = 380; }
+      var fg = L.layerGroup(), n = 0;
+      SPOTS.forEach(function (s) {
+        var m = /^cand-(channel|structure)/.exec(s.id || ''), sh = s.shape; if (!m || !sh) return;
+        (sh.lines || (sh.pts && sh.pts.length > 1 ? [sh.pts] : [])).forEach(function (pts) {
+          var mk = function (o) { return sh.closed ? L.polygon(pts, o) : L.polyline(pts, o); };
+          mk({ pane: 'habPane', color: '#0b171c', weight: 3.5, opacity: 0.45, fill: false, interactive: false }).addTo(fg);
+          mk({ pane: 'habPane', color: '#c9d6ea', weight: 1.5, opacity: 0.95, fill: false })
+            .bindPopup('<b>' + (m[1] === 'channel' ? 'Dredged channel edge' : 'Structure') + '</b><br><span class="meta">' + esc(s.name.split(',')[0]) + ' &middot; ' + esc(((s.sources || [])[0] || {}).layer || '') + '</span>', { autoPan: false }).addTo(fg);
+          n++;
+        });
+      });
+      st.shapes = n; return fg;
+    }
+    function show() { var want = MAP.hasLayer(group) && MAP.getZoom() >= HAB_ZOOM; if (want && !inner) inner = build(); if (inner) { if (want && !group.hasLayer(inner)) group.addLayer(inner); if (!want && group.hasLayer(inner)) group.removeLayer(inner); } st.drawn = want ? st.shapes : 0; }
+    MAP.on('overlayadd overlayremove', function (ev) { if (ev.layer === group) show(); });
+    MAP.on('zoomend', show);
+    ctrl.addOverlay(group, 'Channel edges, jetties, piers (at spots)');
   }
   function addSatellite(ctrl) {
     getJSON('data/satellite.json').then(function (j) {
@@ -1110,7 +1154,8 @@
     LAY.heat = L.layerGroup().addTo(MAP);
     var menu = {}; Object.keys(BASES).forEach(function (k) { if (k !== 'aerial') menu[BASES[k].name] = base[BASES[k].name]; });
     var ctrl = L.control.layers(menu, { 'Heat zones': LAY.heat, 'Your spots': LAY.spots, 'Spots': LAY.cands, 'Public ramps': LAY.ramps, 'NOAA stations': LAY.stations, 'Zone labels': LAY.zones }, { collapsed: true, position: 'topright' }).addTo(MAP);
-    addReefs(ctrl);
+    addHabitat(ctrl);
+    addStructures(ctrl);
     addSatellite(ctrl);
     addBottom(ctrl);
     L.control.scale({ imperial: true, metric: false, position: 'bottomright' }).addTo(MAP);

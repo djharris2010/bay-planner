@@ -60,6 +60,28 @@ try {
     const u2 = await p.evaluate(() => ({ n: window.__bpUnder, drawn: document.querySelectorAll('.undermark').length }));
     if (u2.n !== 0 || u2.drawn !== 0) fails.push('dim marks still drawn at zoom 11');
   }
+  // Habitat layers (oyster reef, seagrass): off and not loaded at page load; ticking one loads its outlines and draws
+  // them from zoom 11 in, nothing at zoom 10; unticking clears them. Frames on imagery for the review.
+  {
+    const hab = () => p.evaluate(() => { const h = window.__bpHabitat || {}, o = {}; for (const k of Object.keys(h)) o[k] = { loaded: h[k].loaded, drawn: h[k].drawn, polygons: h[k].polygons, kb: h[k].kb, on: window.__bpMap.hasLayer(h[k].group) }; const s = window.__bpStruct; if (s) o.struct = { loaded: false, drawn: s.drawn, polygons: s.shapes || s.drawn, kb: 0, on: window.__bpMap.hasLayer(s.group) }; return o; });
+    const tick = (on) => p.evaluate((on) => { document.querySelectorAll('.leaflet-control-layers-overlays label').forEach((l) => { if (/^\s*(Oyster reef \(TPWD|Seagrass \(TPWD|Channel edges, jetties)/.test(l.textContent)) { const i = l.querySelector('input'); if (i.checked !== on) i.click(); } }); }, on);
+    const menu = (open) => p.evaluate((open) => document.querySelector('.leaflet-control-layers').classList.toggle('leaflet-control-layers-expanded', open), open);
+    const h0 = await hab(), kinds = Object.keys(h0);
+    out.habitat = { offered: kinds, atLoad: h0 };
+    if (!kinds.length) warns.push('habitat layers not offered this run (no data/habitat.json)');
+    else {
+      if (kinds.some((k) => h0[k].loaded || h0[k].on)) fails.push('a habitat layer is on or loaded at page load');
+      await menu(true); await settle(300); await shot('hab-menu-off'); await tick(true); await menu(false);
+      const views = [['hab-galveston-z11', [29.45, -94.85], 11], ['hab-galveston-z13', [29.50, -94.72], 13], ['hab-westbay-z11', [29.20, -95.03], 11], ['hab-westbay-z13', [29.277, -94.973], 13]];
+      for (const [name, ll, z] of views) { await p.evaluate(([ll, z]) => { window.__bpMap.setView(ll, z, { animate: false }); }, [ll, z]); await settle(2500); out.habitat[name] = await hab(); await shot(name); }
+      const h1 = await hab();
+      if (kinds.some((k) => (k !== 'struct' && !h1[k].loaded) || !h1[k].drawn || h1[k].drawn !== h1[k].polygons)) fails.push('habitat layers ticked but not all loaded and drawn: ' + JSON.stringify(h1));
+      await p.evaluate(() => { window.__bpMap.setZoom(10, { animate: false }); }); await settle(1200);
+      const h2 = await hab(); if (kinds.some((k) => h2[k].drawn !== 0)) fails.push('habitat outlines still drawn at zoom 10');
+      await p.evaluate(() => { window.__bpMap.setZoom(11, { animate: false }); }); await settle(800); await tick(false); await settle(400);
+      const h3 = await hab(); if (kinds.some((k) => h3[k].drawn !== 0 || h3[k].on)) fails.push('habitat outlines stayed after unticking');
+    }
+  }
   // Zoom in until the numbered pins show.
   // Zoom in on the top-ranked spot of the opening view (the middle of a zone can be marsh with no spots).
   await p.evaluate(() => { const m = window.__bpMap, t = (window.__bpTop || [])[0]; if (!t) m.setZoom(Math.max(12, m.getZoom())); return t || null; }).then((t) => t && centerOn(t.lat, t.lng, 12)); await settle();

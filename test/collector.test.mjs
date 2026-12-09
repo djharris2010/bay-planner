@@ -333,20 +333,23 @@ test('spot alert: CST offset and the issue text', async () => {
   assert.equal((m.body.match(/^\| 8\d /gm) || []).length, 2); // one row per spot
 });
 
-test('reefs: one point per site inside the region, fields picked by name', async () => {
-  const { toReefs, repPoint } = await import('../collector/reefs.mjs');
-  assert.deepEqual(repPoint({ x: -95, y: 29 }), [29, -95]);
-  assert.deepEqual(repPoint({ rings: [[[-95, 29], [-94, 29], [-94, 30], [-95, 30]]] }), [29.5, -94.5]);
-  const b = [[28.38, -96.62], [29.8, -94.3]];
-  const r = toReefs([
-    { attributes: { OBJECTID: 1, Site_Name: 'Test Reef', Material: 'Concrete', Year_Deployed: 2019 }, geometry: { x: -95.0, y: 29.2 } },
-    { attributes: { OBJECTID: 2, Site_Name: 'Far Reef' }, geometry: { x: -97.5, y: 27.5 } },
-    { attributes: { OBJECTID: 3 }, geometry: null }
-  ], b, 'L0');
-  assert.equal(r.length, 1);
-  assert.equal(r[0].name, 'Test Reef'); assert.equal(r[0].kind, 'Concrete'); assert.equal(r[0].year, '2019');
-  const p = toReefs([{ attributes: { Location: 'Dollar Reef', CultchType: 'Limestone', Year: 0, Acreage: 0.3 }, geometry: { rings: [[[-94.87, 29.45], [-94.86, 29.45], [-94.86, 29.46], [-94.87, 29.45]]] } }], b, 'L0');
-  assert.equal(p[0].name, 'Dollar Reef'); assert.equal(p[0].kind, 'Limestone'); assert.equal(p[0].year, null); assert.equal(p[0].ring.length, 4);
+test('habitat layers: rings flattened and rounded, repeats across region boxes skipped, index carries years and sizes', async () => {
+  const { toPolys, labelYears, indexEntry } = await import('../collector/habitat.mjs');
+  const seen = new Set();
+  const f = [
+    { attributes: { OBJECTID: 1 }, geometry: { rings: [[[-95.123456, 29.123456], [-95.1, 29.1], [-95.1, 29.2], [-95.123456, 29.123456]], [[-95, 29], [-94.9, 29]]] } },
+    { attributes: { OBJECTID: 2 }, geometry: null }
+  ];
+  const p = toPolys(f, 0, seen);
+  assert.equal(p.length, 1); assert.equal(p[0][0], 0);
+  assert.equal(p[0][1].length, 1, 'the 2-point ring is dropped');
+  assert.deepEqual(p[0][1][0].slice(0, 4), [29.12346, -95.12346, 29.1, -95.1]);
+  assert.equal(toPolys(f, 0, seen).length, 0, 'the same feature from an overlapping box is not drawn twice');
+  assert.equal(toPolys(f, 1, seen).length, 1, 'the same id in another survey layer is a different feature');
+  assert.deepEqual(labelYears({ label: 'TPWD oyster habitat, Galveston Bay 2008-2016', year: 2016 }), [2008, 2016]);
+  assert.deepEqual(labelYears({ label: 'no year here', year: 2021 }), [2021, 2021]);
+  const e = indexEntry('reef', [{ label: 'A 2007', year: 2007 }, { label: 'B 2008-2016', year: 2016 }], [[0, []], [1, []], [1, []]], 2048);
+  assert.deepEqual([e.file, e.years, e.polygons, e.kb, e.layers.map((x) => x.n)], ['data/habitat-reef.json', [2007, 2016], 3, 2, [1, 2]]);
 });
 
 import { applyTideOffset } from '../collector/lib.mjs';

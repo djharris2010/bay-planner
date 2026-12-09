@@ -1,0 +1,87 @@
+// Full oyster reef and seagrass outlines for the two habitat map layers (DJ, Dec 9). Display only: nothing here
+// feeds the spot finder or the score (the finder reads the same TPWD layers itself, collector/candidates.mjs LAYERS).
+// Writes site/data/habitat-reef.json and habitat-grass.json (outlines) plus the small site/data/habitat.json index the
+// page reads at load, so the big files are fetched only when a layer is ticked. A kind's file is written only when
+// every one of its source layers answered: a half-fetched map would look like "no reef here".
+import { readFile, writeFile, stat, appendFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { LAYERS } from './candidates.mjs';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const TPWD = 'https://services1.arcgis.com/1mtXwieMId59thmg/ArcGIS/rest/services';
+const OFFSET_DEG = 0.00008; // outline simplified to about 30 ft; the layers draw from zoom 11 in
+const r5 = (v) => Math.round(v * 1e5) / 1e5;
+
+// Survey years in a layer label ("... 2008-2016" gives [2008, 2016]); falls back to the layer's own year.
+export function labelYears(L) { const m = (L.label.match(/\b(19|20)\d\d\b/g) || []).map(Number); return m.length ? [Math.min(...m), Math.max(...m)] : [L.year, L.year]; }
+
+// Esri polygon features -> [[layerIndex, [ring, ...]], ...]; a ring is a flat [lat, lng, lat, lng, ...] list rounded
+// to 5 decimals. Rings with fewer than 4 points are dropped. Features already seen (by id) are skipped, since the
+// region boxes overlap.
+export function toPolys(features, li, seen) {
+  const out = [];
+  for (const f of features || []) {
+    const a = f.attributes || {}, id = a.OBJECTID != null ? a.OBJECTID : a.FID != null ? a.FID : a.ObjectId;
+    if (id != null) { const k = li + ':' + id; if (seen.has(k)) continue; seen.add(k); }
+    const rings = ((f.geometry && f.geometry.rings) || []).filter((r) => r.length >= 4).map((r) => { const o = []; r.forEach(([x, y]) => { o.push(r5(y), r5(x)); }); return o; });
+    if (rings.length) out.push([li, rings]);
+  }
+  return out;
+}
+
+// The index entry for one kind: what the layer menu and map key need without loading the outlines.
+export function indexEntry(kind, layers, polys, bytes) {
+  const ys = layers.map(labelYears), lo = Math.min(...ys.map((y) => y[0])), hi = Math.max(...ys.map((y) => y[1]));
+  return { file: `data/habitat-${kind}.json`, years: [lo, hi], polygons: polys.length, kb: Math.round(bytes / 1024), layers: layers.map((L, i) => ({ label: L.label, n: polys.filter((p) => p[0] === i).length })) };
+}
+
+const getJson = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`HTTP ${r.status}`); const j = await r.json(); if (j.error) throw new Error(j.error.message || 'service error'); return j; };
+
+async function fetchLayer(svc, boxes, li, seen) {
+  const url = `${TPWD}/${svc}/FeatureServer/0`, meta = await getJson(`${url}?f=json`);
+  const page = !!(meta.advancedQueryCapabilities && meta.advancedQueryCapabilities.supportsPagination), size = Math.min(meta.maxRecordCount || 1000, 1000);
+  const out = [];
+  for (const [[s, w], [n, e]] of boxes) {
+    for (let offset = 0; offset < 100000; offset += size) {
+      const q = new URLSearchParams({ where: '1=1', geometry: `${w},${s},${e},${n}`, geometryType: 'esriGeometryEnvelope', inSR: '4326', outSR: '4326', spatialRel: 'esriSpatialRelIntersects', outFields: meta.objectIdField || 'OBJECTID', returnGeometry: 'true', geometryPrecision: '5', maxAllowableOffset: String(OFFSET_DEG), f: 'json' });
+      if (page) { q.set('resultOffset', String(offset)); q.set('resultRecordCount', String(size)); }
+      const j = await getJson(`${url}/query?${q}`);
+      out.push(...toPolys(j.features, li, seen));
+      if (!page || !j.exceededTransferLimit || !(j.features || []).length) break;
+    }
+  }
+  return out;
+}
+
+async function main() {
+  const cfg = JSON.parse(await readFile(resolve(ROOT, 'site/config.json'), 'utf8'));
+  const boxes = (cfg.regions && cfg.regions.length ? cfg.regions.map((r) => r.bounds) : [cfg.region.bounds]);
+  const idxPath = resolve(ROOT, 'site/data/habitat.json');
+  let index = {}; try { index = JSON.parse(await readFile(idxPath, 'utf8')); } catch { /* first run */ }
+  let fresh = 0;
+  for (const kind of ['reef', 'grass']) {
+    const layers = LAYERS.filter((L) => L.kind === kind), polys = [], seen = new Set(), bad = [];
+    for (let i = 0; i < layers.length; i++) {
+      try { const p = await fetchLayer(layers[i].svc, boxes, i, seen); polys.push(...p); console.log(`  habitat ${kind}: ${layers[i].label}: ${p.length} polygons`); }
+      catch (err) { bad.push(`${layers[i].label}: ${err.message}`); }
+    }
+    const file = resolve(ROOT, `site/data/habitat-${kind}.json`);
+    if (bad.length || !polys.length) {
+      // Keep whatever copy is already on disk (the workflow restores last week's from its cache); never write a partial map.
+      let kept = false; try { await stat(file); kept = !!index[kind]; } catch { /* none */ }
+      if (!kept) delete index[kind];
+      console.log(`habitat ${kind}: NOT refreshed (${bad.join(' | ') || 'no polygons returned'}); ${kept ? 'keeping the earlier copy' : 'layer not offered this run'}`);
+      continue;
+    }
+    const body = JSON.stringify({ generated: new Date().toISOString(), kind, source: TPWD, layers: layers.map((L) => ({ label: L.label, year: L.year })), polys });
+    await writeFile(file, body);
+    index[kind] = indexEntry(kind, layers, polys, Buffer.byteLength(body)); fresh++;
+    const verts = polys.reduce((a, p) => a + p[1].reduce((b, r) => b + r.length / 2, 0), 0);
+    console.log(`habitat ${kind}: ${polys.length} polygons, ${verts} points, ${index[kind].kb} KB, surveys ${index[kind].years.join('-')}`);
+  }
+  await writeFile(idxPath, JSON.stringify(index));
+  // Tells the workflow whether this week's copy is whole and can be cached.
+  if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `complete=${fresh === 2}\n`);
+}
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch((e) => { console.error(e); process.exitCode = 1; });
