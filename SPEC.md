@@ -104,7 +104,7 @@ This is the one rules page. Every thread reads it before building, and any PR th
 | Rule | Backing |
 |---|---|
 | A rule conflict goes to DJ the same day. It is never parked. | Standing rule |
-| Fable second-reads all work before merge: code, data, docs and research. DJ's four review rules apply to every read: (1) photo-sample pins on the imagery, (2) a bad/good pin gate (known-bad pins must stay out, known-good pins must stay in), (3) a blind read (the reviewer forms its own view before seeing the builder's conclusion), (4) whatever was not verified is listed first. | Standing rule (DJ, Dec 9) |
+| Fable second-reads all work before merge: code, data, docs and research. DJ's four review rules apply to every read: (1) every PR that adds or moves pins gets a random photo sample of those pins, chosen by the reviewer after the build; no photos means hold, not pass, (2) a bad/good pin gate (known-bad pins must stay out, known-good pins must stay in), (3) a blind read (the reviewer forms its own view before seeing the builder's conclusion), (4) whatever was not verified is listed first. | Standing rule (DJ, Dec 8 22:58 and 23:03 CT) |
 | The feature pause (from Dec 8 11:13 CT) was lifted Dec 9 at 10:08 CT. Changes go ahead before the Dec 12-13 trip as long as they pass CI, the phone gate and Fable's read. | DJ's pick (Dec 9) |
 | Unproven rules are marked as unproven on this rules page. The app itself carries no such labels. | Standing rule |
 
