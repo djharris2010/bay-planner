@@ -385,8 +385,6 @@
     // No fixed text on the page (DJ: "if it's stagnant text, it needs to go"): the bait, species and go/stay
     // paragraphs are no longer shown. Labels, units and live data stay.
     if ($('notesbody')) { var afdH = afdBlock(a); $('notesbody').innerHTML = afdH; $('notes').hidden = !afdH; }
-    $('water').value = c && c.waterF != null ? Math.round(c.waterF) : '';
-    $('waterlbl').textContent = 'Water temp (F), ' + z.name;
   }
 
   // Measured water level vs the tide table at the nearest gauge. Shown for today only: the gap fades as the weather
@@ -1641,12 +1639,6 @@
     }, { passive: true });
     if (window.ResizeObserver) new ResizeObserver(sideFit).observe(side);
     sideFit();
-    $('water').addEventListener('change', function () {
-      var v = +$('water').value; if (!(v >= 40 && v <= 90)) return;
-      var d = areaData(state.zone); if (!d) return;
-      if (!d.waterF) d.waterF = new Array(7).fill(v);
-      d.waterF[state.day] = v; rebuild(); render();
-    });
     function saveBoat() { writeLS(LS.boat, { greenMph: cfg.boat.greenMph, amberMph: cfg.boat.amberMph }); rebuild(); render(); }
     $('g').addEventListener('change', function () { var v = +$('g').value; if (v > 0) { cfg.boat.greenMph = v; if (cfg.boat.amberMph < v) { cfg.boat.amberMph = v; $('a').value = v; } saveBoat(); } });
     $('a').addEventListener('change', function () { var v = +$('a').value; if (v > 0) { cfg.boat.amberMph = Math.max(v, cfg.boat.greenMph); $('a').value = cfg.boat.amberMph; saveBoat(); } });
