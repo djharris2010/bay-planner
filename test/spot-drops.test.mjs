@@ -32,7 +32,7 @@ test('spotDrops: on the snapshot, every listed spot still there is dropped and n
   const n = snap.candidates.length, d = applySpotDrops(snap, cfg.spotDrops);
   assert.ok(d.length >= present);
   assert.equal(snap.candidates.length, n - d.length);
-  for (const id of d) assert.match(id, /^cand-(narrows|drain|channel|pass)-/);
+  for (const id of d) assert.match(id, /^cand-(narrows|drain|channel|pass|structure)-/);
 });
 
 test('spotDrops: no list or empty doc is a no-op', () => {
