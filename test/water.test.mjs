@@ -91,3 +91,51 @@ test('narrows: a dead-end canal and a cut under 100 ft are not narrows', () => {
   const tiny = ring([[0, 0], [3000, 0], [3000, 3000], [1540, 3000], [1540, 3800], [3000, 3800], [3000, 6800], [0, 6800], [0, 3800], [1460, 3800], [1460, 3000], [0, 3000]]);
   assert.equal(findNarrows(buildWaterIndex({ lakes: [tiny] })).narrows.length, 0);
 });
+
+// ---- Finder math fixes (DJ, Dec 8) ----
+import { coastWaterSide, openWaterRings, mappedWater } from '../collector/water.mjs';
+
+test('coastWaterSide: water side of the coastline at any distance (checkPoint only looks ~1 mi); no coastline = null', () => {
+  assert.equal(coastWaterSide(idx, 29.05, -95.0 + ftE(300)), true);
+  assert.equal(coastWaterSide(idx, 29.05, -95.0 - ftE(300)), false);
+  assert.equal(coastWaterSide(idx, 29.05, -95.0 - ftE(5 * 5280)), false, '5 mi inland is land, not "open water"');
+  assert.equal(coastWaterSide(idx, 29.05, -95.0 + ftE(3 * 5280)), true);
+  assert.equal(coastWaterSide(idx, 29.2, -95.0 + ftE(300)), true, 'off the end of the way');
+  assert.equal(coastWaterSide(buildWaterIndex({ lakes: [lakeA, lakeB] }), 29.05, -95.0), null);
+});
+
+test('openWaterRings: a round bay-sized water area counts; a long river polygon, a small pond and a basin do not', () => {
+  const sq = (mi, w = mi) => { const dy = mi / 69, dx = w / (69 * Math.cos((29.5 * Math.PI) / 180)); return [{ lat: 29.5, lon: -95 }, { lat: 29.5, lon: -95 + dx }, { lat: 29.5 + dy, lon: -95 + dx }, { lat: 29.5 + dy, lon: -95 }, { lat: 29.5, lon: -95 }]; };
+  const way = (g, tags = {}) => ({ type: 'way', tags: { natural: 'water', ...tags }, geometry: g });
+  const bay = way(sq(2)), river = way(sq(0.05, 80)), pond = way(sq(0.3)), basin = way(sq(2), { water: 'basin' });
+  const kept = openWaterRings([bay, river, pond, basin]);
+  assert.equal(kept.length, 1);
+  assert.equal(kept[0].length, 5);
+  // A relation drawn in two pieces is joined first.
+  const g = sq(2), rel = { type: 'relation', tags: { natural: 'water' }, members: [{ role: 'outer', geometry: g.slice(0, 3) }, { role: 'outer', geometry: g.slice(2) }] };
+  assert.equal(openWaterRings([rel]).length, 1);
+});
+
+test('mappedWater: null without a bay list (older shoreline cache); else back lakes, bay areas and the coastline water side', () => {
+  assert.equal(mappedWater(idx), null);
+  const big = [[29.3, -95.3], [29.3, -95.25], [29.35, -95.25], [29.35, -95.3], [29.3, -95.3]];
+  const w = mappedWater(buildWaterIndex({ coast, lakes: [lakeA, lakeB], bays: [big] }));
+  assert.equal(w(29.05, -95.0 + ftE(300)), true);
+  assert.equal(w(29.055, -95.015), true, 'in the back lake');
+  assert.equal(w(29.32, -95.27), true, 'in a bay-sized water area far inland');
+  assert.equal(w(29.05, -95.0 - ftE(5 * 5280)), false, 'on land 5 mi inland');
+});
+
+test('narrows: a gap between the shore and a small islet (under 2 acres) is not a narrows; a real island still counts', () => {
+  // Mainland coastline along y = 0 running west (water on the right = north). Islet 900 x 90 ft (1.9 ac), 300 ft north.
+  // OSM islands run counter-clockwise so the water outside is on the right.
+  const kxFt = 364000 * Math.cos((29.5 * Math.PI) / 180), L = ([x, y]) => [29.5 + ftN(y), -95.05 + x / kxFt];
+  const shore = [[6000, 0], [-6000, 0]].map(L);
+  const isl = (w, h) => [[-w / 2, 300], [w / 2, 300], [w / 2, 300 + h], [-w / 2, 300 + h], [-w / 2, 300]].map(L);
+  const small = findNarrows(buildWaterIndex({ coast: [shore, isl(900, 90)] }));
+  const asBank = findNarrows(buildWaterIndex({ coast: [shore, isl(900, 90)] }), { minBankAcres: 0 });
+  assert.ok(asBank.narrows.length >= 1, 'the old rule read the islet gap as a pinch: ' + JSON.stringify(asBank.stats));
+  assert.equal(small.narrows.length, 0, JSON.stringify(small.narrows));
+  const big = findNarrows(buildWaterIndex({ coast: [shore, isl(900, 400)] }));
+  assert.ok(big.narrows.length >= 1, 'an 8 acre island is a real bank');
+});

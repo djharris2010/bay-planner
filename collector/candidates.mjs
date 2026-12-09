@@ -13,9 +13,9 @@ import { readFile, writeFile, mkdir, stat, copyFile, utimes } from 'node:fs/prom
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell, regionConfig, dropGuard, spotRegion, shapeNear, linesNear, clockwiseRing, openBayWithin } from './lib.mjs';
+import { ringArea, ringCentroid, milesBetween, round1, thinBySpacing, bearingName, parseRamps, seabedBottom, shoreIndex, distToShoreMi, waterwayMouths, structureTip, gridCell, regionConfig, dropGuard, spotRegion, shapeNear, linesNear, clockwiseRing, openBayWithin, spotId } from './lib.mjs';
 import { overpass, fallbacks } from './overpass.mjs';
-import { buildWaterIndex, fixPin, checkPoint, channelLip, passEdge, inLake, findNarrows, flowOut, BANK_FT, MAX_MOVE_FT } from './water.mjs';
+import { buildWaterIndex, fixPin, checkPoint, channelLip, passEdge, inLake, findNarrows, flowOut, mappedWater, BANK_FT, MAX_MOVE_FT } from './water.mjs';
 import { DEM_SOURCE, BLUETOPO_SOURCE, ringPoints, depthsFromRing, datumStations, nearestDatum, sampleNavd, bluetopoSample, surveyLabel } from './dem.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -219,6 +219,12 @@ function nearestBottom(seabed, lat, lng) {
   return best && bd <= SEABED_MI ? { bottom: best.bottom, natsur: best.natsur, mi: bd } : null;
 }
 // Open Gulf check: fetch runs 15 mi (the cap) to the SE, S and SW -> not inside a bay.
+// config.spotPins entry for a spot of `kind` whose pin is within nearFt of the entry's `near` or `to` point, or null.
+function handPin(cfg, kind, p) {
+  const pins = cfg.spotPins || {}, nearFt = pins.nearFt || 600;
+  const ft = (a, b) => Math.hypot((a[0] - b[0]) * 364000, (a[1] - b[1]) * 364000 * Math.cos((a[0] * Math.PI) / 180));
+  return (pins.spots || []).find((x) => x.kind === kind && Math.min(ft(p, x.near), ft(p, x.to)) <= nearFt) || null;
+}
 function inGulf(f16) { return !!f16 && [6, 8, 10].every((i) => f16[i] >= 14.9); }
 
 async function structureCandidates(cfg, shore, enc, problems, sources) {
@@ -299,7 +305,7 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
         // It replaces the old 0.3 mi test for unnamed drains and wins over "named drains are always kept".
         // Unnamed ones that fail are skipped here so they do not use up a grid cell's slots; named ones are tested and
         // reported in the drop list where the spots are thinned.
-        if (!m.name && openBayWithin(lat, lng, shore, { ...OPEN_BAY, isBay: WATER ? (la, ln) => inLake(WATER, la, ln) : null }) == null) continue;
+        if (!m.name && openBayWithin(lat, lng, shore, { ...OPEN_BAY, isBay: WATER ? (la, ln) => inLake(WATER, la, ln) : null, isWater: mappedWater(WATER) }) == null) continue;
         perZone[cellOf(m.lat, m.lng)] = (perZone[cellOf(m.lat, m.lng)] || 0) + 1; kept.push(m);
         const d = enc.length ? await depthAt(enc, lat, lng) : null, b = bottomFor(lat, lng);
         // Heat-zone shape (DJ, Dec 7): the last 0.3 mi of the bayou or creek, plus the banks right at its mouth.
@@ -318,13 +324,20 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
       passes.push({ lat: lat0, lng: lng0, name }); // the center, for de-duplicating OSM vs the hand list
       // Option 4 (DJ, Dec 7): pin on the pass edge, PASS_EDGE_FT off the nearer bank, not mid-channel.
       const edge = WATER ? passEdge(WATER, lat0, lng0, PASS_EDGE_FT) : null;
-      const lat = edge ? edge.lat : lat0, lng = edge ? edge.lng : lng0;
+      let lat = edge ? edge.lat : lat0, lng = edge ? edge.lng : lng0;
       if (edge) srcNote += `; pin ${Math.round(edge.bankFt)} ft off the nearer bank`;
+      // A pin moved by hand after a photo check (config.spotPins, DJ Dec 8) is placed here, before the water check, depth,
+      // flow direction and place name are worked out, so all of them come from the new point (Fable).
+      const hp = handPin(cfg, 'pass', [lat, lng]);
+      // The id stays the one the finder's own pin gives (Fable): thumbs, fished-it and catch logs keep pointing at the
+      // spot, and the merge fallback (applySpotPins) keeps the same id.
+      const idAt = hp ? [Math.round(lat * 1e5) / 1e5, Math.round(lng * 1e5) / 1e5] : null;
+      if (hp) { lat = hp.to[0]; lng = hp.to[1]; srcNote += `; pin moved by hand after a photo check (${hp.why})`; }
       const area = zoneOf(cfg, lat, lng);
       let d = enc.length ? await depthAt(enc, lat, lng) : null; if (d && d.atM[1] <= 0) d = null; // drying center: depth unknown
       const b = bottomFor(lat, lng), f16 = P.fetchByDir(lat, lng, shore, 15);
       const pl = linesNear(shore, lat, lng, 0.3, 3); // the pass's banks near the pin
-      out.push({ kind: 'pass', lat, lng, area, f16, label: /pass|cut|roads|channel/i.test(name) ? name : `${name} (narrows)`, type: 'cut', bottom: b ? b.bottom : 'mixed',
+      out.push({ kind: 'pass', lat, lng, area, f16, ...(idAt ? { idAt } : {}), label: /pass|cut|roads|channel/i.test(name) ? name : `${name} (narrows)`, type: 'cut', bottom: b ? b.bottom : 'mixed',
         ...(pl.length ? { shape: { lines: pl } } : {}),
         depthShallowFt: d ? d.shallowFt : 3, depthDeepFt: d ? d.deepFt : 8, depthKnown: !!d && d.quality === 'chart', depthQuality: d ? d.quality : 'none', vintage: 'weekly', chartFt: d ? [round1(d.atM[0] * M_TO_FT), round1(d.atM[1] * M_TO_FT)] : null,
         basis: `${name} (${srcNote}): a constriction where tide current runs; ` + (d ? `NOAA chart band ${ftR(d.atM)} ft` + (d.nearDeepM > d.atM[0] ? `, deepest nearby ${round1(d.nearDeepM * M_TO_FT)} ft` : '') : 'no usable chart depth (placeholder 3-8 ft)'),
@@ -421,6 +434,23 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
 // it says per cell whether the depth was measured or interpolated between soundings, and from which survey and year.
 // BlueTopo cells that are only NOAA's generalized fill (no survey behind them) fall back to NCEI CUDEM. Chart bands
 // stay in the basis for comparison, and the run logs how often the depth falls inside the charted band (within 1 ft).
+// DJ, Dec 8 (finder math fixes 1 + 2): the water check and the depth check can slide a pin up to MAX_MOVE_FT, after the
+// open-bay and Gulf tests ran at the first pin. Run them again where the pin ended up: drains and narrows need bay water
+// within OPEN_BAY.mi on mapped water; drains, narrows and channel edges must not be in the Gulf surf (the East Matagorda
+// ICW pin was moved onto the beach). Channel edges skip the open-bay test: the ICW land cuts and Moses Lake channel are
+// real, fished water more than 1 mi from open bay (photo check).
+function finalBayCheck(out, shore, problems) {
+  if (!shore) return out;
+  const isBay = WATER ? (la, ln) => inLake(WATER, la, ln) : null, isWater = mappedWater(WATER);
+  return out.filter((c) => {
+    const kind = (String(c.id).match(/^cand-([a-z]+)-/) || [])[1];
+    if (kind !== 'drain' && kind !== 'narrows' && kind !== 'channel') return true;
+    if (inGulf(P.fetchByDir(c.lat, c.lng, shore, 15))) { problems.push(`Dropped ${c.name}: in the Gulf surf after the pin moved`); return false; }
+    if (kind !== 'channel' && openBayWithin(c.lat, c.lng, shore, { ...OPEN_BAY, isBay, isWater }) == null) { problems.push(`Dropped ${c.name}: no bay water within ${OPEN_BAY.mi} mi after the pin moved`); return false; }
+    return true;
+  });
+}
+
 async function applyDem(out, cfg, problems, sources) {
   let stations = [];
   try { stations = await datumStations(getJson, cfg.region.bounds); } catch (e) { problems.push(`Tide datums: ${e.message}`); return null; }
@@ -451,7 +481,7 @@ async function applyDem(out, cfg, problems, sources) {
   // MLLW. Judgment calls, not sourced.
   const DRY_FT = 2, WATERISH_FT = 1.5;
   const toFt = (zs, rel) => zs.map((z) => (z == null || !isFinite(z) ? null : round1((rel - z) * M_TO_FT)));
-  const vstat = { dry: 0, moved: 0, dropped: 0 };
+  const vstat = { dry: 0, moved: 0, dropped: 0, keptByHand: 0 };
   const tryMove = (x, dft, dt, how) => {
     for (let j = 1; j < x.ring.length; j++) {
       if (dft[j] == null || dft[j] < -WATERISH_FT) continue;
@@ -488,6 +518,15 @@ async function applyDem(out, cfg, problems, sources) {
       if (!r) {
         if (dry && VETO.test(c.id)) {
           vstat.dry++;
+          // A hand pin flagged keepIfDry (config.spotPins, DJ Dec 9: Cedar Bayou) stays where the photo shows open water:
+          // old lidar is weakest on a moving sand inlet. Depth is shown as unknown, not the dry reading.
+          const kind = (String(c.id).match(/^cand-([a-z]+)-/) || [])[1], hp = handPin(cfg, kind, [t.lat, t.lng]);
+          if (hp && hp.keepIfDry) {
+            vstat.keptByHand++;
+            t.depthKnown = false; t.depthQuality = 'none'; t.depthShallowFt = 3; t.depthDeepFt = 8; t.chartFt = null; // pass placeholder
+            t.basis = (t.basis || c.basis) + `; ${dry.how} has this point ${-dry.dft[0]} ft above MLLW, kept by hand because the photo shows open water (depth unknown)`;
+            continue;
+          }
           if (!tryMove(x, dry.dft, dt, dry.how)) { t.dryDrop = true; vstat.dropped++; }
         }
         continue;
@@ -510,7 +549,7 @@ async function applyDem(out, cfg, problems, sources) {
     out.splice(k, 1);
   }
   stats.veto = vstat;
-  console.log(`topobathy veto: ${vstat.dry} dry pins, ${vstat.moved} moved to water, ${vstat.dropped} dropped`);
+  console.log(`topobathy veto: ${vstat.dry} dry pins, ${vstat.moved} moved to water, ${vstat.dropped} dropped, ${vstat.keptByHand} kept by hand (config.spotPins keepIfDry)`);
   // The spot itself mirrors its first station (patches) after the depth pass.
   for (const c of out) if (c.stations && c.stations[0]) {
     const m = c.stations[0];
@@ -670,7 +709,7 @@ async function main() {
     if (c.kind !== 'pass' && !thinBySpacing(out, c, SPACING_MI * 0.5)) continue;
     // DJ, Dec 8 (5b): drains and cuts count only with open bay water within about 1 mi by water; ones far up a bayou
     // or deep in back marsh were outranking the bay on windy days.
-    if ((c.kind === 'drain' || c.kind === 'narrows') && shore && openBayWithin(c.lat, c.lng, shore, { ...OPEN_BAY, isBay: WATER ? (la, ln) => inLake(WATER, la, ln) : null }) == null) {
+    if ((c.kind === 'drain' || c.kind === 'narrows') && shore && openBayWithin(c.lat, c.lng, shore, { ...OPEN_BAY, isBay: WATER ? (la, ln) => inLake(WATER, la, ln) : null, isWater: mappedWater(WATER) }) == null) {
       problems.push(`Dropped ${c.label}, ${placeName(c.lat, c.lng, ramps, zoneName[c.area])}: no bay water within ${OPEN_BAY.mi} mi`);
       continue;
     }
@@ -684,7 +723,7 @@ async function main() {
       if (flow) flowLog.push(`${c.label}, ${placeName(lat, lng, ramps, zoneName[c.area])} @${lat},${lng}: ${flow.deg == null ? 'no side' : 'out ' + P.dirName(flow.deg) + ' (' + flow.deg + ')'}; ${flow.why}`);
     }
     out.push({
-      id: `cand-${c.kind}-${lat.toFixed(4)}-${lng.toFixed(4)}`.replace(/\./g, '_'),
+      id: spotId(c.kind, c.idAt || [lat, lng]),
       name: `${c.label}, ${placeName(lat, lng, ramps, zoneName[c.area])}`, lat, lng, type: c.type, bottom: c.bottom,
       depthShallowFt: c.depthShallowFt, depthDeepFt: c.depthDeepFt, depthKnown: c.depthKnown, depthQuality: c.depthQuality, chartFt: c.chartFt,
       orientationDeg: mx * 22.5, fetchMi: c.f16 ? c.f16[mx] : 3, drain: c.kind === 'narrows' ? c.current : c.kind === 'drain' || c.kind === 'pass' ? 1 : 0.5,
@@ -705,6 +744,12 @@ async function main() {
   // CI only: the outlines, so a cloud session (which can't reach TPWD) can mock up the heat zones from the log.
   if (process.env.CI) console.log('SHAPES_JSON ' + JSON.stringify(Object.fromEntries(out.filter((c) => c.shape).map((c) => [c.id, c.stations && c.stations.length > 1 ? { ...c.shape, st: c.stations.map((t) => t.shape || null) } : c.shape]))));
   const demStats = await applyDem(out, cfg, problems, sources);
+  // Fix 1 needs the bay-sized water list saved with the shoreline. Without it (an older cached shoreline, or the water
+  // fetch failed), the mapped-water half of the open-bay test is off: say so loudly, so a run never silently ships the
+  // old rule (Fable, Dec 8).
+  if (WATER && !WATER.bays) problems.push('Open-bay test ran without the bay-sized water list (shoreline cached before Dec 8 or water fetch failed): mapped-water rule off this run');
+  else if (WATER) console.log(`open-bay test: ${WATER.bays.length} bay-sized water areas in the mapped-water rule`);
+  out = finalBayCheck(out, shore, problems);
   if (demStats) console.log(`depth: ${demStats.points} points; BlueTopo ${demStats.bluetopo} (${demStats.measured} measured, ${demStats.interpolated} interpolated), CUDEM ${demStats.dem}; inside the charted band (+-1 ft) at ${demStats.agree} of ${demStats.compared} compared`);
 
   const doc = {

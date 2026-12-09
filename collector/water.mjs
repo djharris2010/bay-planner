@@ -37,7 +37,36 @@ export function joinRings(parts) {
   return { rings, open };
 }
 
-export function buildWaterIndex({ coast = [], lakes = [] } = {}) {
+// DJ, Dec 8 (finder math fix 1): the open-bay walk only counts open water that is mapped water. Coastline water side is
+// one kind; the other is a bay-sized OSM water area that is not on the coastline (Burnett and Scott Bay, Moses Lake,
+// the San Jacinto mouth). "Bay-sized" = at least OPEN_WATER.minAcres and roughly round (compactness 4*pi*A/P^2 at least
+// OPEN_WATER.minRound), so river and bayou polygons (long and thin, compactness under 0.01) don't count: those are
+// exactly the far-up-the-creek pins the photo check failed. Judgment calls, measured on the Dec 8 photo set.
+export const OPEN_WATER = { minAcres: 1000, minRound: 0.04 };
+export function openWaterRings(elements, { minAcres = OPEN_WATER.minAcres, minRound = OPEN_WATER.minRound } = {}) {
+  const parts = [], rels = new Map();
+  for (const e of elements || []) {
+    const name = (e.tags && e.tags.name) || '', wt = (e.tags && e.tags.water) || '';
+    if (/^(basin|pond|wastewater|lagoon_treatment|reflecting_pool)$/.test(wt) || /reservoir|evaporation|treatment|detention/i.test(name)) continue;
+    if (e.type === 'way' && e.geometry && e.geometry.length > 3) parts.push([e.geometry.map((g) => [g.lat, g.lon])]);
+    if (e.type === 'relation') rels.set(e.id, (e.members || []).filter((m) => m.role !== 'inner' && m.geometry && m.geometry.length > 1).map((m) => m.geometry.map((g) => [g.lat, g.lon])));
+  }
+  const rings = [];
+  for (const [p] of parts) rings.push(p);
+  for (const ms of rels.values()) rings.push(...joinRings(ms).rings);
+  return rings.filter((r) => {
+    const k = Math.cos((r[0][0] * Math.PI) / 180);
+    let a = 0, per = 0;
+    for (let i = 1; i < r.length; i++) {
+      const x1 = r[i - 1][1] * k * 69, y1 = r[i - 1][0] * 69, x2 = r[i][1] * k * 69, y2 = r[i][0] * 69;
+      a += x1 * y2 - x2 * y1; per += Math.hypot(x2 - x1, y2 - y1);
+    }
+    a = Math.abs(a) / 2; // square miles
+    return a * 640 >= minAcres && per > 0 && (4 * Math.PI * a) / (per * per) >= minRound;
+  });
+}
+
+export function buildWaterIndex({ coast = [], lakes = [], bays = null } = {}) {
   const segs = [], grid = new Map();
   const joined = joinRings(lakes); lakes = joined.rings;
   const add = (a, b, kind, ring) => {
@@ -46,11 +75,57 @@ export function buildWaterIndex({ coast = [], lakes = [] } = {}) {
     const x0 = Math.floor(Math.min(a[1], b[1]) / CELL), x1 = Math.floor(Math.max(a[1], b[1]) / CELL);
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const k = y + ',' + x; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); }
   };
-  for (const l of coast) for (let i = 1; i < l.length; i++) add(l[i - 1], l[i], 'coast', -1);
+  coast.forEach((l, li) => { for (let i = 1; i < l.length; i++) { add(l[i - 1], l[i], 'coast', -1); segs[segs.length - 1].line = li; segs[segs.length - 1].k = i; } });
   lakes.forEach((r, ri) => { for (let i = 1; i < r.length; i++) add(r[i - 1], r[i], 'lake', ri); });
   for (const l of joined.open) for (let i = 1; i < l.length; i++) add(l[i - 1], l[i], 'lake', -1);
   const boxes = lakes.map((r) => r.reduce((b, [y, x]) => [Math.min(b[0], y), Math.min(b[1], x), Math.max(b[2], y), Math.max(b[3], x)], [90, 180, -90, -180]));
-  return { segs, grid, lakes, boxes, n: segs.length };
+  const bayRings = Array.isArray(bays) ? bays : null;
+  const bayBoxes = bayRings ? bayRings.map((r) => r.reduce((b, [y, x]) => [Math.min(b[0], y), Math.min(b[1], x), Math.max(b[2], y), Math.max(b[3], x)], [90, 180, -90, -180])) : null;
+  return { segs, grid, lakes, boxes, coast, bays: bayRings, bayBoxes, n: segs.length };
+}
+
+// Mapped water for the open-bay walk (math fix 1): inside a tidal back lake, inside a bay-sized water area, or on the
+// water side of the coastline (or no coastline within 25 mi, e.g. Sabine, which is mapped as lakes only). null when the
+// index has no bay-sized water list (a shoreline cached before Dec 8): then the walk keeps its old rule.
+export function mappedWater(idx) {
+  if (!idx || !idx.bays) return null;
+  return (lat, lng) => inLake(idx, lat, lng)
+    || idx.bays.some((r, i) => { const b = idx.bayBoxes[i]; return lat >= b[0] && lat <= b[2] && lng >= b[1] && lng <= b[3] && pointInRing(lat, lng, r); })
+    || coastWaterSide(idx, lat, lng) !== false;
+}
+
+// DJ, Dec 8 (finder math fix 1): is this point on the water side of the OSM coastline, however far the nearest
+// coastline is? checkPoint() only looks ~1 mi out and calls "no coastline nearby" open water, which is how pins on land
+// miles inland passed as bay. Here the search widens ring by ring (up to maxMi) and the side is taken at the nearest
+// point, with a corner handled by both segments meeting there (the bisector of their water-side normals), so a point
+// off a vertex is not misread. Returns true (water side), false (land side) or null (no coastline within maxMi).
+export function coastWaterSide(idx, lat, lng, maxMi = 25) {
+  if (!idx || !idx.coast || !idx.coast.length) return null;
+  const k = Math.cos((lat * Math.PI) / 180), X = (q) => [(q[1] - lng) * k, q[0] - lat];
+  const cy = Math.floor(lat / CELL), cx = Math.floor(lng / CELL), maxR = Math.ceil(maxMi / 69 / CELL);
+  let best = null;
+  const seen = new Set();
+  for (let r = 0; r <= maxR; r++) {
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dy), Math.abs(dx)) !== r) continue; // ring r only
+      for (const i of idx.grid.get(cy + dy + ',' + (cx + dx)) || []) {
+        if (seen.has(i)) continue; seen.add(i);
+        const sg = idx.segs[i]; if (sg.kind !== 'coast') continue;
+        const [ax, ay] = X(sg.a), [bx, by] = X(sg.b), vx = bx - ax, vy = by - ay, L = vx * vx + vy * vy;
+        const t = L ? Math.max(0, Math.min(1, (-ax * vx - ay * vy) / L)) : 0, d = Math.hypot(ax + t * vx, ay + t * vy);
+        if (!best || d < best.d - 1e-12) best = { d, sg, t };
+      }
+    }
+    // Anything in a ring further out is at least r cells away, so stop once the best is closer than that.
+    if (best && best.d <= r * CELL) break;
+  }
+  if (!best) return null;
+  const { sg, t } = best, line = idx.coast[sg.line], [ax, ay] = X(sg.a), [bx, by] = X(sg.b);
+  let nx = by - ay, ny = -(bx - ax), px, py; // right-hand normal: OSM coastline has water on the right
+  if (t <= 0 && sg.k >= 2) { const [cx2, cy2] = X(line[sg.k - 2]); nx += ay - cy2; ny += -(ax - cx2); px = -ax; py = -ay; }
+  else if (t >= 1 && sg.k < line.length - 1) { const [cx2, cy2] = X(line[sg.k + 1]); nx += cy2 - by; ny += -(cx2 - bx); px = -bx; py = -by; }
+  else { px = -(ax + t * (bx - ax)); py = -(ay + t * (by - ay)); }
+  return px * nx + py * ny > 0;
 }
 
 function pointInRing(lat, lng, ring) {
@@ -167,7 +242,7 @@ export function inLake(idx, lat, lng) {
 // Banks shared by two touching water polygons (lake meets lake or coastline) are dropped, so they don't read as land.
 // Judgment calls, not sourced: 100 ft (DJ's cut rule) to 1200 ft wide, ends 3x wider and 1000 ft+, 2600 ft walk each way.
 // contrast = the narrower end's width / the pinch width; the finder keeps 5x and up and scores current by it.
-export const NARROWS = { minWFt: 100, maxWFt: 1200, openRatio: 3, openMinFt: 1000, maxLenFt: 2600, sampleFt: 400, spacingMi: 0.25, capFt: 3300 };
+export const NARROWS = { minBankAcres: 2, minWFt: 100, maxWFt: 1200, openRatio: 3, openMinFt: 1000, maxLenFt: 2600, sampleFt: 400, spacingMi: 0.25, capFt: 3300 };
 
 function signedArea(ring) {
   let a = 0;
@@ -181,6 +256,19 @@ export function findNarrows(idx, opts = {}) {
   const CAP = o.capFt * M; // longest ray: widths up to ~6600 ft can be measured, so contrast reads true for wider narrows
   const lat0 = 29, kx = 111320 * Math.cos((lat0 * Math.PI) / 180), ky = 110540;
   const toXY = (p) => [p[1] * kx, p[0] * ky], toLL = (x, y) => [y / ky, x / kx];
+  // DJ, Dec 8 (finder math fix 4): a bank must be real land. OSM draws spoil berms, sand slivers, platforms and small
+  // islets as closed coastline rings; a gap between two of them, or between one and a shore, read as a pinch (12 of
+  // the 15 false narrows). A closed coastline ring under o.minBankAcres is not a bank. Open coastline ways (the
+  // mainland and big islands, split into many ways) always count.
+  const isletMemo = new Map();
+  function isletAcres(li) {
+    if (isletMemo.has(li)) return isletMemo.get(li);
+    const l = idx.coast && idx.coast[li];
+    let ac = Infinity;
+    if (l && l.length > 3 && Math.abs(l[0][0] - l[l.length - 1][0]) < 1e-9 && Math.abs(l[0][1] - l[l.length - 1][1]) < 1e-9) ac = Math.abs(signedArea(l.map(toXY).map(([x, y]) => [y, x]))) / 4046.86;
+    isletMemo.set(li, ac);
+    return ac;
+  }
   // Segments in meters, minus banks that two water polygons share.
   const key = (a, b) => { const s = (p) => p[0].toFixed(6) + ',' + p[1].toFixed(6), A = s(a), B = s(b); return A < B ? A + '|' + B : B + '|' + A; };
   const count = new Map();
@@ -192,7 +280,7 @@ export function findNarrows(idx, opts = {}) {
     const a = toXY(s.a), b = toXY(s.b);
     // Water side: coastline has water on the right; a lake ring has it inside (left when counter-clockwise).
     const waterLeft = s.kind === 'lake' ? (s.ring >= 0 ? ccw[s.ring] : null) : false;
-    segs.push({ a, b, waterLeft });
+    segs.push({ a, b, waterLeft, islet: s.kind === 'coast' && s.line != null && isletAcres(s.line) < o.minBankAcres });
   }
   // Fine grid for ray casting.
   const G = 150, grid = new Map();
@@ -202,7 +290,9 @@ export function findNarrows(idx, opts = {}) {
     for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { const k = x + ',' + y; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); }
   });
   // Distance from p along unit d to the first bank, or cap when none. Walks grid cells in order (DDA).
+  let lastHit = -1; // segment index the last cast() stopped on (-1 = none within cap)
   const cast = (p, d, cap) => {
+    lastHit = -1;
     let cx = Math.floor(p[0] / G), cy = Math.floor(p[1] / G);
     const sx = d[0] > 0 ? 1 : -1, sy = d[1] > 0 ? 1 : -1;
     const tdx = d[0] ? Math.abs(G / d[0]) : Infinity, tdy = d[1] ? Math.abs(G / d[1]) : Infinity;
@@ -210,16 +300,16 @@ export function findNarrows(idx, opts = {}) {
     let tmy = d[1] ? ((d[1] > 0 ? (cy + 1) * G - p[1] : p[1] - cy * G) / Math.abs(d[1])) : Infinity;
     let tCell = 0;
     while (tCell <= cap) {
-      let best = Infinity;
+      let best = Infinity, bi = -1;
       for (const i of grid.get(cx + ',' + cy) || []) {
         const s = segs[i], ex = s.b[0] - s.a[0], ey = s.b[1] - s.a[1], den = d[0] * ey - d[1] * ex;
         if (Math.abs(den) < 1e-12) continue;
         const wx = s.a[0] - p[0], wy = s.a[1] - p[1];
         const t = (wx * ey - wy * ex) / den, u = (wx * d[1] - wy * d[0]) / den;
-        if (t > 1e-6 && u >= 0 && u <= 1 && t < best) best = t;
+        if (t > 1e-6 && u >= 0 && u <= 1 && t < best) { best = t; bi = i; }
       }
       const tExit = Math.min(tmx, tmy);
-      if (best <= tExit + 1e-9) return Math.min(best, cap);
+      if (best <= tExit + 1e-9) { if (best <= cap) lastHit = bi; return Math.min(best, cap); }
       tCell = tExit;
       if (tmx < tmy) { tmx += tdx; cx += sx; } else { tmy += tdy; cy += sy; }
     }
@@ -229,8 +319,8 @@ export function findNarrows(idx, opts = {}) {
   const widthAt = (p) => {
     let best = null;
     for (const d of DIRS) {
-      const d1 = cast(p, d, CAP), d2 = cast(p, [-d[0], -d[1]], CAP), w = d1 + d2;
-      if (!best || w < best.w) best = { w, d, d1, d2 };
+      const d1 = cast(p, d, CAP), h1 = lastHit, d2 = cast(p, [-d[0], -d[1]], CAP), h2 = lastHit, w = d1 + d2;
+      if (!best || w < best.w) best = { w, d, d1, d2, h1, h2 };
     }
     return best;
   };
@@ -255,6 +345,7 @@ export function findNarrows(idx, opts = {}) {
       const hk = Math.floor(m[0] / 60) + ',' + Math.floor(m[1] / 60);
       if (seen.has(hk)) continue; seen.add(hk);
       const W = widthAt(m); if (W.w > maxW || W.w < minW) continue;
+      if ((W.h1 >= 0 && segs[W.h1].islet) || (W.h2 >= 0 && segs[W.h2].islet)) { stats.islet = (stats.islet || 0) + 1; continue; }
       m = [m[0] + (W.d[0] * (W.d1 - W.d2)) / 2, m[1] + (W.d[1] * (W.d1 - W.d2)) / 2];
       if (!isWater(m)) continue;
       stats.tried++;

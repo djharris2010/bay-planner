@@ -736,11 +736,93 @@
         "lat": 29.6808,
         "lng": -94.98186,
         "why": "Morgans Point barge lane by the container terminal (Fable)"
+      },
+      {"id": "cand-channel-28_5952--96_6200", "lat": 28.59527, "lng": -96.61988, "why": "photo sweep Dec 8 (DJ picked 45): pin on land at an industrial harbor"},
+      {"id": "cand-channel-28_6597--96_5655", "lat": 28.65974, "lng": -96.56552, "why": "photo sweep Dec 8 (DJ picked 45): industrial plant shore (Point Comfort)"},
+      {"id": "cand-drain-28_8927--96_1814", "lat": 28.89242, "lng": -96.18107, "why": "photo sweep Dec 8 (DJ picked 45): on land, farm and trees"},
+      {"id": "cand-drain-28_6646--96_5256", "lat": 28.66355, "lng": -96.52484, "why": "photo sweep Dec 8 (DJ picked 45): on land, marsh grass by a road"},
+      {"id": "cand-drain-28_7382--96_2892", "lat": 28.73824, "lng": -96.29001, "why": "photo sweep Dec 8 (DJ picked 45): on farm land beside the creek"},
+      {"id": "cand-drain-28_6522--96_1192", "lat": 28.65207, "lng": -96.12002, "why": "photo sweep Dec 8 (DJ picked 45): on a dry mud flat by a road (0.1 mi zoom)"},
+      {"id": "cand-drain-28_6877--96_2765", "lat": 28.68776, "lng": -96.27686, "why": "photo sweep Dec 8 (DJ picked 45): on land at a shore road and houses"},
+      {"id": "cand-drain-28_6611--96_3587", "lat": 28.66024, "lng": -96.3602, "why": "photo sweep Dec 8 (DJ picked 45): residential shore, on the bank by piers"},
+      {"id": "cand-drain-28_8091--96_3906", "lat": 28.80911, "lng": -96.39059, "why": "photo sweep Dec 8 (DJ picked 45): in woods"},
+      {"id": "cand-drain-28_6232--96_6259", "lat": 28.62367, "lng": -96.62593, "why": "photo sweep Dec 8 (DJ picked 45): on land in town streets"},
+      {"id": "cand-drain-28_4339--96_8043", "lat": 28.43475, "lng": -96.80574, "why": "photo sweep Dec 8 (DJ picked 45): on land in brush"},
+      {"id": "cand-drain-28_2702--96_9145", "lat": 28.27024, "lng": -96.91454, "why": "photo sweep Dec 8 (DJ picked 45): on marsh flat"},
+      {"id": "cand-drain-28_2571--96_9426", "lat": 28.25706, "lng": -96.94262, "why": "photo sweep Dec 8 (DJ picked 45): on marsh between creeks"},
+      {"id": "cand-drain-28_6946--96_9695", "lat": 28.69456, "lng": -96.96955, "why": "photo sweep Dec 8 (DJ picked 45): tank farm, on land (industrial)"},
+      {"id": "cand-drain-28_3309--96_6857", "lat": 28.32969, "lng": -96.68484, "why": "photo sweep Dec 8 (DJ picked 45): on marsh"},
+      {"id": "cand-drain-28_4100--96_7134", "lat": 28.40783, "lng": -96.71271, "why": "photo sweep Dec 8 (DJ picked 45): town harbor, on land"},
+      {"id": "cand-drain-28_4903--96_7774", "lat": 28.49028, "lng": -96.77738, "why": "photo sweep Dec 8 (DJ picked 45): industrial barge slip"},
+      {"id": "cand-channel-29_9421--93_8667", "lat": 29.9421, "lng": -93.8667, "why": "photo sweep Dec 8 (DJ picked 45): on land at an industrial pad"},
+      {"id": "cand-channel-29_8330--93_9657", "lat": 29.83303, "lng": -93.96574, "why": "photo sweep Dec 8 (DJ picked 45): tank farm and ship docks (industrial)"},
+      {"id": "cand-channel-30_0148--94_0075", "lat": 30.01477, "lng": -94.00753, "why": "photo sweep Dec 8 (DJ picked 45): industrial docks on the ship channel"},
+      {"id": "cand-channel-29_9297--93_8762", "lat": 29.92973, "lng": -93.87621, "why": "photo sweep Dec 8 (DJ picked 45): coal terminal (industrial)"},
+      {"id": "cand-channel-29_7641--93_9229", "lat": 29.76408, "lng": -93.92287, "why": "photo sweep Dec 8 (DJ picked 45): LNG terminal (industrial)"},
+      {"id": "cand-channel-29_9925--93_9389", "lat": 29.99253, "lng": -93.93889, "why": "photo sweep Dec 8 (DJ picked 45): docks, on land (industrial)"},
+      {"id": "cand-channel-30_0832--93_7248", "lat": 30.08322, "lng": -93.72476, "why": "photo sweep Dec 8 (DJ picked 45): shipyard and barges (industrial)"},
+      {"id": "cand-channel-29_9620--93_8572", "lat": 29.96195, "lng": -93.85724, "why": "photo sweep Dec 8 (DJ picked 45): shipyard and barges (industrial)"},
+      {"id": "cand-drain-29_8544--94_1883", "lat": 29.85437, "lng": -94.18834, "why": "photo sweep Dec 8 (DJ picked 45): in woods, on land"},
+      {"id": "cand-drain-30_1309--93_7019", "lat": 30.13088, "lng": -93.70192, "why": "photo sweep Dec 8 (DJ picked 45): far up the river in woods"},
+      {"id": "cand-drain-29_8603--94_0117", "lat": 29.86028, "lng": -94.01172, "why": "photo sweep Dec 8 (DJ picked 45): on the levee by the outfall canal"},
+      {"id": "cand-drain-30_0430--93_7990", "lat": 30.04303, "lng": -93.79897, "why": "photo sweep Dec 8 (DJ picked 45): on marsh, on land"},
+      {"id": "cand-drain-29_8853--93_9718", "lat": 29.88475, "lng": -93.97116, "why": "photo sweep Dec 8 (DJ picked 45): refinery, on land"},
+      {"id": "cand-drain-30_0908--93_8577", "lat": 30.09004, "lng": -93.85765, "why": "photo sweep Dec 8 (DJ picked 45): in woods and pasture"},
+      {"id": "cand-drain-30_0537--93_8382", "lat": 30.05369, "lng": -93.83819, "why": "photo sweep Dec 8 (DJ picked 45): in woods"},
+      {"id": "cand-drain-30_0298--93_9669", "lat": 30.02983, "lng": -93.96691, "why": "photo sweep Dec 8 (DJ picked 45): on marsh"},
+      {"id": "cand-drain-30_0057--93_9402", "lat": 30.00543, "lng": -93.93943, "why": "photo sweep Dec 8 (DJ picked 45): on marsh"},
+      {"id": "cand-drain-30_0005--93_9678", "lat": 30.00078, "lng": -93.96706, "why": "photo sweep Dec 8 (DJ picked 45): in woods by a subdivision"},
+      {"id": "cand-drain-30_0662--93_3472", "lat": 30.06622, "lng": -93.34717, "why": "photo sweep Dec 8 (DJ picked 45): at a bridge and industrial yard"},
+      {"id": "cand-drain-29_9334--94_0287", "lat": 29.93312, "lng": -94.0295, "why": "photo sweep Dec 8 (DJ picked 45): on industrial land"},
+      {"id": "cand-drain-30_1062--93_8941", "lat": 30.10654, "lng": -93.89398, "why": "photo sweep Dec 8 (DJ picked 45): in woods"},
+      {"id": "cand-drain-29_9144--93_9510", "lat": 29.91445, "lng": -93.95105, "why": "photo sweep Dec 8 (DJ picked 45): in town by a highway"},
+      {"id": "cand-drain-29_9347--93_9739", "lat": 29.93467, "lng": -93.97386, "why": "photo sweep Dec 8 (DJ picked 45): drainage ditch by apartments"},
+      {"id": "cand-drain-29_7997--94_0410", "lat": 29.79997, "lng": -94.04062, "why": "photo sweep Dec 8 (DJ picked 45): on a levee"},
+      {"id": "cand-drain-29_8596--93_9329", "lat": 29.85964, "lng": -93.93163, "why": "photo sweep Dec 8 (DJ picked 45): marina and residential canal by a levee"},
+      {"id": "cand-drain-30_0734--93_7440", "lat": 30.07341, "lng": -93.74402, "why": "photo sweep Dec 8 (DJ picked 45): in town"},
+      {"id": "cand-drain-29_8912--94_0489", "lat": 29.89145, "lng": -94.04967, "why": "photo sweep Dec 8 (DJ picked 45): on a levee road in town"},
+      {"id": "cand-pass-28_7290--95_6929", "lat": 28.72886, "lng": -95.69265, "why": "photo sweep Dec 8 (DJ picked 45): cut sanded shut, pin in the Gulf surf"},
+      {"id": "cand-structure-29_3674--94_8928", "lat": 29.3674, "lng": -94.8928, "why": "photo check of PR 93 adds Dec 9: Texas City industrial dock"},
+      {"id": "cand-structure-29_4558--95_0617", "lat": 29.4558, "lng": -95.0617, "why": "photo check of PR 93 adds Dec 9: residential yard on a Dickinson canal"},
+      {"id": "cand-narrows-28_3369--96_6024", "lat": 28.3369, "lng": -96.6024, "why": "photo check of PR 93 adds Dec 9: pin on marsh, no pinch"},
+      {"id": "cand-narrows-28_1688--96_8302", "lat": 28.1688, "lng": -96.8302, "why": "photo check of PR 93 adds Dec 9: pin on marsh (shifted twin of the old 28_1670 pin)"},
+      {"id": "cand-narrows-29_1215--95_0936", "lat": 29.1215, "lng": -95.0936, "why": "photo check of PR 93 adds Dec 9 (Fable): marsh shoreline facing open water, no pinch"}
+    ]
+  },
+  "spotPins": {
+    "_readme": "Pins moved by hand after a photo check (DJ, Dec 8): the spot of the same kind nearest to `near` (within nearFt) gets lat/lng set to `to`, applied when the regions are joined, after spotDrops. Delete an entry to undo. San Luis Pass: the finder put it on the sand flat by the bridge; Cedar Bayou: on the beach sand, moved into the open inlet channel. keepIfDry (DJ, Dec 9, Cedar Bayou only): the topobathy veto does not drop or move this pin when old lidar reads it dry; depth shows as unknown.",
+    "nearFt": 600,
+    "spots": [
+      {
+        "kind": "pass",
+        "name": "San Luis Pass",
+        "near": [
+          29.08483,
+          -95.11913
+        ],
+        "to": [
+          29.08375,
+          -95.12166
+        ],
+        "why": "pin was on the sand flat by the bridge; moved into the deep pass throat west of the bridge"
+      },
+      {
+        "kind": "pass",
+        "name": "Cedar Bayou",
+        "near": [
+          28.06122,
+          -96.85335
+        ],
+        "to": [
+          28.06554,
+          -96.85201
+        ],
+        "why": "pin was on the beach sand; moved into the open inlet channel", "keepIfDry": true
       }
     ]
   },
   "finderFilters": {
-    "_readme": "Spot finder filters (DJ, Dec 7). Channel edges: pins go on the lip ~30 ft outside the dredged cut; cuts narrower than minCutWidthFt are skipped (DJ: 100 ft); industrial channels are dropped by name pattern, and the Houston Ship Channel above Morgans Point (north of aboveLat and west of westOfLng) is dropped. Drains and narrows: kept only with open bay water (0.5 mi fetch in 4 of 16 directions; tidal back lakes count) within 1 mi by water (DJ, Dec 8; collector/candidates.mjs OPEN_BAY). Passes: pin is passEdgeFt off the nearer bank toward the pass center. Offsets and the Morgans Point box are judgment calls.",
+    "_readme": "Spot finder filters (DJ, Dec 7). Channel edges: pins go on the lip ~30 ft outside the dredged cut; cuts narrower than minCutWidthFt are skipped (DJ: 100 ft); industrial channels are dropped by name pattern, and the Houston Ship Channel above Morgans Point (north of aboveLat and west of westOfLng) is dropped. Drains and narrows: kept only with open bay water (0.5 mi fetch in 4 of 16 directions, at a point on mapped water: coastline water side, a tidal back lake or a bay-sized water area) within 1 mi by water; a walk that runs out of steps fails (DJ, Dec 8; collector/candidates.mjs OPEN_BAY). The open-bay and Gulf tests run again after the water and depth checks move a pin; channel edges get the Gulf test only. Passes: pin is passEdgeFt off the nearer bank toward the pass center. Offsets and the Morgans Point box are judgment calls.",
     "channel": {
       "lipOffsetFt": 30,
       "insideBelowWidthFt": 300,
@@ -754,7 +836,9 @@
         "Alcoa",
         "West Wye",
         "Brazosport",
-        "Oil Dock"
+        "Oil Dock",
+        "Texas City Industrial Canal",
+        "Newport Channel"
       ],
       "shipChannelAboveMorgansPoint": {
         "aboveLat": 29.685,

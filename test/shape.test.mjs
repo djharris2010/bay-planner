@@ -43,3 +43,15 @@ test('openBayWithin: a mouth on the bay passes, a bayou 3 mi up does not, a bend
   assert.ok(openBayWithin(...P(0, 0.45), [small]) <= 0.2);
   assert.equal(openBayWithin(...P(0, 3), [bay], { isBay: () => true }), 0);
 });
+
+test('openBayWithin (DJ, Dec 8 math fix 1): open fetch only counts on mapped water; out of steps fails', async () => {
+  const { openBayWithin } = await import('../collector/lib.mjs');
+  const kx = 69.17 * Math.cos(29.5 * Math.PI / 180), ky = 69.05, P = (x, y) => [29.5 + y / ky, -95 + x / kx];
+  const bay = [P(-5, 0), P(5, 0)]; // shore along y = 0; the bay is south, land north
+  // A pin 5 mi inland sees no lines at all, so the old walk called it open bay at once.
+  assert.equal(openBayWithin(...P(0, 5), [bay]), 0);
+  assert.equal(openBayWithin(...P(0, 5), [bay], { isWater: (la) => la < 29.5 }), null);
+  assert.equal(openBayWithin(...P(0, -0.3), [bay], { isWater: (la) => la < 29.5 }), 0);
+  // Search budget runs out before any bay: a fail now (it used to keep the spot).
+  assert.equal(openBayWithin(...P(0, 5), [bay], { isWater: () => false, maxNodes: 50 }), null);
+});

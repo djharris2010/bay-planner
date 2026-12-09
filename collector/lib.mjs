@@ -585,7 +585,9 @@ export function linesNear(lines, lat, lng, mi = 0.25, maxParts = 3, maxPts = 30)
 // sees `fetchMi` (0.5 mi) or more of water in at least `dirs` (4) of 16 directions, or sits in a tidal back lake
 // (`isBay`, optional). The search walks out from the pin through the water in ~100 ft steps (so it follows a bend in a
 // narrow bayou), breadth first, up to `mi` of travel. Returns the travel in miles to the nearest bay point, or null.
-export function openBayWithin(lat, lng, lines, { mi = 1, fetchMi = 0.5, dirs = 4, step = 0.02, isBay = null, maxNodes = 12000 } = {}) {
+// isWater (optional, DJ Dec 8): a point only counts as open bay when isWater says it is on mapped water; running out of
+// search budget is a fail.
+export function openBayWithin(lat, lng, lines, { mi = 1, fetchMi = 0.5, dirs = 4, step = 0.02, isBay = null, isWater = null, maxNodes = 12000 } = {}) {
   const kx = 69.17 * Math.cos((lat * Math.PI) / 180), ky = 69.05, R = mi + fetchMi + 0.1, segs = [];
   for (const l of lines || []) for (let i = 0; i < l.length - 1; i++) {
     const ax = (l[i][1] - lng) * kx, ay = (l[i][0] - lat) * ky, bx = (l[i + 1][1] - lng) * kx, by = (l[i + 1][0] - lat) * ky;
@@ -623,7 +625,9 @@ export function openBayWithin(lat, lng, lines, { mi = 1, fetchMi = 0.5, dirs = 4
       nodes++;
       if (isBay && isBay(lat + y / ky, lng + x / kx)) return Math.round(d * 100) / 100;
       const f = DIRS.map(([dx, dy]) => ray(x, y, dx, dy, fetchMi));
-      if (f.filter((v) => v >= fetchMi - 1e-9).length >= dirs) return Math.round(d * 100) / 100;
+      // DJ, Dec 8 (math fix 1): open fetch only counts as bay on mapped water (isWater, the coastline's water side).
+      // Without it, a point far from any shoreline line saw open "fetch" over land and passed at once.
+      if (f.filter((v) => v >= fetchMi - 1e-9).length >= dirs && (!isWater || isWater(lat + y / ky, lng + x / kx))) return Math.round(d * 100) / 100;
       for (let k = 0; k < 16; k++) {
         const st = Math.min(step, f[k] - 0.004);
         if (st < step * 0.5 || d + st > mi + 1e-9) continue;
@@ -633,8 +637,8 @@ export function openBayWithin(lat, lng, lines, { mi = 1, fetchMi = 0.5, dirs = 4
     }
     frontier = next;
   }
-  // Ran out of search budget with water still to walk: unknown, so keep the spot (never drop on a budget limit).
-  return frontier.length ? mi : null;
+  // Ran out of search budget (DJ, Dec 8, math fix 1): no bay was found, so the spot fails. It used to be kept.
+  return null;
 }
 
 /* ---------- Tide gauge per spot (DJ, Dec 8) ----------
@@ -752,5 +756,42 @@ export function applySpotDrops(doc, drops) {
     if (hit) out.push(c.id);
     return !hit;
   });
+  return out;
+}
+
+// Spot id from its kind and the finder's own pin (4 decimals). A pin moved by hand keeps the id of its pre-move point.
+export function spotId(kind, [lat, lng]) { return `cand-${kind}-${lat.toFixed(4)}-${lng.toFixed(4)}`.replace(/\./g, '_'); }
+
+// Hand pin moves after a photo check (config.spotPins, DJ Dec 8): the spot of `kind` nearest to `near` (or already at
+// `to`) within nearFt gets its pin set to `to`. Applied at the region merge after spotDrops, so no rebuild is needed and a
+// rebuild that nudges the finder's pin still matches. Both paths keep the id of the pre-move pin (spotId), so thumbs and logs stay attached.
+// The finder already places these pins (handPin in candidates.mjs) so depth and flow come from the new point; this is the
+// fallback for a spot list built before the entry. Returns 'id (moved N ft)' or 'id (already in place)' per entry matched.
+export function applySpotPins(doc, pins) {
+  const list = (pins && pins.spots) || [], nearFt = (pins && pins.nearFt) || 600, out = [];
+  if (!doc || !Array.isArray(doc.candidates) || !list.length) return out;
+  const kind = (id) => (String(id).match(/^cand-([a-z]+)-/) || [])[1] || null;
+  const ft = (a, b) => { const dy = (a[0] - b[0]) * 364000, dx = (a[1] - b[1]) * 364000 * Math.cos((a[0] * Math.PI) / 180); return Math.hypot(dx, dy); };
+  for (const p of list) {
+    let best = null, bd = Infinity;
+    for (const c of doc.candidates) {
+      if (kind(c.id) !== p.kind || !isFinite(c.lat)) continue;
+      const d = Math.min(ft([c.lat, c.lng], p.near), ft([c.lat, c.lng], p.to));
+      if (d <= nearFt && d < bd) { bd = d; best = c; }
+    }
+    if (!best) continue;
+    let movedFt = 0;
+    if (best.lat !== p.to[0] || best.lng !== p.to[1]) {
+      // Fallback only: the finder places hand pins itself (before depth and flow). A spot moved here still carries depth,
+      // chart band and flow direction from its old point, so those are cleared rather than shown for water the pin is
+      // no longer in (DJ: measured over estimated; Fable, Dec 8).
+      movedFt = Math.round(ft([best.lat, best.lng], p.to));
+      best.lat = p.to[0]; best.lng = p.to[1];
+      for (const k of ['depthMeasured', 'depthSurvey', 'depthNote', 'depthMeasuredShare', 'demFt', 'chartFt', 'flowOutDeg']) delete best[k];
+      best.depthKnown = false; best.depthQuality = 'none'; best.depthShallowFt = 3; best.depthDeepFt = 8; // pass placeholder
+      if (best.basis && !/pin moved by hand/.test(best.basis)) best.basis += `; pin moved by hand after a photo check (${p.why}); depth not measured at this pin`;
+    }
+    out.push(best.id + (movedFt ? ` (moved ${movedFt} ft)` : ' (already in place)'));
+  }
   return out;
 }
