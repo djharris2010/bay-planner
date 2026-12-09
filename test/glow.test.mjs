@@ -56,3 +56,15 @@ test('zoneGlow: every spot in the snapshot, every station, 16 winds: fish and gl
   }
   assert.ok(n > 5000, 'checked ' + n);
 });
+
+test('zoneGlow: no side picked lights the outline stretch nearest the pin, 0.15 mi each way, and puts the fish on it', () => {
+  const line = []; for (let i = -50; i <= 50; i++) line.push(Q(i * 0.02, 0.02)); // 2 mi edge running east-west, 0.02 mi north of the pin
+  const g = P.zoneGlow(pin(0, 0), { closed: false, pts: line }, { brightDeg: null, nearMi: 0.15 });
+  assert.ok(g.bright && g.near && g.onEdge);
+  const xs = g.bright.map((q) => xy(q)[0]);
+  assert.ok(Math.max(...xs) <= 0.151 && Math.min(...xs) >= -0.151 && Math.max(...xs) - Math.min(...xs) > 0.25);
+  assert.ok(Math.abs(xy(g.fish)[0]) < 0.005 && Math.abs(xy(g.fish)[1] - 0.02) < 0.005, 'fish at the closest point of the stretch');
+  // An outline farther than 0.15 mi away lights nothing, and a picked side is not overridden.
+  assert.equal(P.zoneGlow(pin(0, -0.3), { closed: false, pts: line }, { brightDeg: null, nearMi: 0.15 }).bright, null);
+  assert.equal(P.zoneGlow(pin(0, 0), { closed: false, pts: line }, { brightDeg: 0, nearMi: 0.15 }).near, false);
+});

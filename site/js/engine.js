@@ -1070,11 +1070,34 @@
       runsFacing().forEach((r) => { const n = nearOf(r), l = lenOf(r); if (n < bd - 0.01 || (Math.abs(n - bd) <= 0.01 && l > bl)) { best = r; bd = n; bl = l; } });
       return best;
     }
-    const bright = pick(o.brightDeg), dim = o.dimDeg != null ? pick(o.dimDeg) : null;
+    // No side picked (brightDeg null) and nearMi given: the stretch of outline within nearMi of the pin, nearest run
+    // first. It marks the edge the pin was scored on, without claiming a side (DJ, Dec 9).
+    function nearest(rMi) {
+      const runs = [];
+      parts.forEach((px) => {
+        let run = null;
+        for (let i = 1; i < px.length; i++) {
+          const a = px[i - 1], b = px[i], ex = b[0] - a[0], ey = b[1] - a[1], A = ex * ex + ey * ey; let c = null;
+          if (A) { const B = 2 * (a[0] * ex + a[1] * ey), C = a[0] * a[0] + a[1] * a[1] - rMi * rMi, D = B * B - 4 * A * C;
+            if (D >= 0) { const q = Math.sqrt(D), t0 = Math.max(0, (-B - q) / (2 * A)), t1 = Math.min(1, (-B + q) / (2 * A)); if (t1 > t0) c = [[a[0] + ex * t0, a[1] + ey * t0], [a[0] + ex * t1, a[1] + ey * t1]]; } }
+          if (c) { if (run && Math.hypot(run[run.length - 1][0] - c[0][0], run[run.length - 1][1] - c[0][1]) < 1e-9) run.push(c[1]); else { if (run) runs.push(run); run = [c[0], c[1]]; } }
+          else if (run) { runs.push(run); run = null; }
+        }
+        if (run) runs.push(run);
+      });
+      let best = null, bd = Infinity;
+      runs.filter((r) => lenOf(r) >= 0.01).forEach((r) => { const n = nearOf(r); if (n < bd) { best = r; bd = n; } });
+      return best;
+    }
+    const near = o.brightDeg == null && o.nearMi ? nearest(Math.min(o.nearMi, maxMi)) : null;
+    const bright = near || pick(o.brightDeg), dim = o.dimDeg != null ? pick(o.dimDeg) : null;
     let fish;
-    if (bright) { const half = lenOf(bright) / 2; let n = 0; fish = bright[0]; for (let i = 1; i < bright.length; i++) { const d = Math.hypot(bright[i][0] - bright[i - 1][0], bright[i][1] - bright[i - 1][1]); if (n + d >= half) { const f = d ? (half - n) / d : 0; fish = [bright[i - 1][0] + (bright[i][0] - bright[i - 1][0]) * f, bright[i - 1][1] + (bright[i][1] - bright[i - 1][1]) * f]; break; } n += d; } }
+    if (near) { // the fish goes on the point of that stretch closest to the pin
+      let bd = Infinity; fish = near[0];
+      for (let i = 1; i < near.length; i++) { const a = near[i - 1], b = near[i], ex = b[0] - a[0], ey = b[1] - a[1], L = ex * ex + ey * ey, t = L ? Math.max(0, Math.min(1, -(a[0] * ex + a[1] * ey) / L)) : 0, q = [a[0] + ex * t, a[1] + ey * t], d = Math.hypot(q[0], q[1]); if (d < bd) { bd = d; fish = q; } }
+    } else if (bright) { const half = lenOf(bright) / 2; let n = 0; fish = bright[0]; for (let i = 1; i < bright.length; i++) { const d = Math.hypot(bright[i][0] - bright[i - 1][0], bright[i][1] - bright[i - 1][1]); if (n + d >= half) { const f = d ? (half - n) / d : 0; fish = [bright[i - 1][0] + (bright[i][0] - bright[i - 1][0]) * f, bright[i - 1][1] + (bright[i][1] - bright[i - 1][1]) * f]; break; } n += d; } }
     else { const r = rad(o.brightDeg || 0), off = o.brightDeg != null ? 0.03 : 0; fish = [Math.sin(r) * off, Math.cos(r) * off]; }
-    return { bright: bright ? bright.map(toLL) : null, dim: dim ? dim.map(toLL) : null, fish: toLL(fish), onEdge: !!bright };
+    return { bright: bright ? bright.map(toLL) : null, dim: dim ? dim.map(toLL) : null, fish: toLL(fish), onEdge: !!bright, near: !!near };
   }
 
   return {
