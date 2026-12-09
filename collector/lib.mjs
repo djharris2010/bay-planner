@@ -755,18 +755,42 @@ export function localStampAgeH(stamp, nowMs, timeZone = 'America/Chicago') {
 
 /** Hand drops after a photo check (config.spotDrops, DJ Dec 8: false narrows). Removes a spot whose id is listed, or a
  * spot of the same kind (cand-<kind>- prefix) within nearFt of a listed point, so a rebuild that nudges the pin does
- * not bring it back. Returns the ids dropped; edits doc.candidates in place. */
-export function applySpotDrops(doc, drops) {
+ * not bring it back. Returns the ids dropped; edits doc.candidates in place.
+ * Moved twins (DJ Dec 9: a rebuild moved a dropped pond drain 0.3 mi, past nearFt, and it came back): with
+ * opts.knownIds (the ids of the last published list), a spot is held out when (1) its id is NOT on that list, (2) a
+ * listed drop of the same kind lies within twinFt (default 2000 ft), and (3) that listed id is absent from this run
+ * (its pin moved). A pin that was already live is never touched (Fable). Held ids go to opts.twins as
+ * 'id (N ft from <listed id>)'; the caller fails the PR check and turns the deploy red so a person decides.
+ * drops.keep lists ids released after a photo check (each with a why and DJ's OK): the moved-twin rule skips them. */
+export function applySpotDrops(doc, drops, opts = {}) {
   const list = (drops && drops.spots) || [], nearFt = (drops && drops.nearFt) || 300, out = [];
+  const twinFt = (drops && drops.twinFt) || 2000, known = opts.knownIds || null;
+  const keep = new Set(((drops && drops.keep) || []).map((k) => k.id)); // released after a photo check (DJ's OK)
   if (!doc || !Array.isArray(doc.candidates) || !list.length) return out;
   const kind = (id) => (String(id).match(/^cand-([a-z]+)-/) || [])[1] || null;
   const ft = (a, b) => { const dy = (a.lat - b.lat) * 364000, dx = (a.lng - b.lng) * 364000 * Math.cos((a.lat * Math.PI) / 180); return Math.hypot(dx, dy); };
+  const present = new Set(doc.candidates.map((c) => c.id));
   doc.candidates = doc.candidates.filter((c) => {
-    const hit = list.find((d) => d.id === c.id || (kind(d.id) && kind(d.id) === kind(c.id) && isFinite(c.lat) && isFinite(d.lat) && ft(c, d) <= nearFt));
-    if (hit) out.push(c.id);
-    return !hit;
+    const same = (d) => kind(d.id) && kind(d.id) === kind(c.id) && isFinite(c.lat) && isFinite(d.lat);
+    const hit = list.find((d) => d.id === c.id || (same(d) && ft(c, d) <= nearFt));
+    if (hit) { out.push(c.id); return false; }
+    if (known && !known.has(c.id) && !keep.has(c.id)) {
+      const twin = list.find((d) => same(d) && !present.has(d.id) && ft(c, d) <= twinFt);
+      if (twin) { out.push(c.id); if (opts.twins) opts.twins.push(`${c.id} (${Math.round(ft(c, twin))} ft from ${twin.id})`); return false; }
+    }
+    return true;
   });
   return out;
+}
+
+// The "last published list" for the moved-twin rule (Fable, Dec 9): the live copy when it could be read, else the repo
+// snapshot (which lags: a partial run skips its commit, so a pin already live can be missing from it). null = rule off.
+export function lastListIds(liveDoc, snapDoc) {
+  const ids = (d) => (d && Array.isArray(d.candidates) && d.candidates.length ? new Set(d.candidates.map((c) => c.id)) : null);
+  const live = ids(liveDoc);
+  if (live) return { ids: live, from: 'live list' };
+  const snap = ids(snapDoc);
+  return snap ? { ids: snap, from: 'repo snapshot' } : null;
 }
 
 // Spot id from its kind and the finder's own pin (4 decimals). A pin moved by hand keeps the id of its pre-move point.

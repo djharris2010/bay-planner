@@ -154,7 +154,8 @@ jobs:
           path: ~/.cache/pip
           key: pip-rasterio-v1
       - name: Join the regions into the page's spot and shoreline files
-        run: node collector/merge-regions.mjs
+        id: merge
+        run: node collector/merge-regions.mjs --live "https://djharris2010.github.io/bay-planner/data/candidates.json"
       - name: Spot check (passes and narrows must carry a flow direction; a failing list is swapped for the live one and the job goes red after the deploy)
         id: spotcheck
         run: node collector/check-spots.mjs --deploy --fallback "https://djharris2010.github.io/bay-planner/data/candidates.json"
@@ -275,6 +276,11 @@ jobs:
         if: steps.spotcheck.outputs.failed != ''
         run: |
           echo "Spot check failed this run: ${{ steps.spotcheck.outputs.failed }}" | tee -a "$GITHUB_STEP_SUMMARY"
+          exit 1
+      - name: Held pins (a new pin near a hand-dropped point was kept out; job goes red after the page has shipped)
+        if: steps.merge.outputs.held != ''
+        run: |
+          echo "Held out ${{ steps.merge.outputs.held }} new pin(s) near a hand-dropped point; see the merge step log" | tee -a "$GITHUB_STEP_SUMMARY"
           exit 1
       - name: Region problems (job goes red so a failed region still shows, after the page has shipped)
         if: steps.spots.outputs.failed != ''

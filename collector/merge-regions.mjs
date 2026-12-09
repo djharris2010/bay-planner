@@ -7,7 +7,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { regionsOf, mergeCandidateDocs, mergeShorelineDocs, applySpotDrops, applySpotPins } from './lib.mjs';
+import { regionsOf, mergeCandidateDocs, mergeShorelineDocs, applySpotDrops, applySpotPins, lastListIds } from './lib.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -35,7 +35,24 @@ async function main() {
     for (const m of missing.filter((x) => / spots$/.test(x))) doc.problems.push(`Region ${m.replace(/ spots$/, '')}: no spot output this run (kept out until its job succeeds)`);
     if (missing.some((x) => / spots$/.test(x))) doc.partial = true;
     // Hand drops after a photo check (config.spotDrops, DJ Dec 8): applied here so no finder rebuild is needed.
-    const dropped = applySpotDrops(doc, cfg.spotDrops);
+    // Moved twins (DJ Dec 9): a new id near a listed point is a dropped spot whose pin moved. "New" = not on the last
+    // published list (snapshots/candidates.json on main). No snapshot = rule off, said so in the log.
+    // The deploy passes --live <url> (the published list); the repo snapshot is the fallback and the PR-check source.
+    const li = process.argv.indexOf('--live'), liveUrl = li > 0 ? process.argv[li + 1] : null;
+    let liveDoc = null, snapDoc = null;
+    if (liveUrl) { try { const r = await fetch(liveUrl, { signal: AbortSignal.timeout(20000) }); if (r.ok) liveDoc = await r.json(); } catch { /* fall back */ } }
+    try { snapDoc = JSON.parse(await readFile(resolve(ROOT, 'snapshots/candidates.json'), 'utf8')); } catch { /* none */ }
+    const last = lastListIds(liveDoc, snapDoc), knownIds = last ? last.ids : null;
+    console.log(last ? `merge: moved-twin check against the ${last.from} (${knownIds.size} ids)` : 'merge: no last list, moved-twin check off this run');
+    const twins = [];
+    const dropped = applySpotDrops(doc, cfg.spotDrops, { knownIds, twins });
+    if (twins.length) {
+      console.log(`merge: held: new pin near a dropped point (${twins.length}): ${twins.join(', ')}`);
+      doc.problems.push(`Held out ${twins.length} new pin(s) near a hand-dropped point: ${twins.join(', ')}`);
+      // PR check fails (--strict-twins); the deploy ships without them and goes red at the end (pages.yml).
+      if (process.env.GITHUB_OUTPUT) await writeFile(process.env.GITHUB_OUTPUT, `held=${twins.length}\n`, { flag: 'a' });
+      if (process.argv.includes('--strict-twins')) process.exitCode = 1;
+    } else console.log('merge: held: new pin near a dropped point (0)');
     console.log(`merge: dropped by hand (config.spotDrops): ${dropped.length} of ${((cfg.spotDrops || {}).spots || []).length} listed${dropped.length ? ': ' + dropped.join(', ') : ''}`);
     const moved = applySpotPins(doc, cfg.spotPins);
     console.log(`merge: pins moved by hand (config.spotPins): ${moved.length} of ${((cfg.spotPins || {}).spots || []).length} listed${moved.length ? ': ' + moved.join(', ') : ''}`);
