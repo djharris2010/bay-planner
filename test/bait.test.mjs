@@ -41,3 +41,13 @@ test('cork rigs give a leader of fish depth minus 1 ft, 1.5-4 ft', () => {
   assert.match(P.baitLine(spot({ depthQuality: 'dem' }), cond(58, 8), cfg('trout')).text, /interpolated/);
   assert.doesNotMatch(P.baitLine(spot({ depthQuality: 'none' }), cond(58, 8), cfg('trout')).text, /fish ~/);
 });
+
+test('bait on the bottom gets its own heavier sinker scale; plastic keeps the jig scale', () => {
+  const drum = P.baitLine(spot({ depthDeepFt: 2 }), cond(60, 8), cfg('drum'));
+  assert.equal(drum.weight, '1/8 oz'); assert.match(drum.text, /1\/8 oz sinker/); assert.doesNotMatch(drum.text, /1\/16/);
+  assert.equal(P.baitLine(spot({ depthDeepFt: 8 }), cond(50, 8), cfg('drum')).sinker, '1/2 oz');
+  const trout = P.baitLine(spot(), cond(58, 8), cfg('trout'));
+  assert.match(trout.text, /1\/8 oz jighead \(bait: 1\/4 oz sinker\)/);
+  assert.equal(P.baitLine(spot({ depthQuality: 'none' }), cond(60, 8), cfg('drum')).weight, '1/4-1/2 oz');
+});
+
