@@ -1255,6 +1255,8 @@
       var fp = MAP.project(mid, zm), fd = fp.distanceTo(from);
       // No side and no outline near the pin: the round glow stays on the pin and the fish goes beside it (east), never under the number.
       if (!g.bright && !sd && fd < 22) mid = MAP.unproject(L.point(from.x + 24, from.y), zm);
+      // No side: the fish slides along the lit stretch, so it stays on the edge and does not point to either side of it.
+      if (g.near && fd < 22) { var b0 = MAP.project(g.bright[0], zm), b1 = MAP.project(g.bright[g.bright.length - 1], zm), bl = b0.distanceTo(b1); if (bl > 1) { mid = MAP.unproject(L.point(from.x + (b1.x - b0.x) / bl * 24, from.y + (b1.y - b0.y) / bl * 24), zm); fd = 24; } }
       if (g.bright && fd < 22) { var ux = fd > 1 ? (fp.x - from.x) / fd : Math.sin((sd ? sd.deg : 0) * Math.PI / 180), uy = fd > 1 ? (fp.y - from.y) / fd : -Math.cos((sd ? sd.deg : 0) * Math.PI / 180); mid = MAP.unproject(L.point(from.x + ux * 24, from.y + uy * 24), zm); }
       // The fish carries the spot's rank only when its numbered pin is not on screen (off the edge, or hidden when
       // zoomed out), so a glow is always tied to a number without doubling it.
