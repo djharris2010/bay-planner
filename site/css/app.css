@@ -415,6 +415,7 @@ details.afd li { margin-bottom: 4px; }
   .side:not(.open) .days { padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px)); }
   .leaflet-bottom { bottom: var(--sideh, 38%); }
   .stage:has(.side.open) .leaflet-bottom { display: none; } /* the open panel covers that part of the map */
+  .side.open { z-index: 1001; } /* the open panel also covers the map's top boxes (wind box, layer menu) where they reach under it, so the spot card's title is never hidden */
 }
 
 /* Slim day strip (DJ, Dec 9, option A): the closed phone panel is one line of day chips (boat dot, day, day score, wind,

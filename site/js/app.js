@@ -1539,7 +1539,12 @@
       if (!side.classList.contains('open') && getComputedStyle(side).position === 'absolute') side.parentNode.style.setProperty('--sideh', side.offsetHeight + 'px');
       if (MAP) MAP.invalidateSize();
     }
-    function sideSet(open) { side.classList.toggle('open', open); sideFit(); }
+    function sideSet(open) {
+      side.classList.toggle('open', open);
+      // An open layer menu would be half under the open panel: shut it (same as Leaflet's own collapse).
+      var lm = open && document.querySelector('.leaflet-control-layers-expanded'); if (lm) lm.classList.remove('leaflet-control-layers-expanded');
+      sideFit();
+    }
     showCard = function () { if (!side.classList.contains('open') && getComputedStyle(side).position === 'absolute') sideSet(true); };
     $('grab').addEventListener('click', function () { sideSet(!side.classList.contains('open')); });
     var sy = null, sx = null, onGrab = false;
