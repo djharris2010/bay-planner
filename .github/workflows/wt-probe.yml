@@ -24,7 +24,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - run: node analysis/wt-swap/probe.mjs
+      - run: node analysis/wt-swap/proj.mjs
+      - if: false
+        run: node analysis/wt-swap/probe.mjs
         env:
           SKIP_SONDES: '1'   # DJ capped this work (Dec 9 10:23 CT): only what reports now matters
       - name: Commit results to this branch
