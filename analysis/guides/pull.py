@@ -57,6 +57,23 @@ while todo and len(seen) < 60:
     if x[:2] == b'\x1f\x8b': x = gzip.decompress(x)
     m, us = locs(x); todo += m; urls += us
     L('sitemap', u, len(m), len(us))
+if not urls:  # sitemap unavailable: walk the /guides index and each column's listing pages
+    idx = get(SITE + '/guides', delay=1.5).decode('utf-8', 'replace')
+    cols = sorted(set(re.findall(r'href="(?:https://www\.texassaltwaterfishingmagazine\.com)?(/guides/[a-z0-9-]+)"', idx)))
+    L('guide columns', len(cols), cols[:40])
+    for c in cols:
+        empty = 0
+        for page in range(1, 400):
+            if time.time() - T0 > BUDGET * 0.35: break
+            h = get(f'{SITE}{c}?page={page}', delay=1.2).decode('utf-8', 'replace')
+            found = set(re.findall(r'href="(?:https://www\.texassaltwaterfishingmagazine\.com)?(/guides/[a-z0-9-]+/[a-z0-9-]+)"', h))
+            new_ = [SITE + f for f in found if SITE + f not in urls]
+            urls += new_
+            if not new_:
+                empty += 1
+                if empty >= 2: break
+            else: empty = 0
+        L('column', c, 'pages', page, 'urls so far', len(urls))
 MONTHS = 'january february march april may june july august september october november december'.split()
 def month_of(u):
     for i, m in enumerate(MONTHS):
