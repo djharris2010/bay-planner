@@ -5,7 +5,7 @@ name: Water temp gauge probe (research)
 on:
   push:
     branches: [claude/project-thread-aw4lw8]
-    paths: ['analysis/wt-swap/*.mjs', '.github/workflows/wt-probe.yml']
+    paths: ['analysis/wt-swap/*.mjs', 'analysis/wt-swap/swaps.json', '.github/workflows/wt-probe.yml']
   workflow_dispatch:
 
 permissions:
@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - run: node analysis/wt-swap/proj.mjs
+      - run: node analysis/wt-swap/compare.mjs
       - if: false
         run: node analysis/wt-swap/probe.mjs
         env:
