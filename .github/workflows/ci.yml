@@ -113,6 +113,8 @@ jobs:
       - name: Habitat map layers (TPWD oyster reef and seagrass outlines)
         id: habitat
         if: steps.habcache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        timeout-minutes: 6
         run: node collector/habitat.mjs
       # Saved for the week only when both layers were fetched whole, so a half week never sticks.
       - uses: actions/cache/save@v4

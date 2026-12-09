@@ -19,10 +19,10 @@ export function labelYears(L) { const m = (L.label.match(/\b(19|20)\d\d\b/g) || 
 // Esri polygon features -> [[layerIndex, [ring, ...]], ...]; a ring is a flat [lat, lng, lat, lng, ...] list rounded
 // to 5 decimals. Rings with fewer than 4 points are dropped. Features already seen (by id) are skipped, since the
 // region boxes overlap.
-export function toPolys(features, li, seen) {
+export function toPolys(features, li, seen, idField) {
   const out = [];
   for (const f of features || []) {
-    const a = f.attributes || {}, id = a.OBJECTID != null ? a.OBJECTID : a.FID != null ? a.FID : a.ObjectId;
+    const a = f.attributes || {}, id = idField && a[idField] != null ? a[idField] : a.OBJECTID != null ? a.OBJECTID : a.FID != null ? a.FID : a.ObjectId;
     if (id != null) { const k = li + ':' + id; if (seen.has(k)) continue; seen.add(k); }
     const rings = ((f.geometry && f.geometry.rings) || []).filter((r) => r.length >= 4).map((r) => { const o = []; r.forEach(([x, y]) => { o.push(r5(y), r5(x)); }); return o; });
     if (rings.length) out.push([li, rings]);
@@ -36,7 +36,7 @@ export function indexEntry(kind, layers, polys, bytes) {
   return { file: `data/habitat-${kind}.json`, years: [lo, hi], polygons: polys.length, kb: Math.round(bytes / 1024), layers: layers.map((L, i) => ({ label: L.label, n: polys.filter((p) => p[0] === i).length })) };
 }
 
-const getJson = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`HTTP ${r.status}`); const j = await r.json(); if (j.error) throw new Error(j.error.message || 'service error'); return j; };
+const getJson = async (u) => { const r = await fetch(u, { signal: AbortSignal.timeout(45000) }); if (!r.ok) throw new Error(`HTTP ${r.status}`); const j = await r.json(); if (j.error) throw new Error(j.error.message || 'service error'); return j; };
 
 async function fetchLayer(svc, boxes, li, seen) {
   const url = `${TPWD}/${svc}/FeatureServer/0`, meta = await getJson(`${url}?f=json`);
@@ -47,8 +47,11 @@ async function fetchLayer(svc, boxes, li, seen) {
       const q = new URLSearchParams({ where: '1=1', geometry: `${w},${s},${e},${n}`, geometryType: 'esriGeometryEnvelope', inSR: '4326', outSR: '4326', spatialRel: 'esriSpatialRelIntersects', outFields: meta.objectIdField || 'OBJECTID', returnGeometry: 'true', geometryPrecision: '5', maxAllowableOffset: String(OFFSET_DEG), f: 'json' });
       if (page) { q.set('resultOffset', String(offset)); q.set('resultRecordCount', String(size)); }
       const j = await getJson(`${url}/query?${q}`);
-      out.push(...toPolys(j.features, li, seen));
-      if (!page || !j.exceededTransferLimit || !(j.features || []).length) break;
+      out.push(...toPolys(j.features, li, seen, meta.objectIdField));
+      const more = !!j.exceededTransferLimit && (j.features || []).length > 0;
+      if (!more) break;
+      // More features than one answer holds and no way to ask for the rest: a cut-off map must not pass as whole.
+      if (!page || offset + size >= 100000) throw new Error('answer cut off (exceededTransferLimit) and the rest could not be paged');
     }
   }
   return out;

@@ -1001,9 +1001,13 @@
   /* Habitat layers (DJ, Dec 9): full oyster reef and seagrass outlines from the TPWD surveys, DISPLAY ONLY. Off by
    * default; the outlines load the first time a layer is ticked and draw from zoom HAB_ZOOM in. Two muted colors kept
    * off the score scale and thinner than the scored glow, each over a dark casing so it shows on imagery. The survey
-   * years are in the layer name. A bay with no survey shows nothing: unmapped, not empty. The old "Reefs" layer
+   * years are in the layer name; the outlines take no taps. A bay with no survey shows nothing: unmapped, not empty. The old "Reefs" layer
    * (restoration sites only) is folded into the oyster layer. The spot finder reads the same surveys itself. */
   var HAB_ZOOM = 11, HAB = { reef: { name: 'Oyster reef', color: '#f1e3c4', dash: null }, grass: { name: 'Seagrass', color: '#b9e6a0', dash: '4 3' } };
+  // One canvas for all overlay outlines. They take no taps (interactive false), so a tap inside a big reef or grass
+  // area still reaches the map, the pins and Log a catch.
+  var HAB_REND = null;
+  function habRenderer() { if (!MAP.getPane('habPane')) { MAP.createPane('habPane'); MAP.getPane('habPane').style.zIndex = 380; MAP.getPane('habPane').style.pointerEvents = 'none'; } return HAB_REND || (HAB_REND = L.canvas({ pane: 'habPane', padding: 0.3 })); }
   function addHabitat(ctrl) {
     getJSON('data/habitat.json').then(function (idx) {
       window.__bpHabitat = {};
@@ -1016,13 +1020,11 @@
         function load() {
           if (inner || loading) return show(); loading = true;
           getJSON(e.file).then(function (j) {
-            if (!MAP.getPane('habPane')) { MAP.createPane('habPane'); MAP.getPane('habPane').style.zIndex = 380; }
-            var rend = L.canvas({ pane: 'habPane', padding: 0.3 }), fg = L.layerGroup();
+            var rend = habRenderer(), fg = L.layerGroup();
             j.polys.forEach(function (p) {
-              var rings = p[1].map(function (r) { var o = []; for (var i = 0; i < r.length; i += 2) o.push([r[i], r[i + 1]]); return o; }), L0 = j.layers[p[0]] || {};
+              var rings = p[1].map(function (r) { var o = []; for (var i = 0; i < r.length; i += 2) o.push([r[i], r[i + 1]]); return o; });
               L.polygon(rings, { renderer: rend, pane: 'habPane', color: '#0b171c', weight: 3, opacity: 0.45, fill: false, interactive: false }).addTo(fg);
-              L.polygon(rings, { renderer: rend, pane: 'habPane', color: h.color, weight: 1.2, opacity: 0.95, dashArray: h.dash, fillColor: h.color, fillOpacity: 0.1 })
-                .bindPopup('<b>' + esc(h.name) + '</b><br><span class="meta">' + esc(L0.label || '') + '</span>', { autoPan: false }).addTo(fg);
+              L.polygon(rings, { renderer: rend, pane: 'habPane', color: h.color, weight: 1.2, opacity: 0.95, dashArray: h.dash, fillColor: h.color, fillOpacity: 0.1, interactive: false }).addTo(fg);
             });
             inner = fg; st.loaded = true; loading = false; show();
           }).catch(function () { loading = false; });
@@ -1040,15 +1042,13 @@
   function addStructures(ctrl) {
     var group = L.layerGroup(), inner = null, st = window.__bpStruct = { group: group, drawn: 0, shapes: 0 };
     function build() {
-      if (!MAP.getPane('habPane')) { MAP.createPane('habPane'); MAP.getPane('habPane').style.zIndex = 380; }
-      var fg = L.layerGroup(), n = 0;
+      var rend = habRenderer(), fg = L.layerGroup(), n = 0;
       SPOTS.forEach(function (s) {
         var m = /^cand-(channel|structure)/.exec(s.id || ''), sh = s.shape; if (!m || !sh) return;
         (sh.lines || (sh.pts && sh.pts.length > 1 ? [sh.pts] : [])).forEach(function (pts) {
           var mk = function (o) { return sh.closed ? L.polygon(pts, o) : L.polyline(pts, o); };
-          mk({ pane: 'habPane', color: '#0b171c', weight: 3.5, opacity: 0.45, fill: false, interactive: false }).addTo(fg);
-          mk({ pane: 'habPane', color: '#c9d6ea', weight: 1.5, opacity: 0.95, fill: false })
-            .bindPopup('<b>' + (m[1] === 'channel' ? 'Dredged channel edge' : 'Structure') + '</b><br><span class="meta">' + esc(s.name.split(',')[0]) + ' &middot; ' + esc(((s.sources || [])[0] || {}).layer || '') + '</span>', { autoPan: false }).addTo(fg);
+          mk({ renderer: rend, pane: 'habPane', color: '#0b171c', weight: 3.5, opacity: 0.45, fill: false, interactive: false }).addTo(fg);
+          mk({ renderer: rend, pane: 'habPane', color: '#c9d6ea', weight: 1.5, opacity: 0.95, fill: false, interactive: false }).addTo(fg);
           n++;
         });
       });

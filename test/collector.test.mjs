@@ -346,6 +346,8 @@ test('habitat layers: rings flattened and rounded, repeats across region boxes s
   assert.deepEqual(p[0][1][0].slice(0, 4), [29.12346, -95.12346, 29.1, -95.1]);
   assert.equal(toPolys(f, 0, seen).length, 0, 'the same feature from an overlapping box is not drawn twice');
   assert.equal(toPolys(f, 1, seen).length, 1, 'the same id in another survey layer is a different feature');
+  const g = [{ attributes: { GID: 7 }, geometry: f[0].geometry }], seen2 = new Set();
+  assert.equal(toPolys(g, 0, seen2, 'GID').length + toPolys(g, 0, seen2, 'GID').length, 1, 'the service\'s own id field is used for repeats');
   assert.deepEqual(labelYears({ label: 'TPWD oyster habitat, Galveston Bay 2008-2016', year: 2016 }), [2008, 2016]);
   assert.deepEqual(labelYears({ label: 'no year here', year: 2021 }), [2021, 2021]);
   const e = indexEntry('reef', [{ label: 'A 2007', year: 2007 }, { label: 'B 2008-2016', year: 2016 }], [[0, []], [1, []], [1, []]], 2048);
