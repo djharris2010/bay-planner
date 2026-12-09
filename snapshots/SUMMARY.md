@@ -1,11 +1,11 @@
 # Suggested spots snapshot
 
-Generated 2026-12-08T09:26:20.654Z. 532 spots, 486 with known depth.
+Generated 2026-12-08T17:52:17.052Z. 517 spots, 474 with known depth.
 
 | Zone | reef | grass | channel | drain | pass | structure | narrows | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| ? | 67 | 88 | 105 | 129 | 9 | 86 | 48 | 532 |
-| **All** | **67** | **88** | **105** | **129** | **9** | **86** | **48** | **532** |
+| ? | 67 | 88 | 105 | 129 | 9 | 86 | 33 | 517 |
+| **All** | **67** | **88** | **105** | **129** | **9** | **86** | **33** | **517** |
 
 ## Problems
 
