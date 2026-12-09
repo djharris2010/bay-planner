@@ -1,0 +1,17 @@
+name: Water temp live gauge check (temporary)
+on:
+  push:
+    branches: [claude/project-thread-aw4lw8]
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -s "https://djharris2010.github.io/bay-planner/data/latest.json?x=$(date +%s)" | jq -r '"generated \(.generatedAt)", (.areas | to_entries[] | "\(.key)\t\(.value.sources.waterTemp.station)\t\(.value.sources.waterTemp.stationName)\t\(.value.sources.waterTemp.miles) mi\tpinned=\(.value.sources.waterTemp.pinned)\t\(.value.sources.waterTemp.f) F at \(.value.sources.waterTemp.t)")' > analysis/wt-swap/LIVE-GAUGES.txt
+          cat analysis/wt-swap/LIVE-GAUGES.txt
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add analysis/wt-swap/LIVE-GAUGES.txt; git commit -qm "live gauge check" && git push -q origin HEAD:"$GITHUB_REF_NAME"
