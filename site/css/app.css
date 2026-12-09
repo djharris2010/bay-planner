@@ -435,3 +435,5 @@ details.afd li { margin-bottom: 4px; }
   .side:not(.open) .day .d { font-size: 12px; }
   .side:not(.open) .day .dscore { font-size: 15px; margin: 0; }
 }
+
+.maplegend .lg-under { display: inline-block; width: 16px; height: 5px; border-radius: 3px; background: rgb(42,157,143); box-shadow: 0 0 0 1.5px rgba(255,255,255,.6); }
