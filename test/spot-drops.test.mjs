@@ -120,3 +120,11 @@ test('moved twins: the live list wins over a stale snapshot, so a pin already li
   assert.equal(lastListIds(null, null), null);
   assert.equal(lastListIds({ candidates: [] }, staleSnap).from, 'repo snapshot');
 });
+
+test('moved twins: an id on spotDrops.keep is released (photo-checked, DJ OK)', () => {
+  const drops = { nearFt: 300, keep: [{ id: 'cand-drain-29_5814--94_9263', why: 'test' }], spots: [{ id: 'cand-drain-29_5847--94_9218', lat: 29.58492, lng: -94.92214 }] };
+  const doc = { candidates: [{ id: 'cand-drain-29_5814--94_9263', lat: 29.5814, lng: -94.9263 }] }, twins = [];
+  assert.deepEqual(applySpotDrops(doc, drops, { knownIds: new Set(), twins }), []);
+  assert.deepEqual(twins, []);
+  assert.deepEqual(cfg.spotDrops.keep, []);
+});

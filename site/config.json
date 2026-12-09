@@ -442,6 +442,9 @@
   "spotDrops": {
     "_readme": "Spots dropped by hand after a photo check (DJ, Dec 8: false narrows; 12 false on Esri imagery plus 3 Fable flagged; then 34 drains and channel edges from Sargent to Crystal Beach that failed the photo check, DJ Dec 8 22:51 CT). Applied when the regions are joined (collector/merge-regions.mjs, applySpotDrops in collector/lib.mjs), so no finder rebuild is needed. A spot is dropped when its id matches, or when a spot of the same kind (the id's cand-<kind>- prefix) sits within nearFt of the listed point, so a rebuild that nudges a pin does not bring it back. Delete an entry to restore that spot.",
     "nearFt": 300,
+    "twinFt": 2000,
+    "keep": [],
+    "_keepReadme": "A new pin held out by the moved-twin rule (within twinFt of a listed drop whose own id is missing this run) that is good on the photo: add {id, why} here with DJ's OK and the rule lets it in. Ids listed in spots are still dropped.",
     "spots": [
       {
         "id": "cand-narrows-29_0191--95_2192",

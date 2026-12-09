@@ -750,10 +750,12 @@ export function localStampAgeH(stamp, nowMs, timeZone = 'America/Chicago') {
  * opts.knownIds (the ids of the last published list), a spot is held out when (1) its id is NOT on that list, (2) a
  * listed drop of the same kind lies within twinFt (default 2000 ft), and (3) that listed id is absent from this run
  * (its pin moved). A pin that was already live is never touched (Fable). Held ids go to opts.twins as
- * 'id (N ft from <listed id>)'; the caller fails the PR check and turns the deploy red so a person decides. */
+ * 'id (N ft from <listed id>)'; the caller fails the PR check and turns the deploy red so a person decides.
+ * drops.keep lists ids released after a photo check (each with a why and DJ's OK): the moved-twin rule skips them. */
 export function applySpotDrops(doc, drops, opts = {}) {
   const list = (drops && drops.spots) || [], nearFt = (drops && drops.nearFt) || 300, out = [];
   const twinFt = (drops && drops.twinFt) || 2000, known = opts.knownIds || null;
+  const keep = new Set(((drops && drops.keep) || []).map((k) => k.id)); // released after a photo check (DJ's OK)
   if (!doc || !Array.isArray(doc.candidates) || !list.length) return out;
   const kind = (id) => (String(id).match(/^cand-([a-z]+)-/) || [])[1] || null;
   const ft = (a, b) => { const dy = (a.lat - b.lat) * 364000, dx = (a.lng - b.lng) * 364000 * Math.cos((a.lat * Math.PI) / 180); return Math.hypot(dx, dy); };
@@ -762,7 +764,7 @@ export function applySpotDrops(doc, drops, opts = {}) {
     const same = (d) => kind(d.id) && kind(d.id) === kind(c.id) && isFinite(c.lat) && isFinite(d.lat);
     const hit = list.find((d) => d.id === c.id || (same(d) && ft(c, d) <= nearFt));
     if (hit) { out.push(c.id); return false; }
-    if (known && !known.has(c.id)) {
+    if (known && !known.has(c.id) && !keep.has(c.id)) {
       const twin = list.find((d) => same(d) && !present.has(d.id) && ft(c, d) <= twinFt);
       if (twin) { out.push(c.id); if (opts.twins) opts.twins.push(`${c.id} (${Math.round(ft(c, twin))} ft from ${twin.id})`); return false; }
     }
