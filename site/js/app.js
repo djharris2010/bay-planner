@@ -1166,7 +1166,7 @@
    * for the picked species, day and window gets a halo sized by spot type; halos that touch merge into one zone, which
    * takes its best spot's color. Condition-driven only, never "habitat = fish": a slow day leaves the map clear.
    * Zoomed out (below PIN_ZOOM) the zones stand alone; zoomed in, the numbered pins show. Each zone glows on the side fishSide picks, with a fish marker. */
-  var HEAT_HI = 90, PIN_ZOOM = 11, GLOW_MI = 0.3, NEAR_MI = 0.15, WIND_FLIP_MPH = 15;
+  var HEAT_HI = 90, PIN_ZOOM = 11, GLOW_MI = 0.3, NEAR_MI = 0.15, WIND_FLIP_MPH = 15, UNDER_N = 40;
   function heatMin() { return (CONFIG.map && CONFIG.map.heatMin) || 70; }
   function heatColor(v) {
     var lo = heatMin(), t = Math.max(0, Math.min(1, (v - lo) / Math.max(5, HEAT_HI - lo)));
@@ -1224,9 +1224,24 @@
     window.__bpTop = list.slice(0, TOP_N).map(function (r) { var a = SHOWN[r.spot.id] || r.spot; return { id: r.spot.id, lat: a.lat, lng: a.lng, score: Math.round(r.score) }; });
     if (!MAP.hasLayer(LAY.heat)) return;
     var lo = heatMin();
-    // Only the numbered top 10 in view get a zone (DJ, Dec 8: loose zones with no pin read as noise), and only those
+    // Only the numbered top 10 in view get a zone with a glow and a fish (DJ, Dec 8), and only those
     // scoring map.heatMin or more: below the cutoff a spot keeps its numbered pin but gets no glow and no fish.
     HOT = list.slice(0, TOP_N);
+    // Zoomed out to the bay (below PIN_ZOOM) the next spots at the cutoff or better, ranks 11 to UNDER_N, show as small
+    // dim marks in their score color under the top 10 (DJ, Dec 9): the stretch of structure the spot was scored on
+    // (the same 0.3 mi piece the glow uses, never a whole reef), or a dot when no stretch faces the side to fish.
+    // No number, no fish. Zoomed in they are gone and the view is the numbered top 10 as before.
+    window.__bpUnder = 0;
+    if (MAP.getZoom() < PIN_ZOOM) {
+      list.slice(TOP_N, UNDER_N).filter(function (r) { return Math.round(r.score) >= lo; }).reverse().forEach(function (r) {
+        var a = SHOWN[r.spot.id] || r.spot, v = Math.round(r.score), col = heatColor(v), g = r.zone || zoneOf2(r), marks;
+        if (g && g.bright) marks = [L.polyline(g.bright, { pane: 'heatPane', color: '#fff', weight: 6, opacity: 0.55, lineCap: 'round', className: 'undermark' }), L.polyline(g.bright, { pane: 'heatPane', color: col, weight: 3.5, opacity: 0.75, lineCap: 'round' })];
+        else marks = [L.circleMarker([a.lat, a.lng], { pane: 'heatPane', radius: 3.5, color: '#fff', weight: 1.5, opacity: 0.7, fillColor: col, fillOpacity: 0.75, className: 'undermark' })];
+        var tip = v + ' &middot; ' + esc(r.spot.name.split(',')[0]);
+        marks.forEach(function (m) { m.bindTooltip(tip, { sticky: true }).bindPopup('<b>' + v + '</b> ' + esc(P.SPECIES[r.species || cfg.species].label.toLowerCase()) + ' &middot; ' + esc(r.spot.name.split(',')[0]), { autoPan: false }).addTo(LAY.heat); });
+        window.__bpUnder++;
+      });
+    }
     // For the browser check that a catch saves the same side the glow shows (test/sync-browser.mjs).
     window.__bpSides = { day: state.day, win: state.win, sides: {}, at: P.WINDOWS[state.win] ? new Date(dayMs(state.day) + (P.WINDOWS[state.win][0] + 1 - utcOffsetH()) * 3600000).toISOString() : null };
     HOT.forEach(function (r) { var sd = fishSide(r); if (sd) window.__bpSides.sides[r.spot.id] = sideRecord(sd); });

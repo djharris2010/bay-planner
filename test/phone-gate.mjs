@@ -48,6 +48,18 @@ try {
   if (!(out.tiles >= 4)) fails.push('no map tiles at phone size');
   await p.click('[data-sp="trout"]').catch(() => {}); await settle(800);
   await shot('1-open');
+  // Zoomed out to the bay: the numbered top 10 keep their glow and fish, and ranks 11-40 at the cutoff or better show
+  // as small dim marks (at most 30). The marks are gone once the numbered pins show (zoom 11+).
+  {
+    await p.evaluate(() => window.__bpMap.setView([29.42, -94.82], 10, { animate: false })); await settle(1500);
+    const u = await p.evaluate(() => ({ n: window.__bpUnder, drawn: document.querySelectorAll('.undermark').length, top: (window.__bpTop || []).length, fish: document.querySelectorAll('.fishmark').length }));
+    out.bayZoom = u;
+    if (u.n > 30 || u.drawn !== u.n) fails.push('bay zoom: ' + u.drawn + ' dim marks drawn for ' + u.n + ' spots (cap 30)');
+    await shot('bay-zoom');
+    await p.evaluate(() => window.__bpMap.setZoom(11, { animate: false })); await settle(1200);
+    const u2 = await p.evaluate(() => ({ n: window.__bpUnder, drawn: document.querySelectorAll('.undermark').length }));
+    if (u2.n !== 0 || u2.drawn !== 0) fails.push('dim marks still drawn at zoom 11');
+  }
   // Zoom in until the numbered pins show.
   // Zoom in on the top-ranked spot of the opening view (the middle of a zone can be marsh with no spots).
   await p.evaluate(() => { const m = window.__bpMap, t = (window.__bpTop || [])[0]; if (!t) m.setZoom(Math.max(12, m.getZoom())); return t || null; }).then((t) => t && centerOn(t.lat, t.lng, 12)); await settle();
