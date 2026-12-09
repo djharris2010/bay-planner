@@ -11,6 +11,7 @@ import { readFile, writeFile, mkdir, stat, copyFile, utimes } from 'node:fs/prom
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { overpassToLines, tidalWaterLines, regionConfig } from './lib.mjs';
+import { openWaterRings } from './water.mjs';
 import { overpass, fallbacks } from './overpass.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -40,10 +41,14 @@ async function main() {
       const fineCoast = (coastJson.elements || []).filter((el) => el.type === 'way' && el.geometry && el.geometry.length > 1).map((el) => el.geometry.map((g) => [r6(g.lat), r6(g.lon)]));
       if (!lines.length) throw new Error('no coastline ways returned');
       // Tidal back lakes mapped as water areas (Clear Lake, Moses Lake, ...), connected to the coastline. Fails soft.
-      let tidal = { lines: [], names: [], rings: [] }, tidalFailed = false;
+      let tidal = { lines: [], names: [], rings: [] }, tidalFailed = false, bays = [];
       try {
         const wq = `[out:json][timeout:180];(way["natural"="water"](${s},${w},${n},${e});relation["natural"="water"](${s},${w},${n},${e}););out geom;`;
-        tidal = tidalWaterLines((await overpass(wq, 'tidal water')).elements, lines, config.region.shoreline || {});
+        const wel = (await overpass(wq, 'tidal water')).elements;
+        tidal = tidalWaterLines(wel, lines, config.region.shoreline || {});
+        // Bay-sized water areas (finder math fix 1, Dec 8): what the open-bay walk counts as open water off the coastline.
+        bays = openWaterRings(wel);
+        console.log(`shoreline: ${bays.length} bay-sized water areas saved for the open-bay test`);
         console.log(`shoreline: ${tidal.lines.length} tidal back-lake edges added (${tidal.names.slice(0, 40).join(', ')})`);
       } catch (err) { tidalFailed = true; console.warn(`shoreline: tidal water fetch failed (${err.message}); coastline only`); }
       // Incomplete or stale this run (back lakes missing, or a last good copy was used): keep last week's shoreline if
@@ -52,7 +57,7 @@ async function main() {
       if (degraded && (await ageMs(cachePath)) < Infinity) throw new Error(tidalFailed ? 'back lakes missing' : `used last good OSM copy (${fallbacks.map((f) => f.tag).join(', ')})`);
       lines.push(...tidal.lines);
       await mkdir(dirname(finePath), { recursive: true });
-      await writeFile(finePath, JSON.stringify({ note: 'Full-detail OSM coastline (way order kept: water on the right) and tidal back-lake outer rings, for the spot water check.', coast: fineCoast, lakes: (tidal.rings || []).map((r) => r.map(([a, b]) => [r6(a), r6(b)])) }));
+      await writeFile(finePath, JSON.stringify({ note: 'Full-detail OSM coastline (way order kept: water on the right) and tidal back-lake outer rings, for the spot water check.', coast: fineCoast, lakes: (tidal.rings || []).map((r) => r.map(([a, b]) => [r6(a), r6(b)])), bays: tidalFailed ? null : bays.map((r) => r.map(([a, b]) => [r6(a), r6(b)])) }));
       const pts = lines.reduce((t, l) => t + l.length, 0);
       await mkdir(dirname(cachePath), { recursive: true });
       await writeFile(cachePath, JSON.stringify({ source: 'OpenStreetMap natural=coastline plus tidal back lakes (natural=water touching the coastline) via Overpass API', tidalLakes: tidal.names, license: 'ODbL, (c) OpenStreetMap contributors', fetched: new Date().toISOString(), bounds: config.region.bounds, lines }));

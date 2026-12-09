@@ -8,7 +8,7 @@
 import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { flowGuard } from './lib.mjs';
+import { flowGuard, applySpotDrops, applySpotPins } from './lib.mjs';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2), flag = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
 const deploy = argv.includes('--deploy'), fallback = flag('--fallback');
@@ -29,7 +29,11 @@ async function main() {
   console.log(`spot check: ${r.reason}`);
   if (r.ok) return;
   if (!deploy) { console.log(`::error::Spot check failed: ${r.reason}`); process.exit(1); }
-  if (r.doc) writeFileSync(file, JSON.stringify(r.doc));
+  if (r.doc) {
+    // The live copy may predate a hand drop: apply config.spotDrops to it too, so a dropped spot never comes back this way.
+    try { const cfg = JSON.parse(readFileSync(resolve(ROOT, 'site/config.json'), 'utf8')); const d = applySpotDrops(r.doc, cfg.spotDrops); applySpotPins(r.doc, cfg.spotPins); if (d.length) console.log(`spot check: dropped ${d.length} by hand from the live copy too`); } catch {}
+    writeFileSync(file, JSON.stringify(r.doc));
+  }
   console.log(`::warning::Spot check failed: ${r.reason}; ${r.note}. The page still ships; this run goes red after the deploy.`);
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `failed=${r.reason}; ${r.note}\n`);
 }
