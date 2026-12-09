@@ -26,7 +26,7 @@ try {
   await p.click('[data-cv="detail"]').catch(() => {}); // bite bars are drawn in the Detail view
   for (const sp of ['trout', 'redfish', 'flounder']) {
     await p.click(`[data-sp="${sp}"]`); await p.waitForTimeout(500);
-    out[sp] = { cards: await p.locator('#spots .spot').count(), pins: await p.locator('.spotpin').count(), curveBars: await p.locator('#curve .cb').count(), curve: (await p.locator('#curve .tl-best').textContent().catch(() => '')) || '', dayScores: await p.locator('#days .dscore').count(), curveScores: await p.evaluate(() => [...document.querySelectorAll('#curve .cb')].map((e) => ((e.querySelector('title') || {}).textContent || '').match(/score (\d+)/)?.[1] || null).join(' ')) };
+    out[sp] = { cards: await p.locator('#spots .spot').count(), pins: await p.locator('.spotpin').count(), curveBars: await p.locator('#curve .cb').count(), curve: (await p.locator('#curve .tl-best').textContent().catch(() => '')) || '', bait: (await p.locator('#curve .tl-bait').textContent().catch(() => '')) || '', dayScores: await p.locator('#days .dscore').count(), curveScores: await p.evaluate(() => [...document.querySelectorAll('#curve .cb')].map((e) => ((e.querySelector('title') || {}).textContent || '').match(/score (\d+)/)?.[1] || null).join(' ')) };
   }
   // Heat zones (DJ, Dec 7): pins hide below zoom 11 while zones are on, so count the zone shapes, then zoom in for pins.
   await p.click('[data-sp="trout"]'); await p.waitForTimeout(400);
@@ -73,6 +73,7 @@ if (!out.trout || !(out.trout.cards + out.redfish.cards > 0)) fails.push('no ran
 if (out.trout && out.trout.cards > 0 && !(out.trout.curveBars >= 5)) fails.push('no bite curve');
 if (out.night && out.night.cards > 0 && !(out.night.curveBars >= 5 && out.night.conf === 1)) fails.push('night card not drawn');
 if (out.trout && out.trout.cards > 0 && !(out.trout.dayScores >= 3)) fails.push('no day scores');
+if (out.trout && out.trout.cards > 0 && !/^Throw: /.test(out.trout.bait)) fails.push('no Throw line on the spot card');
 if (!(out.flounderRegion > 0) && !(out.flounder && out.flounder.cards > 0)) fails.push('no flounder spots');
 if (wantSw && !out.sw) fails.push('no service worker');
 if (/Old data/.test(out.alerts || '')) fails.push('stale data banner');

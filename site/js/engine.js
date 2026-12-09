@@ -513,6 +513,48 @@
   // Sabine Lake and Sabine Pass are shared with Louisiana, whose waters close flounder Oct 15-Nov 30 (LDWF). The
   // release-only tag there covers both states' dates (DJ: tag only, never hidden, no separate closure display).
   const BORDER_SEASON = { flounder: { from: [10, 15], to: [12, 14], note: 'Closed season: release only (Louisiana waters Oct 15 to Nov 30, Texas waters Nov 1 to Dec 14).' } };
+  /* Bait line (DJ, Dec 9: "suggest plastic or live etc. based off what we already know", plus weight from water depth and
+   * fish depth; "it's guidance"). Bait class = the top-2 classes TPWD weekly reports named with each species at that water
+   * temp (reports that state a temp, coast-data/tpwd-lures-tables.md; bands <=55, 56-65, 66-75, >75; the <=55 band is
+   * thin, n 25-181). Mentions, not catch rates. Drum lead with cut crab (drum-only sentences: 71% cut bait/crab).
+   * Review (Dec 9) dropped topwater-at-dawn, a muddy-water add and "slow": no source backs them.
+   * Weight is mechanics, not fish data (a pick): fish depth = the shallower of the spot's deep side and the engine's
+   * target depth (species x water temp, +1 ft post-front); jighead or sinker 1/16 under 3 ft, 1/8 to under 6, 1/4 at 6+;
+   * one size heavier at 15+ mph (06-17 average) or where the tide runs full (cuts, drains, structure, within 1 mi of a pass)
+   * and is moving that hour. Weight shows on bottom rigs only (jighead for plastic, sinker for bait); cork rigs show a leader
+   * of fish depth - 1 ft, 1.5-4 ft. Depth unknown = "1/8-1/4 oz"; CUDEM/coarse depth is marked interpolated. All cut points are picks. */
+  const BAIT_BANDS = {
+    trout: [[55, 'shrimp or plastic', 'bottom'], [65, 'shrimp or plastic', 'bottom'], [75, 'shrimp under a cork', 'cork'], [999, 'shrimp or croaker under a cork', 'cork']],
+    redfish: [[55, 'shrimp or cut bait', 'bottom'], [65, 'shrimp or plastic', 'bottom'], [75, 'shrimp under a cork, or plastic', 'cork'], [999, 'shrimp or finfish under a cork', 'cork']],
+    flounder: [[999, 'shrimp or mud minnow/mullet', 'bottom']],
+    drum: [[999, 'cut crab or shrimp', 'bottom']],
+    sheepshead: [[999, 'shrimp on structure, or under a cork', 'cork']]
+  };
+  const JIG_OZ = ['1/16', '1/8', '1/4', '3/8', '1/2'];
+  function baitLine(spot, c, config, opt) {
+    const cfg = config || DEFAULT_CONFIG, sp = (cfg && cfg.species) || 'redfish', o = opt || {};
+    if (c == null || c.waterF == null || !BAIT_BANDS[sp]) return null;
+    const row = BAIT_BANDS[sp].find(([max]) => c.waterF <= max);
+    const bait = row[1], rig = row[2];
+    const { x } = factors(spot, c, cfg);
+    const q = spot.depthQuality, known = q != null && q !== 'none' && spot.depthDeepFt != null;
+    const measured = q === 'bluetopo' || q === 'chart';
+    const fishFt = known ? Math.min(spot.depthDeepFt, x.target) : null;
+    const windAvg = o.windAvgMph != null ? o.windAvgMph : c.windMph;
+    // Current only where the tide runs full AND it is moving that hour (a drain at slack has no current).
+    const current = tideWeight(spot) === 1 && c.tideStage != null && c.tideStage !== 'slack';
+    const heavy = windAvg >= 15 || current;
+    let weight;
+    if (fishFt == null) weight = '1/8-1/4 oz';
+    else weight = JIG_OZ[Math.min(JIG_OZ.length - 1, (fishFt < 3 ? 0 : fishFt < 6 ? 1 : 2) + (heavy ? 1 : 0))] + ' oz';
+    const tackle = /plastic/.test(bait) ? (/shrimp|crab|bait|minnow/.test(bait) ? 'jighead or sinker' : 'jighead') : 'sinker';
+    const parts = [bait];
+    if (rig === 'cork' && fishFt != null) parts.push(Math.min(4, Math.max(1.5, Math.round((fishFt - 1) * 2) / 2)) + ' ft leader');
+    else if (rig !== 'cork') parts.push(weight + ' ' + tackle);
+    const ft = fishFt != null ? Math.round(fishFt * 2) / 2 : null;
+    const depthTxt = ft != null ? ' \u00b7 fish ~' + ft + ' ft' + (measured ? '' : ', depth interpolated') : '';
+    return { text: parts.join(', ') + depthTxt, fishFt, weight, heavy, current, bait, rig };
+  }
   function seasonNote(species, month, day, zone) {
     const cs = (zone && SABINE_ZONES.indexOf(zone) >= 0 && BORDER_SEASON[species]) || (SPECIES[species] && SPECIES[species].closedSeason); if (!cs) return null;
     const v = month * 100 + day, a = cs.from[0] * 100 + cs.from[1], b = cs.to[0] * 100 + cs.to[1];
@@ -1030,7 +1072,7 @@
   }
 
   return {
-    fetchByDir, zoneGlow, frontChecks, sunTimes, moonPhase, moonAltitude, NIGHT, gigNight, research, adjustFactor, catchResult, catchCsv, sideVsWind, speciesFit, fitsSpecies, FIT_MIN, seasonNote,
+    fetchByDir, zoneGlow, frontChecks, sunTimes, moonPhase, moonAltitude, NIGHT, gigNight, research, adjustFactor, catchResult, catchCsv, sideVsWind, speciesFit, fitsSpecies, FIT_MIN, seasonNote, baitLine,
     DEFAULT_CONFIG, FACTOR_LABELS, TYPE_LABEL, WINDOWS, SPECIES, SPECIES_LIST,
     detectFronts, tideAt, tideDay, buildDays, boatStatus, boatBorderline, typeBias,
     scoreSpot, rankSpots, dirName, vecMeanDeg, angDiff
