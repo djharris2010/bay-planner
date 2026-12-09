@@ -81,3 +81,25 @@ for var in ('wl7', 'off7'):
                 s = compare(dd[qq == 0], dd[qq == 2], f'{sp}_{term}', higher)
                 out.append(f"| {sp} {term} {'higher' if higher else 'lower'} in low water | {s['na']} | {s['nb']} | {s['pa']} | {s['pb']} | {s['ratio']} | {s['p']} | {s['drop_top']} | {s['capped']} | {s['verdict']} |")
 open(f'{HERE}/out/wl-test.md', 'a').write('\n'.join(out) + '\n'); print('\n'.join(out))
+# Fable fix (Dec 9 00:20): thirds within region x YEAR (removes era: report wording grew over time), plus an
+# any-location control row and DRAIN split into drain/bayou/creek vs marsh/back lake/cut.
+import re as _re
+df['year'] = df.date.dt.year
+LOC = {'ANYLOC': r'\bflats?\b|\bshallow|\bshorelines?\b|\bwad|\bdeep|\bchannels?\b|\bguts?\b|\bholes?\b|\breefs?\b|\bshell\b|\bdrains?\b|\bbayous?\b|\bmarsh|\bback lakes?\b|\bcuts?\b|\bcreeks?\b|\bjett|\bpass(es)?\b|\bsurf\b|\bcoves?\b',
+       'DRAINONLY': r'\bdrains?\b|\bbayous?\b|\bcreeks?\b|\bbayou mouths?\b', 'MARSHLAKE': r'\bmarsh(es)?\b|\bback lakes?\b|\bback bays?\b|\bcoves?\b'}
+for sp in ['trout', 'redfish']:
+    for k, rx in LOC.items():
+        df[f'{sp}_{k}'] = df[f'{sp}_txt'].map(lambda t, rx=rx: bool(_re.search(rx, t, _re.I)) if isinstance(t, str) and t else False)
+out = ['', '## Era-controlled: thirds within each region x year', '', hdr]
+for var in ('wl7', 'off7'):
+    for reg in ['galveston', 'matagorda', 'sabine']:
+        d = df[(df.region == reg) & df[var].notna()].copy()
+        if len(d) < 60: continue
+        q = d.groupby('year')[var].transform(lambda x: pd.qcut(x.rank(method='first'), 3, labels=False) if len(x) >= 6 else pd.Series(1, index=x.index))
+        out.append(f'| {reg}, {var} (within-year thirds) | | | | | | | | | |')
+        for sp in ['trout', 'redfish']:
+            dd = d[d[f'has_{sp}']]; qq = q[dd.index]
+            for term, higher in (('ANYLOC', True), ('DEEP', True), ('DRAINONLY', True), ('MARSHLAKE', False), ('SHELL', True), ('FLAT', False)):
+                s = compare(dd[qq == 0], dd[qq == 2], f'{sp}_{term}', higher)
+                out.append(f"| {sp} {term} {'higher' if higher else 'lower'} in low water | {s['na']} | {s['nb']} | {s['pa']} | {s['pb']} | {s['ratio']} | {s['p']} | {s['drop_top']} | {s['capped']} | {s['verdict']} |")
+open(f'{HERE}/out/wl-test.md', 'a').write('\n'.join(out) + '\n'); print('\n'.join(out))
