@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { applySpotDrops, applySpotPins, spotId } from '../collector/lib.mjs';
+import { applySpotDrops, applySpotPins, spotId, lastListIds } from '../collector/lib.mjs';
 
 const cfg = JSON.parse(readFileSync(new URL('../site/config.json', import.meta.url), 'utf8'));
 
@@ -17,11 +17,11 @@ test('spotDrops: drops by id, and a nudged pin of the same kind within nearFt', 
   assert.deepEqual(doc.candidates.map((c) => c.id), ['cand-drain-29_0191--95_2192', 'cand-narrows-29_0300--95_2192']);
 });
 
-test('spotDrops: config list (15 narrows, 34 drains and channel edges, then 45 from the coast sweep, then 5 PR 93 adds, then 1 re-placed pin, then 32 structure pins), each unique with a reason', () => {
+test('spotDrops: config list (15 narrows, 34 drains and channel edges, then 45 from the coast sweep, then 5 PR 93 adds, then 1 re-placed pin, then 32 structure pins, then 1 grass pin), each unique with a reason', () => {
   const s = cfg.spotDrops.spots;
-  assert.equal(s.length, 132);
-  assert.equal(new Set(s.map((x) => x.id)).size, 132);
-  for (const x of s) { assert.match(x.id, /^cand-(narrows|drain|channel|pass|structure)-/); assert.ok(x.why && isFinite(x.lat) && isFinite(x.lng)); }
+  assert.equal(s.length, 133);
+  assert.equal(new Set(s.map((x) => x.id)).size, 133);
+  for (const x of s) { assert.match(x.id, /^cand-(narrows|drain|channel|pass|structure|grass)-/); assert.ok(x.why && isFinite(x.lat) && isFinite(x.lng)); }
   assert.deepEqual(s.filter((x) => /^cand-pass-/.test(x.id)).map((x) => x.id), ['cand-pass-28_7290--95_6929'], 'only Brown Cedar Cut (sanded shut)');
   assert.equal(s.filter((x) => /^cand-narrows-/.test(x.id)).length, 18);
 });
@@ -32,7 +32,7 @@ test('spotDrops: on the snapshot, every listed spot still there is dropped and n
   const n = snap.candidates.length, d = applySpotDrops(snap, cfg.spotDrops);
   assert.ok(d.length >= present);
   assert.equal(snap.candidates.length, n - d.length);
-  for (const id of d) assert.match(id, /^cand-(narrows|drain|channel|pass|structure)-/);
+  for (const id of d) assert.match(id, /^cand-(narrows|drain|channel|pass|structure|grass)-/);
 });
 
 test('spotDrops: no list or empty doc is a no-op', () => {
@@ -75,4 +75,48 @@ test('spotPins: finder path and merge fallback give the same id (the pre-move pi
   assert.equal(doc.candidates[0].id, live.id);
   assert.deepEqual([doc.candidates[0].lat, doc.candidates[0].lng], cfg.spotPins.spots[0].to);
   assert.deepEqual([doc.candidates[0].depthShallowFt, doc.candidates[0].depthDeepFt], [3, 8]);
+});
+
+test('spotDrops moved twins (Dec 9): the pond drain that moved 0.3 mi is held; live pins and other kinds are not', () => {
+  const drops = { nearFt: 300, spots: [{ id: 'cand-drain-29_5847--94_9218', lat: 29.58492, lng: -94.92214 }] };
+  const mk = () => ({ candidates: [
+    { id: 'cand-drain-29_5814--94_9263', lat: 29.5814, lng: -94.9263 }, // today's case: new id, ~1500 ft away
+    { id: 'cand-drain-29_5800--94_9230', lat: 29.5800, lng: -94.9230 }, // a drain already on the last list: never touched
+    { id: 'cand-channel-29_5830--94_9230', lat: 29.5830, lng: -94.9230 }, // another kind: never touched
+    { id: 'cand-drain-29_6200--94_9218', lat: 29.62, lng: -94.9218 } // new but 2.5 mi away
+  ] });
+  const knownIds = new Set(['cand-drain-29_5800--94_9230', 'cand-channel-29_5830--94_9230']);
+  let doc = mk(), twins = [];
+  assert.deepEqual(applySpotDrops(doc, drops, { knownIds, twins }), ['cand-drain-29_5814--94_9263']);
+  assert.equal(twins.length, 1);
+  assert.match(twins[0], /^cand-drain-29_5814--94_9263 \(\d+ ft from cand-drain-29_5847--94_9218\)$/);
+  assert.equal(doc.candidates.length, 3);
+  // The listed id is still in this run (its pin did not move): nothing is held.
+  doc = mk(); doc.candidates.push({ id: 'cand-drain-29_5847--94_9218', lat: 29.584, lng: -94.95 }); twins = [];
+  applySpotDrops(doc, drops, { knownIds, twins });
+  assert.deepEqual(twins, []);
+  // Without a last list the rule is off.
+  doc = mk(); twins = [];
+  assert.deepEqual(applySpotDrops(doc, drops, { twins }), []);
+});
+
+test('spotDrops moved twins: on the snapshot with its own ids as the last list, no spot is held', () => {
+  const snap = JSON.parse(readFileSync(new URL('../snapshots/candidates.json', import.meta.url), 'utf8'));
+  const knownIds = new Set(snap.candidates.map((c) => c.id)), twins = [];
+  applySpotDrops(snap, cfg.spotDrops, { knownIds, twins });
+  assert.deepEqual(twins, []);
+});
+
+test('moved twins: the live list wins over a stale snapshot, so a pin already live is never held', () => {
+  const drops = { nearFt: 300, spots: [{ id: 'cand-drain-29_5847--94_9218', lat: 29.58492, lng: -94.92214 }] };
+  const live = { candidates: [{ id: 'cand-drain-29_5814--94_9263', lat: 29.5814, lng: -94.9263 }] }; // already published
+  const staleSnap = { candidates: [{ id: 'cand-reef-1--1', lat: 1, lng: 1 }] }; // lags: does not have it
+  const last = lastListIds(live, staleSnap);
+  assert.equal(last.from, 'live list');
+  const doc = { candidates: [{ id: 'cand-drain-29_5814--94_9263', lat: 29.5814, lng: -94.9263 }] }, twins = [];
+  applySpotDrops(doc, drops, { knownIds: last.ids, twins });
+  assert.deepEqual(twins, []);
+  assert.equal(lastListIds(null, staleSnap).from, 'repo snapshot');
+  assert.equal(lastListIds(null, null), null);
+  assert.equal(lastListIds({ candidates: [] }, staleSnap).from, 'repo snapshot');
 });

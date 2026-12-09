@@ -83,8 +83,8 @@ jobs:
           path: .cache
           key: ${{ steps.ckey.outputs.k }}
       - run: npm test
-      - name: Join the regions into the page's spot and shoreline files
-        run: node collector/merge-regions.mjs
+      - name: Join the regions into the page's spot and shoreline files (fails if a new pin sits near a hand-dropped point)
+        run: node collector/merge-regions.mjs --strict-twins
       - name: Spot check (passes and narrows must carry a flow direction, or the PR check fails)
         run: node collector/check-spots.mjs
       - name: Spots vs the main snapshot (added, removed, moved)
