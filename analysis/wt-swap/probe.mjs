@@ -63,7 +63,7 @@ async function coopsHourly(id, months) {
   }
   return Object.assign({}, ...months.map((m) => coopsHist[id][m]));
 }
-for (const [site, [code, zone]] of Object.entries(SONDES)) {
+for (const [site, [code, zone]] of Object.entries(process.env.SKIP_SONDES ? {} : SONDES)) {
   const rec = { code, zone, site };
   const parts = [['2023-10-01', '2024-04-30'], ['2024-05-01', '2024-12-31'], ['2025-01-01', '2025-08-31'], ['2025-09-01', '2026-04-30'], ['2026-05-01', new Date().toISOString().slice(0, 10)]];
   const hr = {};
