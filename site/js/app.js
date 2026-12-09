@@ -1271,7 +1271,7 @@
   // No rule picks a side: say so, with the depth at the pin when the finder measured or read one.
   function noSideWhy(r) {
     var st = (r.spot.stations || [])[0] || {}, ft = st.demFt && st.demFt.atFt != null ? st.demFt.atFt : null, c = condOf(r.spot) || {};
-    return 'No side picked for this window' + (c.windMph != null ? ' (wind ' + Math.round(c.windMph) + ' mph, under ' + WIND_FLIP_MPH + ')' : '') + ': fish the edge at the pin' + (ft != null ? ', ' + ft + ' ft there' : '') + '.';
+    return 'No side picked for this window' + (c.windMph != null ? ' (wind ' + Math.round(c.windMph) + ' mph, not over ' + WIND_FLIP_MPH + ')' : '') + ': fish the edge at the pin' + (ft != null ? ', ' + ft + ' ft there (' + (st.depthMeasured ? 'measured' : 'interpolated') + ')' : '') + '.';
   }
   function zoneOf2(r) {
     var a = SHOWN[r.spot.id] || r.spot, sd = fishSide(r);
