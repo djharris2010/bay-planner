@@ -363,7 +363,7 @@
         '<span class="w num">' + arrow(s.windFromDeg, 13) + Math.round(s.windAvgMph) + '-' + Math.round(s.windMaxMph) + ' ' + P.dirName(s.windFromDeg) + '</span>' +
         '<small class="num">' + Math.round(s.loF) + '/' + Math.round(s.hiF) + ' F' + (r.pct != null ? ' &middot; ' + r.pct + '%' : '') + '</small>' +
         (i >= FIRM_FROM && i < PLAN_DAYS ? '<span class="firm-tag" title="Wind forecasts firm up over the next day or two; tides are exact.">Firming up</span>' : '') +
-        (s.frontToday ? '<span class="front-tag">Front passes</span>' : '') + tideTag(s.tide, true) + '</button>';
+        (s.frontToday ? '<span class="front-tag">Front<span class="ft-rest"> passes</span></span>' : '') + tideTag(s.tide, true) + '</button>';
     }).join('');
   }
 
