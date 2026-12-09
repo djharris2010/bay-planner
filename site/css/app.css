@@ -266,6 +266,7 @@ details.afd li { margin-bottom: 4px; }
 .tl-best { margin: 10px 0 6px; padding: 8px 10px; border-left: 3px solid var(--go); border-radius: 8px; background: var(--bg); }
 .tl-best.steady { border-left-color: var(--accent); }
 .tl-best .bt { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
+.tl-bait { margin: 4px 0 6px; font-size: 13px; }
 .tl-best p { margin: 3px 0 0; font-size: 12.5px; color: var(--ink-2); line-height: 1.4; }
 .tl-best .chip { font-size: 11.5px; font-weight: 600; padding: 1px 8px; border-radius: 10px; white-space: nowrap; }
 .tl-best .chip.go { background: var(--go-soft); color: var(--go); }
@@ -415,4 +416,22 @@ details.afd li { margin-bottom: 4px; }
   .side:not(.open) .days { padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px)); }
   .leaflet-bottom { bottom: var(--sideh, 38%); }
   .stage:has(.side.open) .leaflet-bottom { display: none; } /* the open panel covers that part of the map */
+  .side.open { z-index: 1001; } /* the open panel also covers the map's top boxes (wind box, layer menu) where they reach under it, so the spot card's title is never hidden */
+}
+
+/* Slim day strip (DJ, Dec 9, option A): the closed phone panel is one line of day chips (boat dot, day, day score, wind,
+   a front mark). Temps, rain, tide lines and the firming-up tag show on the full day cards once the panel is open. */
+@media (max-width: 860px) {
+  .side:not(.open) .grab { padding: 5px 30px 6px; }
+  .side:not(.open) .days { grid-template-columns: repeat(7, auto); gap: 6px; padding: 0 8px calc(8px + env(safe-area-inset-bottom, 0px)); }
+  .side:not(.open) .day { flex-direction: row; align-items: center; gap: 6px; padding: 0 11px; height: 38px; border-radius: 99px; white-space: nowrap; min-height: 0; }
+  .side:not(.open) .day > * { display: none; }
+  .side:not(.open) .day > .d, .side:not(.open) .day > .dscore { display: inline; }
+  .side:not(.open) .day > .st { display: inline-block; position: static; align-self: center; width: 9px; height: 9px; flex: none; }
+  .side:not(.open) .day > .w { display: inline-flex; font-size: 11px; color: var(--ink-2); }
+  .side:not(.open) .day > .front-tag { display: inline; font-size: 10px; text-transform: uppercase; letter-spacing: .03em; }
+  .side:not(.open) .day .ft-rest { display: none; }
+  .side:not(.open) .day > .front-tag:not(:has(.ft-rest)) { display: none; } /* other warning lines stay on the full card */
+  .side:not(.open) .day .d { font-size: 12px; }
+  .side:not(.open) .day .dscore { font-size: 15px; margin: 0; }
 }

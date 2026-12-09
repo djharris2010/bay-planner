@@ -363,7 +363,7 @@
         '<span class="w num">' + arrow(s.windFromDeg, 13) + Math.round(s.windAvgMph) + '-' + Math.round(s.windMaxMph) + ' ' + P.dirName(s.windFromDeg) + '</span>' +
         '<small class="num">' + Math.round(s.loF) + '/' + Math.round(s.hiF) + ' F' + (r.pct != null ? ' &middot; ' + r.pct + '%' : '') + '</small>' +
         (i >= FIRM_FROM && i < PLAN_DAYS ? '<span class="firm-tag" title="Wind forecasts firm up over the next day or two; tides are exact.">Firming up</span>' : '') +
-        (s.frontToday ? '<span class="front-tag">Front passes</span>' : '') + tideTag(s.tide, true) + '</button>';
+        (s.frontToday ? '<span class="front-tag">Front<span class="ft-rest"> passes</span></span>' : '') + tideTag(s.tide, true) + '</button>';
     }).join('');
   }
 
@@ -652,6 +652,16 @@
     if (!other.length) return ' Dips are slack tide.';
     return (slack.length ? ' ' + spans(slack) + ' is slack tide.' : '') + ' Tap the bars in Detail to see ' + spans(other) + '.';
   }
+  // Bait line (DJ, Dec 9): bait class from TPWD report mentions by water temp, weight from fish depth, wind and current.
+  function baitHtml(r, day, bw, night) {
+    var hs = hoursOf(day), h = bw && bw.clear ? bw.h0 : night ? 24 : 13, c = hs[h];
+    if (!c) { var ks = Object.keys(hs); c = ks.length ? hs[ks[Math.floor(ks.length / 2)]] : null; }
+    if (!c || c.waterF == null) return '';
+    var ws = []; for (var k = 6; k <= 17; k++) if (day.hours && day.hours[k]) ws.push(day.hours[k].windMph);
+    var base = SPOTS.filter(function (x) { return x.id === r.spot.id; })[0] || r.spot;
+    var b = P.baitLine(base, c, Object.assign({}, cfg, { species: r.species || cfg.species }), { windAvgMph: ws.length ? ws.reduce(function (x, y) { return x + y; }, 0) / ws.length : null });
+    return b ? '<p class="tl-bait"><b>Throw:</b> ' + esc(b.text) + '</p>' : '';
+  }
   function renderCurve(list) {
     var el = $('curve'); if (!el) return;
     var idx = -1; list.some(function (x, i) { if (x.spot.id === state.spot) { idx = i; return true; } return false; });
@@ -674,6 +684,7 @@
       dipNote(bw.dips, day) + '</p></div>';
     if (night) { var mn = P.moonPhase(dayMs(d) + 24 * 3600000), wc = day.windows.night;
       best += '<p class="tl-conf"><b>Night score is new, low confidence.</b> Day model plus night rules: moon, trout over bare bottom, flounder on dark calm shallows. Moon ' + Math.round(mn.illum * 100) + '% lit' + (wc && wc.moonUp != null ? ', up ' + Math.round(wc.moonUp * 10) + ' of 10 hours' : '') + '. Your catch log will tune it.</p>'; }
+    best += baitHtml(r, day, bw, night);
     el.innerHTML = head + best + '<div class="tl-chart">' + timelineSvg(r, a, day, pts, bw) + '</div>' +
       '<p class="tl-tap num" id="tltap"></p>' +
       (cardView === 'detail' ? '<div class="tl-legend"><span><i class="lb"></i>bite by hour (' + BAR_MIN + '-100)</span><span><i class="lb best"></i>best</span><span><i class="lb dip"></i>dip</span><span><i class="ll"></i>tide, ft</span></div>' + stripSvg(a, d) : '') +
@@ -1539,7 +1550,12 @@
       if (!side.classList.contains('open') && getComputedStyle(side).position === 'absolute') side.parentNode.style.setProperty('--sideh', side.offsetHeight + 'px');
       if (MAP) MAP.invalidateSize();
     }
-    function sideSet(open) { side.classList.toggle('open', open); sideFit(); }
+    function sideSet(open) {
+      side.classList.toggle('open', open);
+      // An open layer menu would be half under the open panel: shut it (same as Leaflet's own collapse).
+      var lm = open && document.querySelector('.leaflet-control-layers-expanded'); if (lm) lm.classList.remove('leaflet-control-layers-expanded');
+      sideFit();
+    }
     showCard = function () { if (!side.classList.contains('open') && getComputedStyle(side).position === 'absolute') sideSet(true); };
     $('grab').addEventListener('click', function () { sideSet(!side.classList.contains('open')); });
     var sy = null, sx = null, onGrab = false;
