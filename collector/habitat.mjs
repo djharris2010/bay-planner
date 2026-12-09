@@ -19,9 +19,10 @@ export function labelYears(L) { const m = (L.label.match(/\b(19|20)\d\d\b/g) || 
 // Esri polygon features -> [[layerIndex, [ring, ...]], ...]; a ring is a flat [lat, lng, lat, lng, ...] list rounded
 // to 5 decimals. Rings with fewer than 4 points are dropped. Features already seen (by id) are skipped, since the
 // region boxes overlap.
-export function toPolys(features, li, seen, idField) {
+export function toPolys(features, li, seen, idField, skip) {
   const out = [];
   for (const f of features || []) {
+    if (skip && skip(f.attributes || {})) continue;
     const a = f.attributes || {}, id = idField && a[idField] != null ? a[idField] : a.OBJECTID != null ? a.OBJECTID : a.FID != null ? a.FID : a.ObjectId;
     if (id != null) { const k = li + ':' + id; if (seen.has(k)) continue; seen.add(k); }
     const rings = ((f.geometry && f.geometry.rings) || []).filter((r) => r.length >= 4).map((r) => { const o = []; r.forEach(([x, y]) => { o.push(r5(y), r5(x)); }); return o; });
@@ -29,6 +30,17 @@ export function toPolys(features, li, seen, idField) {
   }
   return out;
 }
+
+// Class-like fields of a survey layer: text fields with at most 15 different values. Returns { field: { value: count } }.
+export function classTally(features) {
+  const t = {};
+  for (const f of features || []) for (const [k, v] of Object.entries(f.attributes || {})) { if (typeof v !== 'string' || !v.trim()) continue; (t[k] = t[k] || {})[v.trim()] = ((t[k] || {})[v.trim()] || 0) + 1; }
+  for (const k of Object.keys(t)) if (Object.keys(t[k]).length > 15) delete t[k];
+  return t;
+}
+// Oyster surveys also map ground that is not reef (dredge spoil, channel). Those classes are left off the reef layer.
+export const NOT_REEF = /spoil|channel|dredg|placement|disposal/i;
+export const notReef = (attrs) => Object.values(attrs).some((v) => typeof v === 'string' && v.length < 60 && NOT_REEF.test(v));
 
 // The index entry for one kind: what the layer menu and map key need without loading the outlines.
 export function indexEntry(kind, layers, polys, bytes) {
@@ -38,22 +50,25 @@ export function indexEntry(kind, layers, polys, bytes) {
 
 const getJson = async (u) => { const r = await fetch(u, { signal: AbortSignal.timeout(45000) }); if (!r.ok) throw new Error(`HTTP ${r.status}`); const j = await r.json(); if (j.error) throw new Error(j.error.message || 'service error'); return j; };
 
-async function fetchLayer(svc, boxes, li, seen) {
+async function fetchLayer(svc, boxes, li, seen, kind) {
   const url = `${TPWD}/${svc}/FeatureServer/0`, meta = await getJson(`${url}?f=json`);
   const page = !!(meta.advancedQueryCapabilities && meta.advancedQueryCapabilities.supportsPagination), size = Math.min(meta.maxRecordCount || 1000, 1000);
-  const out = [];
+  const out = [], all = [];
   for (const [[s, w], [n, e]] of boxes) {
     for (let offset = 0; offset < 100000; offset += size) {
-      const q = new URLSearchParams({ where: '1=1', geometry: `${w},${s},${e},${n}`, geometryType: 'esriGeometryEnvelope', inSR: '4326', outSR: '4326', spatialRel: 'esriSpatialRelIntersects', outFields: meta.objectIdField || 'OBJECTID', returnGeometry: 'true', geometryPrecision: '5', maxAllowableOffset: String(OFFSET_DEG), f: 'json' });
+      const q = new URLSearchParams({ where: '1=1', geometry: `${w},${s},${e},${n}`, geometryType: 'esriGeometryEnvelope', inSR: '4326', outSR: '4326', spatialRel: 'esriSpatialRelIntersects', outFields: '*', returnGeometry: 'true', geometryPrecision: '5', maxAllowableOffset: String(OFFSET_DEG), f: 'json' });
       if (page) { q.set('resultOffset', String(offset)); q.set('resultRecordCount', String(size)); }
       const j = await getJson(`${url}/query?${q}`);
-      out.push(...toPolys(j.features, li, seen, meta.objectIdField));
+      all.push(...(j.features || []).map((f) => ({ attributes: f.attributes })));
+      out.push(...toPolys(j.features, li, seen, meta.objectIdField, kind === 'reef' ? notReef : null));
       const more = !!j.exceededTransferLimit && (j.features || []).length > 0;
       if (!more) break;
       // More features than one answer holds and no way to ask for the rest: a cut-off map must not pass as whole.
       if (!page || offset + size >= 100000) throw new Error('answer cut off (exceededTransferLimit) and the rest could not be paged');
     }
   }
+  const tally = classTally(all), dropped = kind === 'reef' ? all.filter((f) => notReef(f.attributes)).length : 0;
+  console.log(`  habitat ${kind} classes, ${svc}: ` + (Object.keys(tally).map((k) => `${k}: ` + Object.entries(tally[k]).map(([v, c]) => `${v}=${c}`).join(', ')).join(' | ') || 'no class-like field') + (kind === 'reef' ? `; left off as not reef: ${dropped} of ${all.length} (counted per region box)` : ''));
   return out;
 }
 
@@ -66,7 +81,7 @@ async function main() {
   for (const kind of ['reef', 'grass']) {
     const layers = LAYERS.filter((L) => L.kind === kind), polys = [], seen = new Set(), bad = [];
     for (let i = 0; i < layers.length; i++) {
-      try { const p = await fetchLayer(layers[i].svc, boxes, i, seen); polys.push(...p); console.log(`  habitat ${kind}: ${layers[i].label}: ${p.length} polygons`); }
+      try { const p = await fetchLayer(layers[i].svc, boxes, i, seen, kind); polys.push(...p); console.log(`  habitat ${kind}: ${layers[i].label}: ${p.length} polygons`); }
       catch (err) { bad.push(`${layers[i].label}: ${err.message}`); }
     }
     const file = resolve(ROOT, `site/data/habitat-${kind}.json`);

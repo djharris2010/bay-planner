@@ -63,7 +63,7 @@ try {
   // Habitat layers (oyster reef, seagrass): off and not loaded at page load; ticking one loads its outlines and draws
   // them from zoom 11 in, nothing at zoom 10; unticking clears them. Frames on imagery for the review.
   {
-    const hab = () => p.evaluate(() => { const h = window.__bpHabitat || {}, o = {}; for (const k of Object.keys(h)) o[k] = { loaded: h[k].loaded, drawn: h[k].drawn, polygons: h[k].polygons, kb: h[k].kb, on: window.__bpMap.hasLayer(h[k].group) }; const s = window.__bpStruct; if (s) o.struct = { loaded: false, drawn: s.drawn, polygons: s.shapes || s.drawn, kb: 0, on: window.__bpMap.hasLayer(s.group) }; return o; });
+    const hab = () => p.evaluate(() => { const h = window.__bpHabitat || {}, o = {}; for (const k of Object.keys(h)) o[k] = { loaded: h[k].loaded, drawn: h[k].drawn, polygons: h[k].polygons, kb: h[k].kb, ms: h[k].ms == null ? null : h[k].ms, on: window.__bpMap.hasLayer(h[k].group) }; const s = window.__bpStruct; if (s) o.struct = { loaded: false, drawn: s.drawn, polygons: s.shapes || s.drawn, kb: 0, on: window.__bpMap.hasLayer(s.group) }; return o; });
     const tick = (on) => p.evaluate((on) => { document.querySelectorAll('.leaflet-control-layers-overlays label').forEach((l) => { if (/^\s*(Oyster reef \(TPWD|Seagrass \(TPWD|Channel edges, jetties)/.test(l.textContent)) { const i = l.querySelector('input'); if (i.checked !== on) i.click(); } }); }, on);
     const menu = (open) => p.evaluate((open) => document.querySelector('.leaflet-control-layers').classList.toggle('leaflet-control-layers-expanded', open), open);
     const h0 = await hab(), kinds = Object.keys(h0);

@@ -1018,7 +1018,7 @@
         var st = window.__bpHabitat[kind] = { group: group, loaded: false, drawn: 0, polygons: e.polygons, kb: e.kb };
         function show() { var on = !!inner && MAP.hasLayer(group) && MAP.getZoom() >= HAB_ZOOM; if (inner) { if (on && !group.hasLayer(inner)) group.addLayer(inner); if (!on && group.hasLayer(inner)) group.removeLayer(inner); } st.drawn = on ? e.polygons : 0; }
         function load() {
-          if (inner || loading) return show(); loading = true;
+          if (inner || loading) return show(); loading = true; var t0 = Date.now();
           getJSON(e.file).then(function (j) {
             var rend = habRenderer(), fg = L.layerGroup();
             j.polys.forEach(function (p) {
@@ -1027,6 +1027,7 @@
               L.polygon(rings, { renderer: rend, pane: 'habPane', color: h.color, weight: 1.2, opacity: 0.95, dashArray: h.dash, fillColor: h.color, fillOpacity: 0.1, interactive: false }).addTo(fg);
             });
             inner = fg; st.loaded = true; loading = false; show();
+            requestAnimationFrame(function () { requestAnimationFrame(function () { st.ms = Date.now() - t0; }); }); // tick to drawn, for the phone gate
           }).catch(function () { loading = false; });
         }
         MAP.on('overlayadd', function (ev) { if (ev.layer === group) load(); });
@@ -1034,7 +1035,8 @@
         MAP.on('zoomend', show);
         ctrl.addOverlay(group, h.name + ' (TPWD ' + yrs + ')');
       });
-    }).catch(function () { /* no habitat index this run: the layers are simply not offered */ });
+      addStructures(ctrl);
+    }).catch(function () { addStructures(ctrl); /* no habitat index this run: those two layers are simply not offered */ });
   }
   /* Structure layer (DJ, Dec 9): the dredged channel edges, jetties and piers the spots were found on, DISPLAY ONLY,
    * off by default, from zoom HAB_ZOOM in. Drawn from the outlines already saved on the spots (within 0.6 mi of a
@@ -1048,7 +1050,7 @@
         (sh.lines || (sh.pts && sh.pts.length > 1 ? [sh.pts] : [])).forEach(function (pts) {
           var mk = function (o) { return sh.closed ? L.polygon(pts, o) : L.polyline(pts, o); };
           mk({ renderer: rend, pane: 'habPane', color: '#0b171c', weight: 3.5, opacity: 0.45, fill: false, interactive: false }).addTo(fg);
-          mk({ renderer: rend, pane: 'habPane', color: '#c9d6ea', weight: 1.5, opacity: 0.95, fill: false, interactive: false }).addTo(fg);
+          mk({ renderer: rend, pane: 'habPane', color: '#c9d6ea', weight: 2, opacity: 0.95, fill: false, interactive: false }).addTo(fg);
           n++;
         });
       });
@@ -1154,8 +1156,7 @@
     LAY.heat = L.layerGroup().addTo(MAP);
     var menu = {}; Object.keys(BASES).forEach(function (k) { if (k !== 'aerial') menu[BASES[k].name] = base[BASES[k].name]; });
     var ctrl = L.control.layers(menu, { 'Heat zones': LAY.heat, 'Your spots': LAY.spots, 'Spots': LAY.cands, 'Public ramps': LAY.ramps, 'NOAA stations': LAY.stations, 'Zone labels': LAY.zones }, { collapsed: true, position: 'topright' }).addTo(MAP);
-    addHabitat(ctrl);
-    addStructures(ctrl);
+    addHabitat(ctrl); // adds the structure layer too, so the three sit together in the menu
     addSatellite(ctrl);
     addBottom(ctrl);
     L.control.scale({ imperial: true, metric: false, position: 'bottomright' }).addTo(MAP);

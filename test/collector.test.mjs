@@ -334,7 +334,7 @@ test('spot alert: CST offset and the issue text', async () => {
 });
 
 test('habitat layers: rings flattened and rounded, repeats across region boxes skipped, index carries years and sizes', async () => {
-  const { toPolys, labelYears, indexEntry } = await import('../collector/habitat.mjs');
+  const { toPolys, labelYears, indexEntry, classTally, notReef } = await import('../collector/habitat.mjs');
   const seen = new Set();
   const f = [
     { attributes: { OBJECTID: 1 }, geometry: { rings: [[[-95.123456, 29.123456], [-95.1, 29.1], [-95.1, 29.2], [-95.123456, 29.123456]], [[-95, 29], [-94.9, 29]]] } },
@@ -348,6 +348,10 @@ test('habitat layers: rings flattened and rounded, repeats across region boxes s
   assert.equal(toPolys(f, 1, seen).length, 1, 'the same id in another survey layer is a different feature');
   const g = [{ attributes: { GID: 7 }, geometry: f[0].geometry }], seen2 = new Set();
   assert.equal(toPolys(g, 0, seen2, 'GID').length + toPolys(g, 0, seen2, 'GID').length, 1, 'the service\'s own id field is used for repeats');
+  // Non-reef classes in an oyster survey (spoil, channel) are left off; the tally lists every class-like field.
+  const cls = [{ attributes: { OBJECTID: 5, Habitat: 'Oyster Reef' }, geometry: f[0].geometry }, { attributes: { OBJECTID: 6, Habitat: 'Dredge Spoil' }, geometry: f[0].geometry }];
+  assert.equal(toPolys(cls, 2, new Set(), 'OBJECTID', notReef).length, 1);
+  assert.deepEqual(classTally(cls), { Habitat: { 'Oyster Reef': 1, 'Dredge Spoil': 1 } });
   assert.deepEqual(labelYears({ label: 'TPWD oyster habitat, Galveston Bay 2008-2016', year: 2016 }), [2008, 2016]);
   assert.deepEqual(labelYears({ label: 'no year here', year: 2021 }), [2021, 2021]);
   const e = indexEntry('reef', [{ label: 'A 2007', year: 2007 }, { label: 'B 2008-2016', year: 2016 }], [[0, []], [1, []], [1, []]], 2048);
