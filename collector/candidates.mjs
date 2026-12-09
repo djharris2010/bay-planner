@@ -219,6 +219,12 @@ function nearestBottom(seabed, lat, lng) {
   return best && bd <= SEABED_MI ? { bottom: best.bottom, natsur: best.natsur, mi: bd } : null;
 }
 // Open Gulf check: fetch runs 15 mi (the cap) to the SE, S and SW -> not inside a bay.
+// config.spotPins entry for a spot of `kind` whose pin is within nearFt of the entry's `near` or `to` point, or null.
+function handPin(cfg, kind, p) {
+  const pins = cfg.spotPins || {}, nearFt = pins.nearFt || 600;
+  const ft = (a, b) => Math.hypot((a[0] - b[0]) * 364000, (a[1] - b[1]) * 364000 * Math.cos((a[0] * Math.PI) / 180));
+  return (pins.spots || []).find((x) => x.kind === kind && Math.min(ft(p, x.near), ft(p, x.to)) <= nearFt) || null;
+}
 function inGulf(f16) { return !!f16 && [6, 8, 10].every((i) => f16[i] >= 14.9); }
 
 async function structureCandidates(cfg, shore, enc, problems, sources) {
@@ -318,8 +324,12 @@ async function structureCandidates(cfg, shore, enc, problems, sources) {
       passes.push({ lat: lat0, lng: lng0, name }); // the center, for de-duplicating OSM vs the hand list
       // Option 4 (DJ, Dec 7): pin on the pass edge, PASS_EDGE_FT off the nearer bank, not mid-channel.
       const edge = WATER ? passEdge(WATER, lat0, lng0, PASS_EDGE_FT) : null;
-      const lat = edge ? edge.lat : lat0, lng = edge ? edge.lng : lng0;
+      let lat = edge ? edge.lat : lat0, lng = edge ? edge.lng : lng0;
       if (edge) srcNote += `; pin ${Math.round(edge.bankFt)} ft off the nearer bank`;
+      // A pin moved by hand after a photo check (config.spotPins, DJ Dec 8) is placed here, before the water check, depth,
+      // flow direction and place name are worked out, so all of them come from the new point (Fable).
+      const hp = handPin(cfg, 'pass', [lat, lng]);
+      if (hp) { lat = hp.to[0]; lng = hp.to[1]; srcNote += `; pin moved by hand after a photo check (${hp.why})`; }
       const area = zoneOf(cfg, lat, lng);
       let d = enc.length ? await depthAt(enc, lat, lng) : null; if (d && d.atM[1] <= 0) d = null; // drying center: depth unknown
       const b = bottomFor(lat, lng), f16 = P.fetchByDir(lat, lng, shore, 15);

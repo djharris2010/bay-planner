@@ -42,15 +42,20 @@ test('spotDrops: no list or empty doc is a no-op', () => {
 
 test('spotPins: moves the nearest spot of that kind to the photo-checked point, once; other kinds and far spots stay', () => {
   const doc = { candidates: [
-    { id: 'cand-pass-29_0848--95_1191', lat: 29.08483, lng: -95.11913, basis: 'San Luis Pass' },
+    { id: 'cand-pass-29_0848--95_1191', lat: 29.08483, lng: -95.11913, basis: 'San Luis Pass', depthMeasured: true, depthNote: 'measured, USACE lidar 2016', demFt: { atFt: 4 }, chartFt: [1, 3], flowOutDeg: 118, depthKnown: true, depthQuality: 'bluetopo' },
     { id: 'cand-drain-29_0848--95_1191', lat: 29.08483, lng: -95.11913 },
     { id: 'cand-pass-29_0701--95_1443', lat: 29.0701, lng: -95.1443 },
   ] };
   const pins = { nearFt: 600, spots: [{ kind: 'pass', near: [29.08483, -95.11913], to: [29.08131, -95.12027], why: 'test' }] };
-  assert.deepEqual(applySpotPins(doc, pins), ['cand-pass-29_0848--95_1191']);
-  assert.deepEqual([doc.candidates[0].lat, doc.candidates[0].lng], [29.08131, -95.12027]);
+  const r = applySpotPins(doc, pins);
+  assert.equal(r.length, 1); assert.match(r[0], /^cand-pass-29_0848--95_1191 \(moved \d+ ft\)$/);
+  const c = doc.candidates[0];
+  assert.deepEqual([c.lat, c.lng], [29.08131, -95.12027]);
+  // Depth, chart band and flow direction were worked out at the old point: cleared, never carried to the new one.
+  for (const k of ['depthMeasured', 'depthNote', 'demFt', 'chartFt', 'flowOutDeg']) assert.equal(c[k], undefined, k);
+  assert.equal(c.depthKnown, false); assert.equal(c.depthQuality, 'none'); assert.match(c.basis, /depth not measured at this pin/);
   assert.deepEqual([doc.candidates[1].lat, doc.candidates[2].lat], [29.08483, 29.0701]);
-  applySpotPins(doc, pins); // already moved: matched at `to`, basis noted once
+  assert.deepEqual(applySpotPins(doc, pins), ['cand-pass-29_0848--95_1191 (already in place)']); // finder placed it: kept as is
   assert.equal((doc.candidates[0].basis.match(/pin moved by hand/g) || []).length, 1);
   assert.deepEqual(applySpotPins(doc, null), []);
 });

@@ -762,7 +762,8 @@ export function applySpotDrops(doc, drops) {
 // Hand pin moves after a photo check (config.spotPins, DJ Dec 8): the spot of `kind` nearest to `near` (or already at
 // `to`) within nearFt gets its pin set to `to`. Applied at the region merge after spotDrops, so no rebuild is needed and a
 // rebuild that nudges the finder's pin still matches. The id stays, so thumbs and logs keep pointing at the spot.
-// Returns the ids moved.
+// The finder already places these pins (handPin in candidates.mjs) so depth and flow come from the new point; this is the
+// fallback for a spot list built before the entry. Returns 'id (moved N ft)' or 'id (already in place)' per entry matched.
 export function applySpotPins(doc, pins) {
   const list = (pins && pins.spots) || [], nearFt = (pins && pins.nearFt) || 600, out = [];
   if (!doc || !Array.isArray(doc.candidates) || !list.length) return out;
@@ -776,11 +777,18 @@ export function applySpotPins(doc, pins) {
       if (d <= nearFt && d < bd) { bd = d; best = c; }
     }
     if (!best) continue;
+    let movedFt = 0;
     if (best.lat !== p.to[0] || best.lng !== p.to[1]) {
+      // Fallback only: the finder places hand pins itself (before depth and flow). A spot moved here still carries depth,
+      // chart band and flow direction from its old point, so those are cleared rather than shown for water the pin is
+      // no longer in (DJ: measured over estimated; Fable, Dec 8).
+      movedFt = Math.round(ft([best.lat, best.lng], p.to));
       best.lat = p.to[0]; best.lng = p.to[1];
-      if (best.basis && !/pin moved by hand/.test(best.basis)) best.basis += `; pin moved by hand after a photo check (${p.why})`;
+      for (const k of ['depthMeasured', 'depthSurvey', 'depthNote', 'depthMeasuredShare', 'demFt', 'chartFt', 'flowOutDeg']) delete best[k];
+      best.depthKnown = false; best.depthQuality = 'none';
+      if (best.basis && !/pin moved by hand/.test(best.basis)) best.basis += `; pin moved by hand after a photo check (${p.why}); depth not measured at this pin`;
     }
-    out.push(best.id);
+    out.push(best.id + (movedFt ? ` (moved ${movedFt} ft)` : ' (already in place)'));
   }
   return out;
 }
