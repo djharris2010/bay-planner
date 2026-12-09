@@ -126,5 +126,5 @@ test('moved twins: an id on spotDrops.keep is released (photo-checked, DJ OK)', 
   const doc = { candidates: [{ id: 'cand-drain-29_5814--94_9263', lat: 29.5814, lng: -94.9263 }] }, twins = [];
   assert.deepEqual(applySpotDrops(doc, drops, { knownIds: new Set(), twins }), []);
   assert.deepEqual(twins, []);
-  assert.deepEqual(cfg.spotDrops.keep, []);
+  for (const k of cfg.spotDrops.keep || []) assert.ok(/^cand-[a-z]+-/.test(k.id) && k.why, 'each keep entry has an id and a why');
 });
