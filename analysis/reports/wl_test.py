@@ -36,7 +36,9 @@ for reg, st in GAUGE.items():
     if not obs or not pre: print('no data', reg); continue
     o = pd.concat(obs); p = pd.concat(pre)
     o.columns = [c.strip() for c in o.columns]; p.columns = [c.strip() for c in p.columns]
-    o['t'] = pd.to_datetime(o['Date Time']).dt.floor('h'); p['t'] = pd.to_datetime(p['Date Time']).dt.floor('h')
+    o['t'] = pd.to_datetime(o['Date Time'], errors='coerce').dt.floor('h'); p['t'] = pd.to_datetime(p['Date Time'], errors='coerce').dt.floor('h')
+    o['Water Level'] = pd.to_numeric(o['Water Level'], errors='coerce'); p['Prediction'] = pd.to_numeric(p['Prediction'], errors='coerce')
+    o = o.dropna(subset=['t', 'Water Level']); p = p.dropna(subset=['t', 'Prediction'])
     m = o[['t', 'Water Level']].merge(p[['t', 'Prediction']], on='t')
     m['off'] = m['Water Level'] - m['Prediction']
     d = m.set_index('t').resample('D')[['Water Level', 'off']].mean()
