@@ -66,3 +66,62 @@ reports with a 7-day level: 6981 of 8311
 | redfish SHELL higher in low water | 255 | 235 | 0.067 | 0.106 | 0.63 | 0.15 | 0.52 | 0.7 | NO SIGNAL |
 | redfish FLAT lower in low water | 255 | 235 | 0.086 | 0.149 | 1.73 | 0.035 | 2.22 | 4.0 | SUPPORTS |
 
+
+## Season-controlled: lowest vs highest third WITHIN each calendar month, by region
+
+| test | n low | n high | share low | share high | ratio (pred dir) | p | drop top author | capped | verdict |
+|---|---|---|---|---|---|---|---|---|---|
+| galveston, wl7 (within-month thirds) | | | | | | | | | |
+| trout DEEP higher in low water | 1599 | 1572 | 0.217 | 0.24 | 0.9 | 0.12 | 0.87 | 0.75 | NO SIGNAL |
+| trout DRAIN higher in low water | 1599 | 1572 | 0.066 | 0.097 | 0.69 | 0.0018 | 0.78 | 0.8 | CONTRADICTS |
+| trout SHELL higher in low water | 1599 | 1572 | 0.412 | 0.32 | 1.29 | 7.3e-08 | 1.26 | 1.21 | NO SIGNAL |
+| trout FLAT lower in low water | 1599 | 1572 | 0.259 | 0.366 | 1.41 | 8.7e-11 | 1.41 | 1.37 | SUPPORTS |
+| redfish DEEP higher in low water | 1367 | 1474 | 0.094 | 0.138 | 0.68 | 0.00022 | 0.71 | 0.65 | CONTRADICTS |
+| redfish DRAIN higher in low water | 1367 | 1474 | 0.182 | 0.247 | 0.74 | 2.7e-05 | 0.71 | 0.75 | CONTRADICTS |
+| redfish SHELL higher in low water | 1367 | 1474 | 0.147 | 0.177 | 0.83 | 0.033 | 0.78 | 0.99 | NO SIGNAL |
+| redfish FLAT lower in low water | 1367 | 1474 | 0.105 | 0.295 | 2.8 | 2.1e-37 | 2.79 | 2.33 | SUPPORTS |
+| matagorda, wl7 (within-month thirds) | | | | | | | | | |
+| trout DEEP higher in low water | 279 | 271 | 0.108 | 0.096 | 1.12 | 0.67 | 1.17 | 1.69 | NO SIGNAL |
+| trout DRAIN higher in low water | 279 | 271 | 0.065 | 0.07 | 0.92 | 0.87 | 0.98 | 0.8 | NO SIGNAL |
+| trout SHELL higher in low water | 279 | 271 | 0.265 | 0.255 | 1.04 | 0.85 | 1.07 | 1.03 | NO SIGNAL |
+| trout FLAT lower in low water | 279 | 271 | 0.43 | 0.424 | 0.99 | 0.93 | 1.01 | 0.95 | NO SIGNAL |
+| redfish DEEP higher in low water | 287 | 275 | 0.129 | 0.113 | 1.14 | 0.61 | 1.53 | 2.41 | NO SIGNAL |
+| redfish DRAIN higher in low water | 287 | 275 | 0.254 | 0.247 | 1.03 | 0.92 | 0.94 | 0.95 | NO SIGNAL |
+| redfish SHELL higher in low water | 287 | 275 | 0.181 | 0.258 | 0.7 | 0.032 | 0.83 | 0.69 | CONTRADICTS |
+| redfish FLAT lower in low water | 287 | 275 | 0.439 | 0.353 | 0.8 | 0.039 | 0.9 | 0.99 | NO SIGNAL |
+| sabine, wl7 (within-month thirds) | | | | | | | | | |
+| trout DEEP higher in low water | 311 | 274 | 0.08 | 0.073 | 1.1 | 0.76 | 0.36 | 0.67 | NO SIGNAL |
+| trout DRAIN higher in low water | 311 | 274 | 0.023 | 0.026 | 0.88 | 1.0 | 0.5 | 0.75 | NO SIGNAL |
+| trout SHELL higher in low water | 311 | 274 | 0.26 | 0.237 | 1.1 | 0.57 | 1.32 | 1.07 | NO SIGNAL |
+| trout FLAT lower in low water | 311 | 274 | 0.17 | 0.234 | 1.37 | 0.062 | 2.46 | 1.28 | NO SIGNAL |
+| redfish DEEP higher in low water | 253 | 237 | 0.028 | 0.072 | 0.39 | 0.034 | 0.21 | 0.1 | CONTRADICTS |
+| redfish DRAIN higher in low water | 253 | 237 | 0.316 | 0.354 | 0.89 | 0.39 | 0.93 | 1.18 | NO SIGNAL |
+| redfish SHELL higher in low water | 253 | 237 | 0.059 | 0.089 | 0.67 | 0.23 | 0.63 | 0.46 | NO SIGNAL |
+| redfish FLAT lower in low water | 253 | 237 | 0.083 | 0.139 | 1.68 | 0.06 | 2.13 | 1.69 | NO SIGNAL |
+| galveston, off7 (within-month thirds) | | | | | | | | | |
+| trout DEEP higher in low water | 1592 | 1580 | 0.219 | 0.24 | 0.91 | 0.18 | 0.88 | 0.76 | NO SIGNAL |
+| trout DRAIN higher in low water | 1592 | 1580 | 0.065 | 0.097 | 0.67 | 0.0011 | 0.76 | 0.78 | CONTRADICTS |
+| trout SHELL higher in low water | 1592 | 1580 | 0.42 | 0.321 | 1.31 | 9.4e-09 | 1.28 | 1.17 | SUPPORTS |
+| trout FLAT lower in low water | 1592 | 1580 | 0.266 | 0.37 | 1.39 | 3.8e-10 | 1.38 | 1.32 | SUPPORTS |
+| redfish DEEP higher in low water | 1369 | 1467 | 0.094 | 0.142 | 0.66 | 7.7e-05 | 0.7 | 0.57 | CONTRADICTS |
+| redfish DRAIN higher in low water | 1369 | 1467 | 0.181 | 0.245 | 0.74 | 3.1e-05 | 0.71 | 0.63 | CONTRADICTS |
+| redfish SHELL higher in low water | 1369 | 1467 | 0.149 | 0.179 | 0.83 | 0.038 | 0.8 | 0.91 | NO SIGNAL |
+| redfish FLAT lower in low water | 1369 | 1467 | 0.109 | 0.296 | 2.72 | 6.9e-36 | 2.74 | 1.92 | SUPPORTS |
+| matagorda, off7 (within-month thirds) | | | | | | | | | |
+| trout DEEP higher in low water | 279 | 273 | 0.086 | 0.092 | 0.94 | 0.88 | 1.06 | 1.91 | NO SIGNAL |
+| trout DRAIN higher in low water | 279 | 273 | 0.068 | 0.07 | 0.98 | 1.0 | 0.86 | 0.85 | NO SIGNAL |
+| trout SHELL higher in low water | 279 | 273 | 0.258 | 0.275 | 0.94 | 0.7 | 1.03 | 1.13 | NO SIGNAL |
+| trout FLAT lower in low water | 279 | 273 | 0.409 | 0.432 | 1.06 | 0.61 | 1.08 | 1.18 | NO SIGNAL |
+| redfish DEEP higher in low water | 281 | 274 | 0.142 | 0.12 | 1.18 | 0.45 | 1.49 | 2.94 | NO SIGNAL |
+| redfish DRAIN higher in low water | 281 | 274 | 0.256 | 0.23 | 1.11 | 0.49 | 0.96 | 1.08 | NO SIGNAL |
+| redfish SHELL higher in low water | 281 | 274 | 0.192 | 0.266 | 0.72 | 0.043 | 0.88 | 0.84 | NO SIGNAL |
+| redfish FLAT lower in low water | 281 | 274 | 0.413 | 0.361 | 0.88 | 0.22 | 0.95 | 0.87 | NO SIGNAL |
+| sabine, off7 (within-month thirds) | | | | | | | | | |
+| trout DEEP higher in low water | 308 | 273 | 0.084 | 0.066 | 1.28 | 0.44 | 0.25 | 0.83 | NO SIGNAL |
+| trout DRAIN higher in low water | 308 | 273 | 0.026 | 0.026 | 1.01 | 1.0 | 0.56 | 0.5 | NO SIGNAL |
+| trout SHELL higher in low water | 308 | 273 | 0.263 | 0.234 | 1.12 | 0.44 | 1.3 | 1.05 | NO SIGNAL |
+| trout FLAT lower in low water | 308 | 273 | 0.166 | 0.242 | 1.46 | 0.023 | 2.59 | 2.17 | SUPPORTS |
+| redfish DEEP higher in low water | 252 | 231 | 0.028 | 0.078 | 0.36 | 0.014 | 0.12 | 0.19 | CONTRADICTS |
+| redfish DRAIN higher in low water | 252 | 231 | 0.294 | 0.394 | 0.75 | 0.021 | 0.61 | 0.7 | CONTRADICTS |
+| redfish SHELL higher in low water | 252 | 231 | 0.079 | 0.095 | 0.83 | 0.63 | 0.75 | 0.4 | NO SIGNAL |
+| redfish FLAT lower in low water | 252 | 231 | 0.087 | 0.156 | 1.79 | 0.025 | 2.67 | 1.41 | SUPPORTS |
