@@ -790,7 +790,7 @@
     ]
   },
   "spotPins": {
-    "_readme": "Pins moved by hand after a photo check (DJ, Dec 8): the spot of the same kind nearest to `near` (within nearFt) gets lat/lng set to `to`, applied when the regions are joined, after spotDrops. Delete an entry to undo. San Luis Pass: the finder put it on the sand flat by the bridge; Cedar Bayou: on the beach sand, moved into the open inlet channel.",
+    "_readme": "Pins moved by hand after a photo check (DJ, Dec 8): the spot of the same kind nearest to `near` (within nearFt) gets lat/lng set to `to`, applied when the regions are joined, after spotDrops. Delete an entry to undo. San Luis Pass: the finder put it on the sand flat by the bridge; Cedar Bayou: on the beach sand, moved into the open inlet channel. keepIfDry (DJ, Dec 9, Cedar Bayou only): the topobathy veto does not drop or move this pin when old lidar reads it dry; depth shows as unknown.",
     "nearFt": 600,
     "spots": [
       {
@@ -817,7 +817,7 @@
           28.06554,
           -96.85201
         ],
-        "why": "pin was on the beach sand; moved into the open inlet channel"
+        "why": "pin was on the beach sand; moved into the open inlet channel", "keepIfDry": true
       }
     ]
   },

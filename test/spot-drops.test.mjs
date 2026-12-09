@@ -64,6 +64,7 @@ test('spotPins: config moves San Luis Pass and Cedar Bayou, each with a reason',
   const s = cfg.spotPins.spots;
   assert.deepEqual(s.map((x) => x.name), ['San Luis Pass', 'Cedar Bayou']);
   for (const x of s) { assert.equal(x.kind, 'pass'); assert.ok(x.why && x.near.length === 2 && x.to.length === 2); }
+  assert.deepEqual(s.filter((x) => x.keepIfDry).map((x) => x.name), ['Cedar Bayou'], 'only Cedar Bayou skips the topobathy veto (DJ, Dec 9)');
 });
 
 test('spotPins: finder path and merge fallback give the same id (the pre-move pin), so logs stay attached', () => {

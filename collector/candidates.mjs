@@ -481,7 +481,7 @@ async function applyDem(out, cfg, problems, sources) {
   // MLLW. Judgment calls, not sourced.
   const DRY_FT = 2, WATERISH_FT = 1.5;
   const toFt = (zs, rel) => zs.map((z) => (z == null || !isFinite(z) ? null : round1((rel - z) * M_TO_FT)));
-  const vstat = { dry: 0, moved: 0, dropped: 0 };
+  const vstat = { dry: 0, moved: 0, dropped: 0, keptByHand: 0 };
   const tryMove = (x, dft, dt, how) => {
     for (let j = 1; j < x.ring.length; j++) {
       if (dft[j] == null || dft[j] < -WATERISH_FT) continue;
@@ -518,6 +518,15 @@ async function applyDem(out, cfg, problems, sources) {
       if (!r) {
         if (dry && VETO.test(c.id)) {
           vstat.dry++;
+          // A hand pin flagged keepIfDry (config.spotPins, DJ Dec 9: Cedar Bayou) stays where the photo shows open water:
+          // old lidar is weakest on a moving sand inlet. Depth is shown as unknown, not the dry reading.
+          const kind = (String(c.id).match(/^cand-([a-z]+)-/) || [])[1], hp = handPin(cfg, kind, [t.lat, t.lng]);
+          if (hp && hp.keepIfDry) {
+            vstat.keptByHand++;
+            t.depthKnown = false; t.depthQuality = 'none'; t.depthShallowFt = 3; t.depthDeepFt = 8; t.chartFt = null; // pass placeholder
+            t.basis = (t.basis || c.basis) + `; ${dry.how} has this point ${-dry.dft[0]} ft above MLLW, kept by hand because the photo shows open water (depth unknown)`;
+            continue;
+          }
           if (!tryMove(x, dry.dft, dt, dry.how)) { t.dryDrop = true; vstat.dropped++; }
         }
         continue;
@@ -540,7 +549,7 @@ async function applyDem(out, cfg, problems, sources) {
     out.splice(k, 1);
   }
   stats.veto = vstat;
-  console.log(`topobathy veto: ${vstat.dry} dry pins, ${vstat.moved} moved to water, ${vstat.dropped} dropped`);
+  console.log(`topobathy veto: ${vstat.dry} dry pins, ${vstat.moved} moved to water, ${vstat.dropped} dropped, ${vstat.keptByHand} kept by hand (config.spotPins keepIfDry)`);
   // The spot itself mirrors its first station (patches) after the depth pass.
   for (const c of out) if (c.stations && c.stations[0]) {
     const m = c.stations[0];
