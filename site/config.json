@@ -353,6 +353,82 @@
       "waterTempStation": null,
       "marineZone": "GMZ430",
       "marineZoneName": "Sabine Lake"
+    },
+    {
+      "id": "copano",
+      "name": "Copano / Port / Mission bays",
+      "region": "aransas",
+      "center": [
+        28.12,
+        -97.12
+      ],
+      "centerApprox": true,
+      "_centerSrc": "picked from the map, approximate (mid Copano; Copano oyster map extent)",
+      "forecastPoint": [
+        28.12,
+        -97.12
+      ],
+      "tideStation": null,
+      "waterTempStation": null,
+      "marineZone": "GMZ236",
+      "marineZoneName": "Copano, Aransas and Redfish Bays"
+    },
+    {
+      "id": "st_charles",
+      "name": "St Charles Bay / Lamar",
+      "region": "aransas",
+      "center": [
+        28.18,
+        -96.94
+      ],
+      "centerApprox": true,
+      "_centerSrc": "picked from the map, approximate (St Charles Bay water east of Lamar; Fable review moved it off the peninsula)",
+      "forecastPoint": [
+        28.18,
+        -96.94
+      ],
+      "tideStation": null,
+      "waterTempStation": null,
+      "marineZone": "GMZ236",
+      "marineZoneName": "Copano, Aransas and Redfish Bays"
+    },
+    {
+      "id": "aransas_bay",
+      "name": "Aransas Bay",
+      "region": "aransas",
+      "center": [
+        28.03,
+        -96.98
+      ],
+      "centerApprox": true,
+      "_centerSrc": "picked from the map, approximate (open bay, reefs, San Jose Island shore)",
+      "forecastPoint": [
+        28.03,
+        -96.98
+      ],
+      "tideStation": null,
+      "waterTempStation": null,
+      "marineZone": "GMZ236",
+      "marineZoneName": "Copano, Aransas and Redfish Bays"
+    },
+    {
+      "id": "redfish_bay",
+      "name": "Redfish Bay / Aransas Pass",
+      "region": "aransas",
+      "center": [
+        27.9,
+        -97.09
+      ],
+      "centerApprox": true,
+      "_centerSrc": "picked from the map, approximate (Redfish Bay flats, Lighthouse Lakes, Harbor Island, Lydia Ann)",
+      "forecastPoint": [
+        27.9,
+        -97.09
+      ],
+      "tideStation": null,
+      "waterTempStation": null,
+      "marineZone": "GMZ236",
+      "marineZoneName": "Copano, Aransas and Redfish Bays"
     }
   ],
   "map": {
@@ -367,12 +443,12 @@
   },
   "stationSearchMiles": 30,
   "_stations": "tideStation / waterTempStation null = auto-pick the nearest NOAA CO-OPS station each run. Set a station id string to pin DJ's pick.",
-  "_zones": "Zones run Crystal Beach to Tres Palacios (DJ, Dec 5); Phase 1 (Dec 8) adds Espiritu Santo, San Antonio, Guadalupe and Mesquite bays down to Cedar Bayou, and Phase 2 (Dec 8) adds Sabine Lake north, south and Sabine Pass/Keith Lake (NWS Lake Charles marine zone GMZ430) (NWS Corpus Christi marine zone GMZ237, split from GMZ235 in March 2022: weather.gov/crp/ZoneChanges_March2022). Centers are approximate bay-water points picked from the map; the page uses the zone nearest the map center. Marine zone mapping (GMZ335/GMZ330) is unverified for the edges.",
+  "_zones": "Zones run Crystal Beach to Tres Palacios (DJ, Dec 5); Phase 1 (Dec 8) adds Espiritu Santo, San Antonio, Guadalupe and Mesquite bays down to Cedar Bayou, and Phase 2 (Dec 8) adds Sabine Lake north, south and Sabine Pass/Keith Lake (NWS Lake Charles marine zone GMZ430) (NWS Corpus Christi marine zone GMZ237, split from GMZ235 in March 2022: weather.gov/crp/ZoneChanges_March2022), and Phase 3 (research pt 6) adds Copano, St Charles, Aransas Bay and Redfish Bay/Aransas Pass (NWS Corpus Christi GMZ236). Centers are approximate bay-water points picked from the map; the page uses the zone nearest the map center. Marine zone mapping (GMZ335/GMZ330) is unverified for the edges.",
   "region": {
     "bounds": [
       [
-        28.0,
-        -96.95
+        27.82,
+        -97.32
       ],
       [
         30.1,
@@ -384,7 +460,8 @@
   "regions": [
     { "id": "upper", "name": "Crystal Beach to Port O'Connor", "bounds": [[28.38, -96.62], [29.8, -94.4]] },
     { "id": "mid", "name": "Espiritu Santo to Cedar Bayou", "bounds": [[28.0, -96.95], [28.55, -96.3]] },
-    { "id": "sabine", "name": "Sabine Lake and Sabine Pass", "bounds": [[29.55, -94.05], [30.1, -93.65]], "shoreline": { "_note": "OSM coastline stops at the Gulf beach here; Sabine Pass, the lake, the rivers and the marsh are water areas drawn in many pieces. Keep whole multipolygons and allow 4 hops so the rivers and bayous behind the lake join (PR 63).", "hops": 4, "wholeRelations": true }, "depthConfidence": { "level": "low", "note": "depth sources agree at only 9 of 30 Sabine pins; check the chart" } }
+    { "id": "sabine", "name": "Sabine Lake and Sabine Pass", "bounds": [[29.55, -94.05], [30.1, -93.65]], "shoreline": { "_note": "OSM coastline stops at the Gulf beach here; Sabine Pass, the lake, the rivers and the marsh are water areas drawn in many pieces. Keep whole multipolygons and allow 4 hops so the rivers and bayous behind the lake join (PR 63).", "hops": 4, "wholeRelations": true }, "depthConfidence": { "level": "low", "note": "depth sources agree at only 9 of 30 Sabine pins; check the chart" } },
+    { "id": "aransas", "name": "Copano, Aransas and Redfish bays", "bounds": [[27.82, -97.32], [28.28, -96.75]] }
   ],
   "namedPasses": {
     "_readme": "Hand-listed passes and cuts the spot finder always suggests (DJ, Dec 7), on top of OpenStreetMap natural=strait. Coordinates are the USGS GNIS feature points (via topozone.com / mytopo.com), so they mark the named channel, not a particular edge. A listed pass within 1 mi of an OSM pass is skipped as a duplicate. Rollover Pass is left out: the GLO closed it in 2020. Mitchell's Cut (Sargent) is left out until a verified point is found (GNIS 'Mitchells Cut' is a different channel near Port O'Connor).",
@@ -436,6 +513,12 @@
         "lat": 29.72633,
         "lng": -93.86322,
         "src": "GNIS (topozone)"
+      },
+      {
+        "name": "Aransas Pass",
+        "lat": 27.83558,
+        "lng": -97.04138,
+        "src": "GNIS 1329651 (mytopo)"
       }
     ]
   },
@@ -901,7 +984,7 @@
     ]
   },
   "rivers": {
-    "_note": "USGS stream gauges (discharge, ft3/s) nearest each river mouth that report live. Zones = where that river's water reaches. Display only, except in the Sabine zones, where a gauge at or above its 90th percentile of the past year sets the fresh-water flag (rule SB1, research pt 5).",
+    "_note": "USGS stream gauges (discharge, ft3/s) nearest each river mouth that report live. Zones = where that river's water reaches. Display only, except where a gauge sets the fresh-water flag. Sabine and Neches: at or above the 90th percentile of the past year (rule SB1, research pt 5). Mission River (rule AR5): small, flashy rivers pass a percentile test on small rises, so the flag uses the state's large seasonal pulse trigger (TCEQ environmental flow standards, 30 TAC 298.380(c)(16); seasons Jan-Mar, Apr-Jun, Jul-Sep, Oct-Dec per 298.355) in highCfs, and holds for that pulse's duration (highHoldDays) after the last daily mean at or above it. Aransas River has no state standard (not a 298.380 measurement point), so flag false = display only.",
     "gauges": [
       {
         "id": "08067000",
@@ -969,6 +1052,25 @@
           "sabine_south",
           "sabine_pass"
         ]
+      },
+      {
+        "id": "08189500",
+        "river": "Mission River",
+        "name": "Mission Rv at Refugio",
+        "zones": [
+          "copano"
+        ],
+        "highCfs": [450, 1560, 420, 410],
+        "highHoldDays": [15, 18, 12, 14]
+      },
+      {
+        "id": "08189700",
+        "river": "Aransas River",
+        "name": "Aransas Rv nr Skidmore",
+        "zones": [
+          "copano"
+        ],
+        "flag": false
       }
     ]
   },
@@ -1001,6 +1103,11 @@
         "name": "Sabine Pass",
         "lat": 29.72633,
         "lng": -93.86322
+      },
+      {
+        "name": "Aransas Pass",
+        "lat": 27.83558,
+        "lng": -97.04138
       }
     ]
   },

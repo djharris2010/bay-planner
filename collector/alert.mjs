@@ -67,7 +67,7 @@ export function prepareSpots({ config, data, candidates, shoreLines }) {
 export function zoneBuilds({ config, data, a, off, boat }) {
   const d = data.areas && data.areas[a.id];
   if (!d || !d.hourly) return null;
-  const opts = { boat, fishingWindow: config.fishingWindow, startDate: data.startDate, center: a.center, utcOffsetH: off, zone: a.id, riverHigh: (data.rivers || []).some((r) => (r.zones || []).includes(a.id) && r.pct != null && r.pct >= 90), flounderRun: d.flounderRun || null, liveSalinity: d.salinity || null };
+  const opts = { boat, fishingWindow: config.fishingWindow, startDate: data.startDate, center: a.center, utcOffsetH: off, zone: a.id, riverHigh: P.riverHigh(data.rivers, a.id), flounderRun: d.flounderRun || null, liveSalinity: d.salinity || null };
   const base = { hourly: d.hourly, past: d.past || [], waterF: d.waterF || [null] };
   const zone = P.buildDays({ ...base, tides: d.tides || [] }, opts), byKey = {};
   for (const [k, g] of Object.entries(data.tideGauges || {})) if (g.zone === a.id) byKey[k] = P.buildDays({ ...base, tides: g.tides || [] }, opts);

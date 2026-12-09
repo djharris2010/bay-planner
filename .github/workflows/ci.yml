@@ -15,7 +15,7 @@ jobs:
     # One job (Actions minutes, DJ Dec 8): GitHub bills every job rounded up to a whole minute. Same checks as the old
     # regions / spots-per-region / test-and-collect split; every region is still rebuilt from scratch on a PR.
     runs-on: ubuntu-latest
-    timeout-minutes: 60   # each region keeps its own 20 min budget inside the spot step
+    timeout-minutes: 90   # each region keeps its own 20 min budget inside the spot step (4 regions since Phase 3)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

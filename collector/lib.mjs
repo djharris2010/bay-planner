@@ -384,6 +384,25 @@ export function waterwayMouths(ways, idx, maxMi = 0.1) {
 }
 
 // ---- River flow ----
+// Fresh-water flag for a gauge with seasonal floors (config highCfs / highHoldDays, 4 seasons Jan-Mar, Apr-Jun, Jul-Sep,
+// Oct-Dec, TCEQ 30 TAC 298.355; floors from 298.380). days = [{t:'YYYY-MM-DD' Central, v}] sorted oldest first: the
+// collector passes each day's higher of the daily mean and the highest live reading (last 19 days), so a pulse between
+// daily means keeps its hold on later runs. The latest reading counts as today's value. The newest day at or above its
+// own season's floor starts a hold of that season's days.
+export function freshFlag(g, days, nowCfs, nowIso) {
+  if (!g || !Array.isArray(g.highCfs) || g.highCfs.length !== 4) return null;
+  const ms = Date.parse(nowIso); if (!isFinite(ms)) return null;
+  const today = new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+  const season = (d) => Math.floor((Number(String(d).slice(5, 7)) - 1) / 3);
+  const all = (days || []).filter((d) => isFinite(d.v)).map((d) => ({ t: String(d.t).slice(0, 10), v: d.v }));
+  if (isFinite(nowCfs)) all.push({ t: today, v: nowCfs });
+  let hit = null;
+  for (let i = all.length - 1; i >= 0; i--) if (all[i].v >= g.highCfs[season(all[i].t)]) { hit = all[i]; break; }
+  const highNow = isFinite(nowCfs) && nowCfs >= g.highCfs[season(today)];
+  if (!hit) return { fresh: false, highNow, floorCfs: g.highCfs[season(today)], lastHighAt: null, ageDays: null };
+  const s = season(hit.t), ageDays = Math.round((Date.parse(today) - Date.parse(hit.t)) / 86400000);
+  return { fresh: ageDays <= ((g.highHoldDays || [])[s] || 0), highNow, floorCfs: g.highCfs[s], lastHighAt: hit.t, ageDays };
+}
 // Where today's discharge sits among the past year's daily means (0-100), and the change vs 7 days ago.
 export function flowStats(dailyMeans, nowCfs, weekAgoCfs) {
   const v = (dailyMeans || []).filter((x) => isFinite(x));

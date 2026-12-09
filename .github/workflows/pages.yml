@@ -26,7 +26,7 @@ jobs:
     # One job per run (Actions minutes, DJ Dec 8): GitHub bills every job rounded up to a whole minute, so the old
     # regions / spots-per-region / build / deploy / smoke split billed ~7 min for ~2 min of work. Same steps, same order.
     runs-on: ubuntu-latest
-    timeout-minutes: 60   # each region keeps its own 20 min budget inside the spot step; a normal hourly run is ~2 min
+    timeout-minutes: 90   # each region keeps its own 20 min budget inside the spot step (4 regions since Phase 3); a normal hourly run is ~2 min
     environment:
       name: ${{ github.ref == 'refs/heads/main' && 'github-pages' || '' }}
       url: ${{ steps.deployment.outputs.page_url }}
@@ -36,7 +36,7 @@ jobs:
       pages: write
       id-token: write
     env:
-      CANDIDATES_VERSION: v27   # bump to force a full spot rebuild of every region (was the candidates-vNN cache key)
+      CANDIDATES_VERSION: v28   # bump to force a full spot rebuild of every region (was the candidates-vNN cache key)
       SHORELINE_VERSION: v7     # bump to force a shoreline refetch (was the shoreline-vN cache key)
       FINDER_VERSION: v18       # a bump turns off the drop guard once; left at v18 for the Phase 1 rebuild (candidates v19) and the heat-zone outline rebuilds (v20, v21) so an OSM outage on deploy cannot blank the upper region
     steps:
