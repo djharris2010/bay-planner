@@ -416,3 +416,19 @@ details.afd li { margin-bottom: 4px; }
   .leaflet-bottom { bottom: var(--sideh, 38%); }
   .stage:has(.side.open) .leaflet-bottom { display: none; } /* the open panel covers that part of the map */
 }
+
+/* Slim day strip (DJ, Dec 9, option A): the closed phone panel is one line of day chips (boat dot, day, day score, a front
+   mark). Wind, temps, rain, tide lines and the firming-up tag show on the full day cards once the panel is open. */
+@media (max-width: 860px) {
+  .side:not(.open) .grab { padding: 5px 30px 6px; }
+  .side:not(.open) .days { grid-template-columns: repeat(7, auto); gap: 6px; padding: 0 8px calc(8px + env(safe-area-inset-bottom, 0px)); }
+  .side:not(.open) .day { flex-direction: row; align-items: baseline; gap: 6px; padding: 6px 10px; border-radius: 99px; white-space: nowrap; min-height: 0; }
+  .side:not(.open) .day > * { display: none; }
+  .side:not(.open) .day > .d, .side:not(.open) .day > .dscore { display: inline; }
+  .side:not(.open) .day > .st { display: inline-block; position: static; align-self: center; width: 9px; height: 9px; flex: none; }
+  .side:not(.open) .day > .front-tag { display: inline; font-size: 10px; text-transform: uppercase; letter-spacing: .03em; }
+  .side:not(.open) .day .ft-rest { display: none; }
+  .side:not(.open) .day > .front-tag:not(:has(.ft-rest)) { display: none; } /* other warning lines stay on the full card */
+  .side:not(.open) .day .d { font-size: 12px; }
+  .side:not(.open) .day .dscore { font-size: 15px; margin: 0; }
+}
