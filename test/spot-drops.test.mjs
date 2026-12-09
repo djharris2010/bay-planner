@@ -17,14 +17,21 @@ test('spotDrops: drops by id, and a nudged pin of the same kind within nearFt', 
   assert.deepEqual(doc.candidates.map((c) => c.id), ['cand-drain-29_0191--95_2192', 'cand-narrows-29_0300--95_2192']);
 });
 
-test('spotDrops: config list is 15 narrows, each with a reason, and drops exactly 15 from the snapshot', () => {
+test('spotDrops: config list (15 narrows Dec 8, then 34 drains and channel edges), each unique with a reason', () => {
   const s = cfg.spotDrops.spots;
-  assert.equal(s.length, 15);
-  for (const x of s) { assert.match(x.id, /^cand-narrows-/); assert.ok(x.why && isFinite(x.lat) && isFinite(x.lng)); }
+  assert.equal(s.length, 49);
+  assert.equal(new Set(s.map((x) => x.id)).size, 49);
+  for (const x of s) { assert.match(x.id, /^cand-(narrows|drain|channel)-/); assert.ok(x.why && isFinite(x.lat) && isFinite(x.lng)); }
+  assert.equal(s.filter((x) => /^cand-narrows-/.test(x.id)).length, 15);
+});
+
+test('spotDrops: on the snapshot, every listed spot still there is dropped and nothing else of another kind', () => {
   const snap = JSON.parse(readFileSync(new URL('../snapshots/candidates.json', import.meta.url), 'utf8'));
+  const listed = new Set(cfg.spotDrops.spots.map((x) => x.id)), present = snap.candidates.filter((c) => listed.has(c.id)).length;
   const n = snap.candidates.length, d = applySpotDrops(snap, cfg.spotDrops);
-  assert.equal(d.length, 15);
-  assert.equal(snap.candidates.length, n - 15);
+  assert.ok(d.length >= present);
+  assert.equal(snap.candidates.length, n - d.length);
+  for (const id of d) assert.match(id, /^cand-(narrows|drain|channel)-/);
 });
 
 test('spotDrops: no list or empty doc is a no-op', () => {

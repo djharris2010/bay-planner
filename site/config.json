@@ -440,7 +440,7 @@
     ]
   },
   "spotDrops": {
-    "_readme": "Spots dropped by hand after a photo check (DJ, Dec 8: false narrows; 12 false on Esri imagery plus 3 Fable flagged). Applied when the regions are joined (collector/merge-regions.mjs, applySpotDrops in collector/lib.mjs), so no finder rebuild is needed. A spot is dropped when its id matches, or when a spot of the same kind (the id's cand-<kind>- prefix) sits within nearFt of the listed point, so a rebuild that nudges a pin does not bring it back. Delete an entry to restore that spot.",
+    "_readme": "Spots dropped by hand after a photo check (DJ, Dec 8: false narrows; 12 false on Esri imagery plus 3 Fable flagged; then 34 drains and channel edges from Sargent to Crystal Beach that failed the photo check, DJ Dec 8 22:51 CT). Applied when the regions are joined (collector/merge-regions.mjs, applySpotDrops in collector/lib.mjs), so no finder rebuild is needed. A spot is dropped when its id matches, or when a spot of the same kind (the id's cand-<kind>- prefix) sits within nearFt of the listed point, so a rebuild that nudges a pin does not bring it back. Delete an entry to restore that spot.",
     "nearFt": 300,
     "spots": [
       {
@@ -532,6 +532,210 @@
         "lat": 29.20592,
         "lng": -94.97267,
         "why": "state park marsh terraces (gaps between restoration mounds)"
+      },
+      {
+        "id": "cand-channel-29_2981--94_8528",
+        "lat": 29.29803,
+        "lng": -94.85303,
+        "why": "pin on a shipyard dock (land, industrial)"
+      },
+      {
+        "id": "cand-channel-29_4268--94_7152",
+        "lat": 29.42687,
+        "lng": -94.71531,
+        "why": "pin on land at a barge yard"
+      },
+      {
+        "id": "cand-channel-29_3014--94_9199",
+        "lat": 29.30142,
+        "lng": -94.91987,
+        "why": "residential canal subdivision"
+      },
+      {
+        "id": "cand-channel-29_3618--94_9070",
+        "lat": 29.36161,
+        "lng": -94.90688,
+        "why": "industrial barge basin (Texas City)"
+      },
+      {
+        "id": "cand-channel-29_6959--94_9158",
+        "lat": 29.69586,
+        "lng": -94.91581,
+        "why": "pin on an industrial structure (Baytown)"
+      },
+      {
+        "id": "cand-channel-29_3636--94_8919",
+        "lat": 29.36362,
+        "lng": -94.89189,
+        "why": "Texas City Industrial Canal (industrial)"
+      },
+      {
+        "id": "cand-channel-28_7999--95_5594",
+        "lat": 28.79887,
+        "lng": -95.55818,
+        "why": "pin in the Gulf surf off the beach"
+      },
+      {
+        "id": "cand-drain-29_2483--95_1816",
+        "lat": 29.24829,
+        "lng": -95.18155,
+        "why": "on land along a road ditch"
+      },
+      {
+        "id": "cand-drain-29_4760--95_0213",
+        "lat": 29.47628,
+        "lng": -95.02099,
+        "why": "small creek in woods, far inland"
+      },
+      {
+        "id": "cand-drain-29_4876--94_9791",
+        "lat": 29.4876,
+        "lng": -94.97815,
+        "why": "subdivision lots"
+      },
+      {
+        "id": "cand-drain-29_0678--95_4284",
+        "lat": 29.06752,
+        "lng": -95.42825,
+        "why": "under trees, far inland"
+      },
+      {
+        "id": "cand-drain-29_4498--95_0705",
+        "lat": 29.45013,
+        "lng": -95.07054,
+        "why": "creek in a subdivision"
+      },
+      {
+        "id": "cand-drain-29_3336--95_2829",
+        "lat": 29.33397,
+        "lng": -95.28271,
+        "why": "far upstream wooded creek"
+      },
+      {
+        "id": "cand-drain-29_4558--95_0590",
+        "lat": 29.45563,
+        "lng": -95.05858,
+        "why": "creek in a subdivision"
+      },
+      {
+        "id": "cand-drain-29_2785--95_1850",
+        "lat": 29.27797,
+        "lng": -95.18436,
+        "why": "farm ditch"
+      },
+      {
+        "id": "cand-drain-29_6132--95_0091",
+        "lat": 29.61317,
+        "lng": -95.00913,
+        "why": "container terminal (Bayport)"
+      },
+      {
+        "id": "cand-drain-28_9267--95_7031",
+        "lat": 28.92638,
+        "lng": -95.70328,
+        "why": "on land beside an oxbow"
+      },
+      {
+        "id": "cand-drain-29_7736--94_6852",
+        "lat": 29.77395,
+        "lng": -94.68688,
+        "why": "pump canal by a road and plant"
+      },
+      {
+        "id": "cand-drain-29_6038--95_0383",
+        "lat": 29.60452,
+        "lng": -95.03809,
+        "why": "pond behind a levee and road"
+      },
+      {
+        "id": "cand-drain-28_9835--95_3950",
+        "lat": 28.98381,
+        "lng": -95.39499,
+        "why": "refinery ditch"
+      },
+      {
+        "id": "cand-drain-29_3010--94_8284",
+        "lat": 29.30096,
+        "lng": -94.82838,
+        "why": "next to a tank farm and treatment plant"
+      },
+      {
+        "id": "cand-drain-29_3761--95_0688",
+        "lat": 29.37613,
+        "lng": -95.06796,
+        "why": "ditch on land"
+      },
+      {
+        "id": "cand-drain-29_0033--95_3134",
+        "lat": 29.00433,
+        "lng": -95.31293,
+        "why": "on a levee road"
+      },
+      {
+        "id": "cand-drain-29_6127--95_0238",
+        "lat": 29.61275,
+        "lng": -95.02375,
+        "why": "ship docks (industrial)"
+      },
+      {
+        "id": "cand-drain-29_2721--94_8479",
+        "lat": 29.2721,
+        "lng": -94.84791,
+        "why": "urban marina and condos"
+      },
+      {
+        "id": "cand-drain-29_1087--95_4029",
+        "lat": 29.10867,
+        "lng": -95.40248,
+        "why": "wooded creek with houses"
+      },
+      {
+        "id": "cand-drain-29_5847--94_9218",
+        "lat": 29.58492,
+        "lng": -94.92214,
+        "why": "on land beside a pond"
+      },
+      {
+        "id": "cand-drain-29_4149--94_9808",
+        "lat": 29.41594,
+        "lng": -94.9808,
+        "why": "on land, ponds"
+      },
+      {
+        "id": "cand-drain-29_0034--95_4357",
+        "lat": 29.00327,
+        "lng": -95.43532,
+        "why": "on land between a road and a pond"
+      },
+      {
+        "id": "cand-drain-29_5656--95_0152",
+        "lat": 29.56483,
+        "lng": -95.01543,
+        "why": "residential pond (Fable)"
+      },
+      {
+        "id": "cand-drain-29_5741--94_9089",
+        "lat": 29.57456,
+        "lng": -94.90808,
+        "why": "bulkhead shoreline (Fable)"
+      },
+      {
+        "id": "cand-drain-29_1197--95_3389",
+        "lat": 29.11937,
+        "lng": -95.33892,
+        "why": "canal bend with houses (Fable)"
+      },
+      {
+        "id": "cand-channel-29_3020--94_8353",
+        "lat": 29.30195,
+        "lng": -94.83526,
+        "why": "Newport Channel, industrial shore (Fable)"
+      },
+      {
+        "id": "cand-channel-29_6808--94_9819",
+        "lat": 29.6808,
+        "lng": -94.98186,
+        "why": "Morgans Point barge lane by the container terminal (Fable)"
       }
     ]
   },
