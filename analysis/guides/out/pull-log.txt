@@ -1,0 +1,13 @@
+robots https://www.texassaltwaterfishingmagazine.com 200 4251
+503 https://www.texassaltwaterfishingmagazine.com/sitemap.xml
+503 https://www.texassaltwaterfishingmagazine.com/sitemap.xml
+503 https://www.texassaltwaterfishingmagazine.com/sitemap.xml
+xml ERR no element found: line 1, column 0
+sitemap https://www.texassaltwaterfishingmagazine.com/sitemap.xml 0 0
+tsf article urls 0 winter 0
+robots https://bolivarpeninsulatexas.com 200 183
+ERR ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response')) https://bolivarpeninsulatexas.com/wp-json/wp/v2/posts?search=fishing%20report&per_page=50&page=3
+400 https://bolivarpeninsulatexas.com/wp-json/wp/v2/posts?search=fishing%20report&per_page=50&page=3
+400 https://bolivarpeninsulatexas.com/wp-json/wp/v2/posts?search=fishing%20report&per_page=50&page=3
+bolivar posts 71
+tsf fetched 0 of 0 elapsed 77
