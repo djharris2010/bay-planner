@@ -44,7 +44,7 @@ This is the one rules page. Every thread reads it before building, and any PR th
 ### Wind
 | Rule | Backing |
 |---|---|
-| Under 15 mph, wind picks no side. The map shows the best-scoring side of a patch, the tide side at drain mouths, passes and narrows on a moving tide, or no side (the fish sits on the pin). | Design |
+| Under 15 mph, wind picks no side. The map shows the best-scoring side of a patch, the tide side at drain mouths, passes and narrows on a moving tide, or no side. With no side, the stretch of the outline nearest the pin glows (0.15 mi each way) and the fish sits beside the pin, never under its number; the popup says no side was picked and gives the depth at the pin (DJ, Dec 9, option A). | DJ's pick |
 | RETIRED Dec 8 (DJ, "Drop it now"): the 8 to 15 mph wind-blown edge. The map no longer lights it, and wind shelter gives no bonus or penalty in this band. One wind effect stays: onshore wind over a soft bottom muddies the water, and the clarity factor can take up to about 2 points off for species that catch less in dirty water (trout, black drum). | Data. TPWD nets (7,405 sets) show no lift or loss on wind-blown shores; the clarity curves are from the TPWD net fit. |
 | Flounder keep a mild shelter preference from 8 mph. | Data (0.74 catch ratio on wind-blown shores) |
 | Above 15 mph the map flips to the sheltered side, and the score rewards shelter, starting at 15 and full at 20. | Data |

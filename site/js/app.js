@@ -1155,7 +1155,7 @@
    * for the picked species, day and window gets a halo sized by spot type; halos that touch merge into one zone, which
    * takes its best spot's color. Condition-driven only, never "habitat = fish": a slow day leaves the map clear.
    * Zoomed out (below PIN_ZOOM) the zones stand alone; zoomed in, the numbered pins show. Each zone glows on the side fishSide picks, with a fish marker. */
-  var HEAT_HI = 90, PIN_ZOOM = 11, GLOW_MI = 0.3, WIND_FLIP_MPH = 15;
+  var HEAT_HI = 90, PIN_ZOOM = 11, GLOW_MI = 0.3, NEAR_MI = 0.15, WIND_FLIP_MPH = 15;
   function heatMin() { return (CONFIG.map && CONFIG.map.heatMin) || 70; }
   function heatColor(v) {
     var lo = heatMin(), t = Math.max(0, Math.min(1, (v - lo) / Math.max(5, HEAT_HI - lo)));
@@ -1167,7 +1167,7 @@
   // 1) drain mouths, passes and narrows while the tide is moving: the tide side, because the score gives the tide full
   //    weight there (engine tideWeight). Falling: the out end, where the current carries bait out. Rising: the inside.
   // 2) wind over 15 mph: the sheltered (upwind) side (TPWD net data: less catch on exposed water in that much wind).
-  // 3) otherwise: the patch's best-scoring side when it has more than one; else no side, and the fish sits on the pin.
+  // 3) otherwise: the patch's best-scoring side when it has more than one; else no side: the stretch of outline within NEAR_MI of the pin glows and the fish sits beside the pin (DJ, Dec 9).
   // The old 8-15 mph "wind-blown edge" side is retired (DJ, Dec 8): the net data showed no lift on wind-blown shores.
   // cAt: conditions for another time (a catch); r.spot is then already the station scored for that time.
   function fishSide(r, cAt) {
@@ -1225,12 +1225,13 @@
     var zm = MAP.getZoom();
     var glowW = zm >= 13 ? 30 : zm >= 11 ? 22 : 14, core = zm >= 11 ? 5 : 3, thin = zm >= 11 ? 2 : 1.5;
     var vbNow = visibleBounds();
+    window.__bpFishPx = Infinity;
     HOT.forEach(function (r, i) {
       var a = SHOWN[r.spot.id] || r.spot, v = Math.round(r.score), hot = v >= lo, col = hot ? heatColor(v) : '#ffffff', sdAll = fishSide(r), sd = sdAll && sdAll.deg != null ? sdAll : null;
       if (!hot) return; // under the cutoff: no glow, no fish (DJ, Dec 8: a slow day leaves the map clear)
       var why = r.why.filter(function (w) { return !w.neg; }).slice(0, 2).map(function (w) { return '<li>' + esc(w.t) + '</li>'; }).join('');
       var pop = '<b>' + v + '</b> ' + esc(P.SPECIES[r.species || cfg.species].label.toLowerCase()) + ' &middot; ' + esc(r.spot.name.split(',')[0]) +
-        '<br><b>' + (hot ? 'Why it is hot ' : 'Where to fish ') + esc(dayDate(state.day).label) + ' ' + WIN_LABEL[state.win] + ':</b><ul class="heatwhy">' + (sdAll ? '<li><b>' + esc(sdAll.why) + '</b></li>' : '') + why + '</ul>';
+        '<br><b>' + (hot ? 'Why it is hot ' : 'Where to fish ') + esc(dayDate(state.day).label) + ' ' + WIN_LABEL[state.win] + ':</b><ul class="heatwhy">' + (sdAll ? '<li><b>' + esc(sdAll.why) + '</b></li>' : '<li><b>' + esc(noSideWhy(r)) + '</b></li>') + why + '</ul>';
       var tip = v + ' &middot; ' + esc(r.spot.name.split(',')[0]), shapes = [], sh = r.spot.shape;
       var parts = sh && hot ? (sh.lines || (sh.pts && sh.pts.length > 1 ? [sh.pts] : [])) : [];
       var from = MAP.project([a.lat, a.lng], zm), g = r.zone || zoneOf2(r), mid = L.latLng(g.fish[0], g.fish[1]);
@@ -1252,19 +1253,27 @@
       }
       // Keep the fish clear of the numbered pin (the pin often sits right on the lit edge).
       var fp = MAP.project(mid, zm), fd = fp.distanceTo(from);
+      // No side and no outline near the pin: the round glow stays on the pin and the fish goes beside it (east), never under the number.
+      if (!g.bright && !sd && fd < 22) mid = MAP.unproject(L.point(from.x + 24, from.y), zm);
       if (g.bright && fd < 22) { var ux = fd > 1 ? (fp.x - from.x) / fd : Math.sin((sd ? sd.deg : 0) * Math.PI / 180), uy = fd > 1 ? (fp.y - from.y) / fd : -Math.cos((sd ? sd.deg : 0) * Math.PI / 180); mid = MAP.unproject(L.point(from.x + ux * 24, from.y + uy * 24), zm); }
       // The fish carries the spot's rank only when its numbered pin is not on screen (off the edge, or hidden when
       // zoomed out), so a glow is always tied to a number without doubling it.
       var pinSeen = zm >= PIN_ZOOM && vbNow.contains([a.lat, a.lng]);
+      window.__bpFishPx = Math.min(window.__bpFishPx, Math.round(MAP.project(mid, zm).distanceTo(from))); // for the phone gate: no fish under its pin
       shapes.push(L.marker(mid, { icon: L.divIcon({ className: 'fishmark', html: FISH_SVG + (pinSeen ? '' : '<b class="fishrank">' + (i + 1) + '</b>'), iconSize: [22, 14], iconAnchor: [11, 7] }), keyboard: false, zIndexOffset: -100 }));
       shapes.forEach(function (g) { g.bindPopup(pop, { autoPan: false }).bindTooltip(tip, { sticky: true }).addTo(LAY.heat); });
     });
   }
   // Where to fish on this spot for the current conditions: the stretch of its outline to light and where the fish
   // goes (P.zoneGlow; always within GLOW_MI of the pin).
+  // No rule picks a side: say so, with the depth at the pin when the finder measured or read one.
+  function noSideWhy(r) {
+    var st = (r.spot.stations || [])[0] || {}, ft = st.demFt && st.demFt.atFt != null ? st.demFt.atFt : null, c = condOf(r.spot) || {};
+    return 'No side picked for this window' + (c.windMph != null ? ' (wind ' + Math.round(c.windMph) + ' mph, under ' + WIND_FLIP_MPH + ')' : '') + ': fish the edge at the pin' + (ft != null ? ', ' + ft + ' ft there' : '') + '.';
+  }
   function zoneOf2(r) {
     var a = SHOWN[r.spot.id] || r.spot, sd = fishSide(r);
-    return P.zoneGlow({ lat: a.lat, lng: a.lng }, r.spot.shape, { brightDeg: sd && sd.deg != null ? sd.deg : null, dimDeg: sd && sd.dimDeg != null ? sd.dimDeg : null, maxMi: GLOW_MI });
+    return P.zoneGlow({ lat: a.lat, lng: a.lng }, r.spot.shape, { brightDeg: sd && sd.deg != null ? sd.deg : null, dimDeg: sd && sd.dimDeg != null ? sd.dimDeg : null, maxMi: GLOW_MI, nearMi: NEAR_MI });
   }
 
   // Wind box, top corner of the map (DJ, Dec 8): the wind that sets the fish side in view, plus the score scale.

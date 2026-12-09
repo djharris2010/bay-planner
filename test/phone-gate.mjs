@@ -70,6 +70,9 @@ try {
     if (d > GLOW_MI + 32 / s.pxPerMi) far.push(`#${pin.t} ${d === Infinity ? 'no fish' : d.toFixed(2) + ' mi'}`);
   }
   out.fishFarFromPin = far; if (far.length) flag('fish not by its pin: ' + far.join(', '));
+  // No fish may sit under its own numbered pin (DJ, Dec 9: a no-side spot hid its fish under the number).
+  out.fishPx = await p.evaluate(() => window.__bpFishPx === Infinity ? null : window.__bpFishPx);
+  if (out.fishPx != null && out.fishPx < 20) fails.push('a fish sits ' + out.fishPx + ' px from its own pin, under the number');
   await shot('2-zoom12');
   // Zoom in on the #1 spot, then on its fish: the zone must stay on the visible map.
   const one = s.pins.find((x) => x.t === '1');
