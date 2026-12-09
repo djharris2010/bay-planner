@@ -722,6 +722,11 @@ async function main() {
   // CI only: the outlines, so a cloud session (which can't reach TPWD) can mock up the heat zones from the log.
   if (process.env.CI) console.log('SHAPES_JSON ' + JSON.stringify(Object.fromEntries(out.filter((c) => c.shape).map((c) => [c.id, c.stations && c.stations.length > 1 ? { ...c.shape, st: c.stations.map((t) => t.shape || null) } : c.shape]))));
   const demStats = await applyDem(out, cfg, problems, sources);
+  // Fix 1 needs the bay-sized water list saved with the shoreline. Without it (an older cached shoreline, or the water
+  // fetch failed), the mapped-water half of the open-bay test is off: say so loudly, so a run never silently ships the
+  // old rule (Fable, Dec 8).
+  if (WATER && !WATER.bays) problems.push('Open-bay test ran without the bay-sized water list (shoreline cached before Dec 8 or water fetch failed): mapped-water rule off this run');
+  else if (WATER) console.log(`open-bay test: ${WATER.bays.length} bay-sized water areas in the mapped-water rule`);
   out = finalBayCheck(out, shore, problems);
   if (demStats) console.log(`depth: ${demStats.points} points; BlueTopo ${demStats.bluetopo} (${demStats.measured} measured, ${demStats.interpolated} interpolated), CUDEM ${demStats.dem}; inside the charted band (+-1 ft) at ${demStats.agree} of ${demStats.compared} compared`);
 
