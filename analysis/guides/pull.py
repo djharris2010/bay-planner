@@ -57,6 +57,8 @@ while todo and len(seen) < 60:
     if x[:2] == b'\x1f\x8b': x = gzip.decompress(x)
     m, us = locs(x); todo += m; urls += us
     L('sitemap', u, len(m), len(us))
+prev = json.load(open('out/tsf-urls.json')) if os.path.exists('out/tsf-urls.json') else []
+if not urls and len(prev) > 50: urls = prev; L('using committed url list', len(prev))
 if not urls:  # sitemap unavailable: walk the /guides index and each column's listing pages
     idx = get(SITE + '/guides', delay=1.5).decode('utf-8', 'replace')
     cols = sorted(set(re.findall(r'href="(?:https://www\.texassaltwaterfishingmagazine\.com)?(/guides/[a-z0-9-]+)"', idx)))

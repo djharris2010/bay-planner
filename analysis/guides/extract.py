@@ -3,6 +3,8 @@ Sentence-level co-occurrence of species x structure / tide / water level / time-
 water temps and depths stated, and recurring named places. Output: out/features.jsonl, out/tables.md"""
 import os, re, json, glob, collections, statistics
 from bs4 import BeautifulSoup
+import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from lures import lure_hits, clarity
 CACHE = '../../.cache/guides'
 MONTHS = 'january february march april may june july august september october november december'.split()
 SP = {'trout': r'\b(trout|specks?|speckled|sows?)\b', 'reds': r'\b(reds|redfish|red drum|bull reds?|slot reds?)\b',
@@ -54,6 +56,7 @@ def feats(text, meta):
         for k in co:
             for x in st: f['co'][f'*{k}|{x}'] += 1
         for p in PLACE.findall(se): f['places'][p.strip()] += 1
+    f['lures'] = lure_hits(text); f['clarity'] = clarity(text)
     f['co'] = dict(f['co']); f['places'] = dict(f['places'])
     return f
 os.makedirs('out', exist_ok=True)
@@ -130,3 +133,21 @@ for r in rows:
 out += ['## Named places (articles mentioning; Nov-Mar articles)', ''] + [f'- {p}: {arts_with[p]} ({plw[p]})' for p, _ in arts_with.most_common(150)]
 open('out/tables.md', 'w').write('\n'.join(out) + '\n')
 print('rows', len(rows))
+# lure tables (TSFMag + Bolivar)
+L = ['# Guide columns: lure/bait mentions by species (same sentence), counts', '']
+for grp_name, key in (('season', lambda r: season(r['month'])), ('water temp band', band), ('clarity stated', lambda r: r.get('clarity', 'unstated'))):
+    L.append(f'## by {grp_name}')
+    for s_ in ['trout', 'reds', 'flounder', 'drum', 'sheepshead']:
+        g = collections.defaultdict(collections.Counter); cl = collections.defaultdict(collections.Counter)
+        for r in rows:
+            for sp, ty, cols, ws in r.get('lures', []):
+                if sp != s_: continue
+                g[key(r)][ty] += 1
+                if 'live' not in ty and 'dead' not in ty and 'cut' not in ty: cl[key(r)].update(set(cols))
+        for k in sorted(g):
+            n = sum(g[k].values())
+            if n < 8: continue
+            L.append(f'- {s_} | {k} | n={n}: ' + ', '.join(f'{t} {100*v/n:.0f}%' for t, v in g[k].most_common(7)) + ' || colors: ' + ', '.join(f'{c} {v}' for c, v in cl[k].most_common(6)))
+    L.append('')
+open('out/lures.md', 'w').write('\n'.join(L) + '\n')
+print('lure table written')
