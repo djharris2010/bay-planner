@@ -1,0 +1,20 @@
+generated 2026-12-09T17:55:57.619Z
+bolivar_east	8770971	Rollover Pass	6.4 mi	pinned=false	57.6 F at 2026-12-09 11:48
+lower_gb	8771013	Eagle Point	4.9 mi	pinned=false	61 F at 2026-12-09 11:48
+upper_gb	8770613	Morgans Point, Barbours Cut	5.4 mi	pinned=false	63.1 F at 2026-12-09 11:48
+trinity	8771013	Eagle Point	17.2 mi	pinned=true	61 F at 2026-12-09 11:48
+west_bay	8771486	GALVESTON RAILROAD BRIDGE	9.6 mi	pinned=false	60.1 F at 2026-12-09 11:48
+san_luis	8771972	San Luis Pass	1.1 mi	pinned=false	61.3 F at 2026-12-09 11:48
+christmas	8771972	San Luis Pass	5.9 mi	pinned=false	61.3 F at 2026-12-09 11:48
+east_mat	8773146	East Matagorda	5.7 mi	pinned=false	59.4 F at 2026-12-09 11:48
+mat_east	8773146	East Matagorda	14.9 mi	pinned=false	59.4 F at 2026-12-09 11:48
+mat_west	8773701	PORT O'CONNOR, MATAGORDA BAY	1.5 mi	pinned=false	64 F at 2026-12-09 11:48
+tres_palacios	8773259	Port Lavaca	22.5 mi	pinned=true	59.7 F at 2026-12-09 11:48
+lavaca	8773259	Port Lavaca	1.6 mi	pinned=false	59.7 F at 2026-12-09 11:48
+espiritu_santo	8773701	PORT O'CONNOR, MATAGORDA BAY	11.1 mi	pinned=false	64 F at 2026-12-09 11:48
+san_antonio	8774230	Aransas Wildlife Refuge	6.3 mi	pinned=false	61.7 F at 2026-12-09 11:48
+guadalupe	8773037	Seadrift	4 mi	pinned=false	62.4 F at 2026-12-09 11:42
+mesquite	8774230	Aransas Wildlife Refuge	7.3 mi	pinned=false	61.7 F at 2026-12-09 11:48
+sabine_north	8770475	Port Arthur	8.9 mi	pinned=false	63.7 F at 2026-12-09 11:48
+sabine_south	8770475	Port Arthur	4.8 mi	pinned=false	63.7 F at 2026-12-09 11:48
+sabine_pass	8770822	Texas Point, Sabine Pass	1.3 mi	pinned=false	64.4 F at 2026-12-09 11:42
