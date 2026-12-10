@@ -115,14 +115,29 @@
       setTimeout(function () { $('myspots').scrollIntoView({ behavior: 'smooth', block: 'start' }); if (!$('acctform').hidden) $('acctemail').focus(); }, 60);
     });
     if (sb.google) { $('acctgoogle').href = S.googleUrl(); $('acctgoogle').dataset.on = '1'; }
-    $('acctform').addEventListener('submit', function (e) {
-      e.preventDefault(); var em = $('acctemail').value.trim(); if (!em) return;
-      $('acctmsg').textContent = 'Sending...';
-      S.sendLink(em).then(function () { $('acctmsg').textContent = 'Check ' + em + ' for a sign-in link. Open it in this same browser; a home-screen app keeps its own sign-in.'; })
-        .catch(function (er) { $('acctmsg').textContent = 'Could not send the link: ' + er.message; });
-    });
+    wireEmailSignIn($('acctform'), $('acctemail'), $('acctmsg'));
     $('acctsync').addEventListener('click', function () { S.sync(); });
     $('acctout').addEventListener('click', function () { S.signOut(); });
+  }
+  // Email sign-in for a home-screen app (DJ, Dec 9): the email carries a code typed here, plus the link for a browser.
+  // form = the email form; msg = where to say what happened. A code row appears under the form once the email is sent.
+  function wireEmailSignIn(form, emailInput, msg, onIn) {
+    var S = window.BPSync, row = document.createElement('form'); row.className = 'row codeform'; row.hidden = true;
+    row.innerHTML = '<input type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,12}" placeholder="Code from the email" aria-label="Sign-in code from the email" required><button class="act" type="submit">Sign in</button>';
+    form.parentNode.insertBefore(row, form.nextSibling);
+    var em = '';
+    form.addEventListener('submit', function (e) {
+      e.preventDefault(); em = emailInput.value.trim(); if (!em) return;
+      msg.textContent = 'Sending...';
+      S.sendLink(em).then(function () { msg.textContent = 'Check ' + em + ' and type the code here. (The link in the email signs in only the browser it opens in.)'; row.hidden = false; row.querySelector('input').focus(); })
+        .catch(function (er) { msg.textContent = 'Could not send the email: ' + er.message; });
+    });
+    row.addEventListener('submit', function (e) {
+      e.preventDefault(); var code = row.querySelector('input').value; if (!code || !em) return;
+      msg.textContent = 'Checking the code...';
+      S.verifyCode(em, code).then(function () { row.hidden = true; row.querySelector('input').value = ''; if (onIn) onIn(); })
+        .catch(function (er) { msg.textContent = 'That code did not work (' + er.message.slice(0, 80) + '). Check it, or send a new one.'; });
+    });
   }
   function acctStatus(st) {
     if (!$('acct')) return;
@@ -211,18 +226,13 @@
     var S = window.BPSync, box = document.createElement('div'); box.className = 'signask';
     var n = PENDING.length;
     box.innerHTML = '<p>Your ' + esc(what) + ' is held on this phone and saves to your account the moment you sign in.' + (n > 1 ? ' ' + n + ' saves are waiting.' : '') + '</p>' +
-      '<form class="row"><input type="email" autocomplete="email" placeholder="you@example.com" aria-label="Email for a sign-in link" required>' +
-      '<button class="act" type="submit">Email me a sign-in link</button></form>' +
+      '<form class="row"><input type="email" autocomplete="email" placeholder="you@example.com" aria-label="Email for a sign-in code" required>' +
+      '<button class="act" type="submit">Email me a sign-in code</button></form>' +
       '<p class="notice" data-askmsg></p><div class="row"><a class="act alt-act" data-askgoogle href="#" hidden>Sign in with Google</a>' +
       '<button class="act alt-act" type="button" data-asklater>Not now</button><button class="act alt-act" type="button" data-askdrop>' + (n > 1 ? 'Discard all ' + n : 'Discard') + '</button></div>';
     var pop = sheetOpen('Sign in to save', null, box);
     var g = $('acctgoogle'); if (g && g.dataset.on === '1') { var a = box.querySelector('[data-askgoogle]'); a.href = S.googleUrl(); a.hidden = false; }
-    box.querySelector('form').addEventListener('submit', function (e) {
-      e.preventDefault(); var em = box.querySelector('input').value.trim(), msg = box.querySelector('[data-askmsg]'); if (!em) return;
-      msg.textContent = 'Sending...';
-      S.sendLink(em).then(function () { msg.textContent = 'Check ' + em + ' for a sign-in link. Open it in this same browser; a home-screen app keeps its own sign-in.'; })
-        .catch(function (er) { msg.textContent = 'Could not send the link: ' + er.message; });
-    });
+    wireEmailSignIn(box.querySelector('form'), box.querySelector('input'), box.querySelector('[data-askmsg]'), function () { pop.close(); });
     box.querySelector('[data-asklater]').addEventListener('click', function () { pop.close(); });
     box.querySelector('[data-askdrop]').addEventListener('click', function () { PENDING = []; writeLS(LS.pending, PENDING); markWaiting(); pop.close(); });
     setTimeout(function () { var i = box.querySelector('input'); if (i) i.focus(); }, 50);

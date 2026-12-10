@@ -22,6 +22,8 @@ const mock = http.createServer(async (req, res) => {
   const send = (code, j) => { res.writeHead(code, { ...cors, 'Content-Type': 'application/json' }); res.end(j == null ? '' : JSON.stringify(j)); };
   if (req.headers.apikey !== 'anon-test') return send(401, { message: 'no apikey' });
   if (u.pathname === '/auth/v1/otp') return send(200, {});
+  if (u.pathname === '/auth/v1/verify') { const j = JSON.parse(body || '{}'); if (j.type !== 'email' || j.token !== '123456') return send(403, { msg: 'Token has expired or is invalid' });
+    const sub = j.email.split('@')[0]; return send(200, { access_token: tok(sub), refresh_token: 'r-' + sub, expires_in: 3600, user: { email: j.email } }); }
   if (u.pathname === '/auth/v1/user') return send(200, { email: subOf(req) + '@example.com' });
   if (u.pathname === '/auth/v1/logout') return send(204);
   const m = u.pathname.match(/^\/rest\/v1\/(\w+)$/); if (!m || !db[m[1]]) return send(404, {});
@@ -99,11 +101,16 @@ check(await A0.p.$eval('#acctgoogle', (e) => e.href.includes('/auth/v1/authorize
   check(/waiting/.test(await A0.p.textContent('#acctbtn')), 'header counts held saves: ' + (await A0.p.textContent('#acctbtn')));
   check(!(await ls(A0.p, 'bayplanner.feedback.v1')), 'signed out: thumb not written to saved thumbs');
   check(!db.feedback.some((r) => r.spot_id === 'cand-held'), 'signed out: nothing sent');
-  await A0.p.click('.pinsheet [data-asklater]');
-  check(!(await A0.p.$('.pinsheet')), 'Not now closes the sheet');
-  await A0.p.goto('about:blank'); // a hash-only change would not reload the page
-  await A0.p.goto(`http://localhost:${SP}/#access_token=${tok('u3')}&refresh_token=r3&expires_in=3600&token_type=bearer`, { waitUntil: 'load' });
+  // Home-screen app path (DJ, Dec 9): the code from the email is typed into the sheet; no link, no page reload.
+  await A0.p.fill('.pinsheet .signask input[type=email]', 'u3@example.com'); await A0.p.click('.pinsheet .signask form:not(.codeform) button[type=submit]');
+  await A0.p.waitForSelector('.pinsheet .codeform:not([hidden])', { timeout: 5000 });
+  await A0.p.fill('.pinsheet .codeform input', '999999'); await A0.p.click('.pinsheet .codeform button');
+  await A0.p.waitForFunction(() => /did not work/.test(document.querySelector('.pinsheet [data-askmsg]').textContent), null, { timeout: 5000 }).catch(() => {});
+  check(/did not work/.test(await A0.p.textContent('.pinsheet [data-askmsg]')), 'a wrong code says so and keeps the sheet');
+  await A0.p.fill('.pinsheet .codeform input', '123 456'); await A0.p.click('.pinsheet .codeform button');
   await wait(A0.p); await A0.p.waitForTimeout(2500); await wait(A0.p);
+  check(!(await A0.p.$('.pinsheet')), 'the right code signs in and closes the sheet');
+  check(/u3/.test(await A0.p.textContent('#acctbtn')), 'header shows the account after the code: ' + (await A0.p.textContent('#acctbtn')));
   check(!((await ls(A0.p, 'bayplanner.pending.v1')) || []).length, 'after sign-in: nothing left held');
   check(((await ls(A0.p, 'bayplanner.feedback.v1')) || {})['cand-held'], 'after sign-in: thumb written to saved thumbs');
   check(db.feedback.some((r) => r.user_id === 'u3' && r.spot_id === 'cand-held'), 'after sign-in: held thumb synced to the account');

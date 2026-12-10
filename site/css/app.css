@@ -452,3 +452,5 @@ details.afd li { margin-bottom: 4px; }
 .signask .row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .signask input[type=email] { flex: 1; min-width: 12em; padding: 8px; font: inherit; font-size: 16px; }
 .signask [hidden] { display: none !important; }
+.acct .codeform[hidden], .signask .codeform[hidden] { display: none !important; }
+.codeform input { flex: 1; min-width: 9em; padding: 8px; font: inherit; font-size: 16px; letter-spacing: 0.15em; }
