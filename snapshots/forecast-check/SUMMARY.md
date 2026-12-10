@@ -1,32 +1,33 @@
 # Forecast check
 
-What the page forecast vs what NOAA gauges and airports measured. 4 days (2026-12-05 to 2026-12-08), 143 zone-day rows. Rewritten daily by collector/forecast-check.mjs; rows in scorecard.csv.
+What the page forecast vs what NOAA gauges and airports measured. 5 days (2026-12-05 to 2026-12-09), 209 zone-day rows. Rewritten daily by collector/forecast-check.mjs; rows in scorecard.csv.
 
 Lead 0 = forecast from before 06:00 that morning; lead 1 = last forecast the evening before; and so on. Wind = 06:00-17:00 average sustained, forecast minus measured (over-water gauge, else airport). Boat call uses your 15 / 20 mph lines. Tide height: table alone vs table plus the live offset at forecast time (fading to zero over tideOffset.fadeHours, 48 h by default; the page shows the second since Dec 7).
 
 | Lead | Rows | Wind bias | Wind miss | Boat right | Too cautious | Too optimistic | High/low air miss | Pressure bias | Water temp bias | Tide time miss | Tide height bias | Tide miss, table | Tide miss, +offset | Day score drift vs lead 0 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 0 | 33 | +2.4 mph | 3.0 mph | 58% | 12 | 2 | 2.0 F | +1.0 hPa | -0.4 F | 61 min | 0.38 ft | 0.45 ft | 0.19 ft | - |
-| 1 | 44 | +3.0 mph | 3.3 mph | 52% | 19 | 2 | 2.1 F | +1.1 hPa | -0.4 F | 55 min | 0.44 ft | 0.49 ft | 0.35 ft | 1.8 |
-| 2 | 33 | +2.5 mph | 2.8 mph | 55% | 12 | 3 | 2.0 F | -0.1 hPa | +0.3 F | 55 min | 0.34 ft | 0.42 ft | 0.36 ft | - |
-| 3 | 22 | +2.0 mph | 2.5 mph | 64% | 5 | 3 | 1.9 F | -2.1 hPa | +1.0 F | 62 min | 0.21 ft | 0.31 ft | 0.31 ft | - |
-| 4 | 11 | +2.2 mph | 2.2 mph | 100% | 0 | 0 | 2.1 F | -0.9 hPa | +1.7 F | 57 min | 0.37 ft | 0.37 ft | 0.37 ft | - |
+| 0 | 44 | +2.1 mph | 2.6 mph | 68% | 12 | 2 | 1.9 F | +1.0 hPa | -0.2 F | 53 min | 0.41 ft | 0.47 ft | 0.18 ft | - |
+| 1 | 55 | +2.6 mph | 3.0 mph | 62% | 19 | 2 | 2.0 F | +1.1 hPa | -0.2 F | 50 min | 0.46 ft | 0.50 ft | 0.33 ft | 1.5 |
+| 2 | 44 | +2.8 mph | 3.1 mph | 57% | 16 | 3 | 1.9 F | +0.4 hPa | +0.6 F | 49 min | 0.39 ft | 0.45 ft | 0.40 ft | 2.4 |
+| 3 | 33 | +2.1 mph | 2.6 mph | 67% | 8 | 3 | 2.0 F | -1.6 hPa | +1.6 F | 52 min | 0.32 ft | 0.39 ft | 0.39 ft | - |
+| 4 | 22 | +2.6 mph | 2.8 mph | 82% | 4 | 0 | 2.1 F | -0.3 hPa | +2.2 F | 44 min | 0.45 ft | 0.45 ft | 0.45 ft | - |
+| 5 | 11 | +2.9 mph | 3.2 mph | 64% | 4 | 0 | 2.0 F | +0.4 hPa | +1.7 F | 32 min | 0.53 ft | 0.53 ft | 0.53 ft | - |
 
 ## Wind bias by zone (lead 1, forecast minus measured)
 
 | Zone | Days | Bias | Miss | Boat right |
 |---|---|---|---|---|
-| bolivar_east | 4 | +1.3 mph | 1.9 mph | 75% |
-| lower_gb | 4 | +4.9 mph | 4.9 mph | 25% |
-| upper_gb | 4 | +3.5 mph | 3.5 mph | 25% |
-| trinity | 4 | +3.0 mph | 3.0 mph | 50% |
-| west_bay | 4 | +2.4 mph | 2.4 mph | 100% |
-| san_luis | 4 | +3.5 mph | 3.5 mph | 50% |
-| christmas | 4 | +0.5 mph | 2.1 mph | 75% |
-| east_mat | 4 | +4.7 mph | 4.7 mph | 25% |
-| mat_east | 4 | +5.8 mph | 5.8 mph | 25% |
-| mat_west | 4 | +1.2 mph | 1.8 mph | 75% |
-| tres_palacios | 4 | +2.1 mph | 2.6 mph | 50% |
+| bolivar_east | 5 | +1.1 mph | 1.6 mph | 80% |
+| lower_gb | 5 | +4.8 mph | 4.8 mph | 40% |
+| upper_gb | 5 | +3.2 mph | 3.2 mph | 40% |
+| trinity | 5 | +2.8 mph | 2.8 mph | 60% |
+| west_bay | 5 | +1.9 mph | 1.9 mph | 100% |
+| san_luis | 5 | +2.7 mph | 2.9 mph | 60% |
+| christmas | 5 | +0.2 mph | 2.0 mph | 80% |
+| east_mat | 5 | +4.4 mph | 4.4 mph | 40% |
+| mat_east | 5 | +5.4 mph | 5.4 mph | 40% |
+| mat_west | 5 | +1.0 mph | 1.5 mph | 80% |
+| tres_palacios | 5 | +1.6 mph | 2.2 mph | 60% |
 
 ## Boat-call misses, last 7 days (lead 1)
 
