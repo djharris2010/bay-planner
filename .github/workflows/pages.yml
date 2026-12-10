@@ -231,6 +231,29 @@ jobs:
             site/data/habitat-reef.json
             site/data/habitat-grass.json
           key: habitat-v4-${{ steps.habwk.outputs.wk }}
+      # Charted hazards and spoil areas for two map layers (display only), from the current NOAA charts. Fetched once a
+      # week and kept in the Actions cache. Bump the v number when collector/hazards.mjs changes what it writes.
+      - id: hazcache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            site/data/hazards.json
+            site/data/hazards-index.json
+          key: hazards-v1-${{ steps.habwk.outputs.wk }}
+          restore-keys: hazards-v1-
+      - name: Charted hazards and spoil areas (NOAA ENC, display only)
+        id: hazards
+        if: steps.hazcache.outputs.cache-hit != 'true'
+        continue-on-error: true   # display-only layer: never stalls or fails the data deploy
+        timeout-minutes: 8
+        run: node collector/hazards.mjs
+      - uses: actions/cache/save@v4
+        if: steps.hazards.outputs.complete == 'true'
+        with:
+          path: |
+            site/data/hazards.json
+            site/data/hazards-index.json
+          key: hazards-v1-${{ steps.habwk.outputs.wk }}
       - name: Latest satellite pass (Sentinel-2, display only)
         run: node collector/satellite.mjs
       - name: Finder feedback from the account database (skipped without the secrets)

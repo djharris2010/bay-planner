@@ -411,3 +411,22 @@ test('OSM repo backup: packs saved answers gzipped, skips unchanged and truncate
   writeFileSync(join(bak, 'sabine', 'old.json.gz'), 'kept');
   packBackup(cache, bak); assert.ok(existsSync(join(bak, 'sabine', 'old.json.gz')));
 });
+
+test('hazard layers: ENC layer names map to kinds, a coarser chart never repeats a finer one, same-chart neighbours stay', async () => {
+  const { layerKind, dedupe, toItems, KINDS } = await import('../collector/hazards.mjs');
+  assert.deepEqual(layerKind('Harbor.Wreck_point'), { kind: 'wreck', shape: 'point', drawn: true });
+  assert.deepEqual(layerKind('Approach.Pipeline_Submarine_On_Land_line'), { kind: 'pipeline', shape: 'line', drawn: true });
+  assert.deepEqual(layerKind('Harbor.Dumping_Ground_area'), { kind: 'spoil', shape: 'area', drawn: true });
+  assert.equal(layerKind('Harbor.Obstruction_area').drawn, false, 'listed in the log, not drawn');
+  assert.equal(layerKind('Harbor.Depth_Area_area'), null);
+  const dd = dedupe(), two = [{ geometry: { x: -95, y: 29 } }, { geometry: { x: -95.0002, y: 29.0001 } }];
+  assert.equal(toItems(two, 'pile', 'point', dd).pts.length, 2, 'two piles 70 ft apart on one chart are two piles');
+  dd.commit();
+  assert.equal(toItems(two, 'pile', 'point', dd).pts.length, 0, 'the coarser chart repeats them: dropped');
+  assert.equal(toItems(two, 'wreck', 'point', dd).pts.length, 2, 'another kind at the same place is kept');
+  const line = [{ geometry: { paths: [[[-95.1, 29.1], [-95.11, 29.11], [-95.12, 29.12]]] } }];
+  const first = toItems(line, 'pipeline', 'line', dd);
+  assert.deepEqual(first.paths[0], [KINDS.indexOf('pipeline'), [[29.1, -95.1, 29.11, -95.11, 29.12, -95.12]]]);
+  dd.commit();
+  assert.equal(toItems(line, 'pipeline', 'line', dd).paths.length, 0);
+});

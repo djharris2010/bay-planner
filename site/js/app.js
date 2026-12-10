@@ -1059,6 +1059,51 @@
     MAP.on('overlayadd overlayremove', function (ev) { if (ev.layer === group) show(); });
     MAP.on('zoomend', show);
     ctrl.addOverlay(group, 'Channel edges, jetties, piers (at spots)');
+    addHazards(ctrl);
+  }
+  /* Charted hazards and spoil areas (DJ, Dec 9): wrecks, obstructions, piles and submarine pipelines, and the spoil /
+   * dumping grounds, as drawn on the current NOAA charts (collector/hazards.mjs). DISPLAY ONLY, off by default, from
+   * zoom HAZ_ZOOM in, one neutral color off the score scale, no taps. Loaded only when a layer is first ticked. */
+  var HAZ_ZOOM = 12, HAZ_COLOR = '#dcbcff';
+  function addHazards(ctrl) {
+    getJSON('data/hazards-index.json').then(function (idx) {
+      if (!idx || !idx.counts) return;
+      var c = idx.counts, data = null, loading = false, t0 = 0;
+      var when = new Date(idx.generated).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Chicago' });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-hazwhen]'), function (el) { el.textContent = ' (read ' + when + ')'; });
+      var defs = { haz: { name: 'Charted hazards', n: (c.wreck || 0) + (c.obstruction || 0) + (c.pile || 0) + (c.pipeline || 0) }, spoil: { name: 'Spoil areas', n: c.spoil || 0 } };
+      window.__bpHaz = {};
+      Object.keys(defs).forEach(function (which) {
+        var d = defs[which]; if (!d.n) return;
+        var group = L.layerGroup(), inner = null, st = window.__bpHaz[which] = { group: group, loaded: false, drawn: 0, n: d.n, kb: idx.kb };
+        function build() {
+          var rend = habRenderer(), fg = L.layerGroup(), K = data.kinds, n = 0;
+          var line = function (pts, o) { L.polyline(pts, { renderer: rend, pane: 'habPane', color: '#0b171c', weight: (o.weight || 1) + 2, opacity: 0.45, fill: false, interactive: false }).addTo(fg); L.polyline(pts, Object.assign({ renderer: rend, pane: 'habPane', color: HAZ_COLOR, opacity: 0.95, fill: false, interactive: false }, o)).addTo(fg); };
+          var unflat = function (r) { var o = []; for (var i = 0; i < r.length; i += 2) o.push([r[i], r[i + 1]]); return o; };
+          if (which === 'haz') data.points.forEach(function (p) {
+            var k = K[p[0]], o = { renderer: rend, pane: 'habPane', interactive: false, color: '#0b171c', weight: 1.5, opacity: 0.8, fillColor: HAZ_COLOR, fillOpacity: 0.95, radius: 4.5 };
+            if (k === 'pile') { o.radius = 2.4; o.weight = 1; }
+            if (k === 'obstruction') { o.color = HAZ_COLOR; o.weight = 2; o.opacity = 0.95; o.fillColor = '#0b171c'; o.fillOpacity = 0.55; o.radius = 4; }
+            L.circleMarker([p[1], p[2]], o).addTo(fg); n++;
+          });
+          data.paths.forEach(function (p) {
+            var k = K[p[0]]; if ((k === 'spoil') !== (which === 'spoil')) return;
+            p[1].forEach(function (r) { var pts = unflat(r); if (k === 'spoil') pts.push(pts[0]); line(pts, k === 'spoil' ? { weight: 1.3, dashArray: '2 5' } : { weight: 1.4, dashArray: '1 4' }); }); n++;
+          });
+          st.n = n; return fg;
+        }
+        function show() { var on = !!data && MAP.hasLayer(group) && MAP.getZoom() >= HAZ_ZOOM; if (on && !inner) inner = build(); if (inner) { if (on && !group.hasLayer(inner)) group.addLayer(inner); if (!on && group.hasLayer(inner)) group.removeLayer(inner); } st.drawn = on ? st.n : 0; }
+        function load() {
+          if (data) return show(); if (loading) return; loading = true; t0 = Date.now();
+          getJSON(idx.file).then(function (j) { data = j; loading = false; Object.keys(window.__bpHaz).forEach(function (w) { window.__bpHaz[w].loaded = true; window.__bpHaz[w].refresh(); }); requestAnimationFrame(function () { requestAnimationFrame(function () { st.ms = Date.now() - t0; }); }); }).catch(function () { loading = false; });
+        }
+        st.refresh = show;
+        MAP.on('overlayadd', function (ev) { if (ev.layer === group) load(); });
+        MAP.on('overlayremove', function (ev) { if (ev.layer === group) show(); });
+        MAP.on('zoomend', show);
+        ctrl.addOverlay(group, d.name + ' (NOAA chart, read ' + when + ')');
+      });
+    }).catch(function () { /* no hazard file this run: the two layers are simply not offered */ });
   }
   function addSatellite(ctrl) {
     getJSON('data/satellite.json').then(function (j) {
