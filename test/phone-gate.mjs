@@ -46,6 +46,8 @@ try {
   await p.waitForFunction(() => document.querySelectorAll('.leaflet-tile-loaded').length >= 4, null, { timeout: 30000 }).catch(() => {});
   out.tiles = await p.locator('.leaflet-tile-loaded').count();
   if (!(out.tiles >= 4)) fails.push('no map tiles at phone size');
+  // The water temp box was removed (PR 106): no line in the page code may still point to it (review, Dec 9).
+  if (await p.evaluate(() => fetch('js/app.js').then((r) => r.text()).then((t) => /Enter it under/.test(t)).catch(() => false))) fails.push('app.js still points to the removed water temp box');
   // All fish is the species at page load (DJ, Dec 9 20:37 CT: trout took an extra click on non-trout days).
   out.speciesAtLoad = await p.evaluate(() => [...document.querySelectorAll('[data-sp][aria-pressed="true"]')].map((b) => b.dataset.sp).join(','));
   if (out.speciesAtLoad !== 'both') fails.push('species at load is not All fish: ' + out.speciesAtLoad);
