@@ -161,6 +161,22 @@ await del.click(); await del.click();
 await A.p.waitForTimeout(2500); await wait(A.p);
 check(db.results.find((r) => r.user_id === 'u1' && r.data.lure === 'gold spoon').deleted === true, 'catch delete synced');
 
+// 2c. Under All fish (the default since DJ's Dec 9 pick) a fished-it result is tagged with the species the card shows,
+// so it teaches that species only (a row with no species counts for every species in typeBias). Review, Dec 9.
+let tagged = 0;
+{
+  await A.p.evaluate(() => { document.getElementById('side').classList.add('open'); const r = document.querySelector('[data-s]'); if (r) r.click(); }); await A.p.waitForTimeout(600);
+  const pick = await A.p.evaluate(() => { const w = [...document.querySelectorAll('[data-fbfor]')].find((x) => x.querySelector('[data-fbr]') && (window.__bpCardSp || {})[x.dataset.fbfor]); return w ? { id: w.dataset.fbfor, sp: window.__bpCardSp[w.dataset.fbfor], pressed: [...document.querySelectorAll('[data-sp][aria-pressed="true"]')].map((b) => b.dataset.sp).join() } : null; });
+  if (!pick) console.error('card species tag: no ranked card with a result button here; skipped');
+  else {
+    check(pick.pressed === 'both', 'page opens on All fish: ' + pick.pressed);
+    await A.p.evaluate((id) => { [...document.querySelectorAll('[data-fbfor]')].find((x) => x.dataset.fbfor === id).querySelector('[data-fbr]').click(); }, pick.id); tagged = 1;
+    const row = ((await ls(A.p, 'bayplanner.log.v1')) || []).filter((e) => e.spotId === pick.id).slice(-1)[0] || {};
+    console.error('card species tag:', pick.id, pick.sp, row.species);
+    check(row.species === pick.sp && !!row.species, 'All fish result tagged with the card species: ' + JSON.stringify({ want: pick.sp, got: row.species }));
+  }
+}
+
 // 3. Device A deletes its dropped pin through the app's storage path; the delete syncs.
 await A.p.evaluate(() => { const m = JSON.parse(localStorage.getItem('bayplanner.myspots.v1')).filter((s) => s.id !== 'local1'); localStorage.setItem('bayplanner.myspots.v1', JSON.stringify(m)); });
 await A.p.reload({ waitUntil: 'load' }); await wait(A.p);
@@ -177,7 +193,7 @@ const fbB = await ls(B.p, 'bayplanner.feedback.v1');
 check(fbB && fbB.cand1 && fbB.cand1[0].verdict === 'down', 'device B has the thumb');
 await B.p.evaluate(() => { document.querySelectorAll('details').forEach((d) => { if (/Catch log/.test(d.textContent)) d.open = true; }); });
 check(/measured: 12 mph SE g17, falling tide -0\.21 ft, 61\.5 F/.test(await B.p.textContent('#lcatches')), 'measured conditions shown: ' + (await B.p.textContent('#lcatches')).slice(0, 300));
-check((await ls(B.p, 'bayplanner.log.v1')).length === 2, 'device B has the results (seeded one + map tap; gold spoon deleted)');
+check((await ls(B.p, 'bayplanner.log.v1')).length === 2 + tagged, 'device B has the results (seeded one + map tap + the All fish result if one was made; gold spoon deleted)');
 
 // 5. Sign out keeps the data here and shows the form again.
 await B.p.evaluate(() => { document.getElementById('myspots').open = true; });

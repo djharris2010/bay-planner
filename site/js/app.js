@@ -37,7 +37,9 @@
   var OVL_OFF = readLS(LS.off, []); if (!Array.isArray(OVL_OFF)) OVL_OFF = [];
   function overlayOn(group, key) {
     if (OVL_OFF.indexOf(key) < 0) group.addTo(MAP);
-    MAP.on('overlayadd overlayremove', function (ev) { // fired by the layer menu only, so this is always a tap
+    // Leaflet fires these on ANY add or remove of a layer the layer menu tracks, not only on a tap. Today nothing in code
+    // toggles these groups after overlayOn, so every event is DJ's tap. Do not add a code toggle without bypassing this.
+    MAP.on('overlayadd overlayremove', function (ev) {
       if (ev.layer !== group) return;
       var i = OVL_OFF.indexOf(key);
       if (ev.type === 'overlayremove') { if (i < 0) OVL_OFF.push(key); } else if (i >= 0) OVL_OFF.splice(i, 1);
@@ -116,7 +118,7 @@
     $('acctform').addEventListener('submit', function (e) {
       e.preventDefault(); var em = $('acctemail').value.trim(); if (!em) return;
       $('acctmsg').textContent = 'Sending...';
-      S.sendLink(em).then(function () { $('acctmsg').textContent = 'Check ' + em + ' for a sign-in link. Open it on this device.'; })
+      S.sendLink(em).then(function () { $('acctmsg').textContent = 'Check ' + em + ' for a sign-in link. Open it in this same browser; a home-screen app keeps its own sign-in.'; })
         .catch(function (er) { $('acctmsg').textContent = 'Could not send the link: ' + er.message; });
     });
     $('acctsync').addEventListener('click', function () { S.sync(); });
@@ -212,13 +214,13 @@
       '<form class="row"><input type="email" autocomplete="email" placeholder="you@example.com" aria-label="Email for a sign-in link" required>' +
       '<button class="act" type="submit">Email me a sign-in link</button></form>' +
       '<p class="notice" data-askmsg></p><div class="row"><a class="act alt-act" data-askgoogle href="#" hidden>Sign in with Google</a>' +
-      '<button class="act alt-act" type="button" data-asklater>Not now</button><button class="act alt-act" type="button" data-askdrop>Discard</button></div>';
+      '<button class="act alt-act" type="button" data-asklater>Not now</button><button class="act alt-act" type="button" data-askdrop>' + (n > 1 ? 'Discard all ' + n : 'Discard') + '</button></div>';
     var pop = sheetOpen('Sign in to save', null, box);
     var g = $('acctgoogle'); if (g && g.dataset.on === '1') { var a = box.querySelector('[data-askgoogle]'); a.href = S.googleUrl(); a.hidden = false; }
     box.querySelector('form').addEventListener('submit', function (e) {
       e.preventDefault(); var em = box.querySelector('input').value.trim(), msg = box.querySelector('[data-askmsg]'); if (!em) return;
       msg.textContent = 'Sending...';
-      S.sendLink(em).then(function () { msg.textContent = 'Check ' + em + ' for a sign-in link. Open it on this device.'; })
+      S.sendLink(em).then(function () { msg.textContent = 'Check ' + em + ' for a sign-in link. Open it in this same browser; a home-screen app keeps its own sign-in.'; })
         .catch(function (er) { msg.textContent = 'Could not send the link: ' + er.message; });
     });
     box.querySelector('[data-asklater]').addEventListener('click', function () { pop.close(); });
@@ -228,7 +230,7 @@
   function addFeedback(id, entry) {
     entry.at = new Date().toISOString(); entry.species = cfg.species; entry.day = DATA.startDate ? dayDate(state.day).date : null; entry.window = state.win;
     var s = SPOTS.filter(function (x) { return x.id === id; })[0];
-    var row = s && entry.result != null ? { spotId: id, spotType: s.type, species: cfg.species === 'both' ? null : cfg.species, result: entry.result, at: entry.at } : null;
+    var row = s && entry.result != null ? { spotId: id, spotType: s.type, species: shownSpecies(id), result: entry.result, at: entry.at } : null;
     if (!signedIn()) { hold({ kind: 'thumb', id: id, entry: entry, logRow: row }); askSignIn(entry.verdict ? 'thumbs ' + entry.verdict : 'result'); return false; }
     (feedback[id] = feedback[id] || []).push(entry); writeLS(LS.fb, feedback);
     if (row) { log.push(row); writeLS(LS.log, log); }
@@ -558,6 +560,10 @@
     return best;
   }
   var SHOWN = {}; // spot id -> the station shown for the current selection (for map pins and panning)
+  // spot id -> the species its card shows now. Under All fish a fished-it result or a catch is tagged with this, so it
+  // teaches that species only (engine typeBias counts a row with no species for every species). Review, Dec 9.
+  var CARD_SP = window.__bpCardSp = {};
+  function shownSpecies(id) { return cfg.species === 'both' ? (CARD_SP[id] || null) : cfg.species; }
   function ranked() {
     var out = [], L = learnLog(); SHOWN = {};
     inView().forEach(function (s) {
@@ -576,7 +582,7 @@
     });
     // Rank only what you can see: the pin (at the chosen station) or the fish on its glow, inside the part of the map
     // the panel does not cover (DJ, Dec 8: zooming in on #1's glow pushed the pin off screen and the zone vanished).
-    out.forEach(function (r) { SHOWN[r.spot.id] = r.spot; });
+    out.forEach(function (r) { SHOWN[r.spot.id] = r.spot; CARD_SP[r.spot.id] = r.species; });
     if (MAP) {
       var vb = visibleBounds(), vbFish = vb.pad(0.08);
       out = out.filter(function (r) {
@@ -1615,7 +1621,7 @@
     var lat = Math.round(at.lat * 1e5) / 1e5, lng = Math.round(at.lng * 1e5) / 1e5;
     var target = spot || { id: 'pin-' + lat.toFixed(4) + '_' + lng.toFixed(4), name: 'Pin ' + lat.toFixed(4) + ', ' + lng.toFixed(4), type: null, area: zoneOf(lat, lng), lat: lat, lng: lng, bare: true };
     var form = tpl.content.firstElementChild.cloneNode(true);
-    var def = cfg.species === 'both' ? ORDER[0] : cfg.species;
+    var def = shownSpecies(target.id) || ORDER[0];
     form.querySelector('[data-sp]').insertAdjacentHTML('beforeend', ORDER.map(function (k) {
       return '<label><input type="radio" name="species" value="' + k + '"' + (k === def ? ' checked' : '') + '>' + esc(P.SPECIES[k].label) + '</label>';
     }).join(''));
@@ -1663,11 +1669,11 @@
       pop.close(); render();
       if (alsoPin) openPinForm({ lat: lat, lng: lng }, function (s) {
         e.spotId = s.id; e.spotName = s.name; e.spotType = s.type; delete e.pin; if (held) writeLS(LS.pending, PENDING); else writeLS(LS.log, log); render();
-      });
+      }, held ? function () { askSignIn('catch'); } : null); // a held catch asks for sign-in even if the pin form is closed unsaved
       else if (held) askSignIn('catch');
     });
   }
-  function openPinForm(spot, onSaved) {
+  function openPinForm(spot, onSaved, onCancel) {
     setPlacing(false);
     var tpl = document.getElementById('pinform'); if (!tpl || !MAP) return;
     var form = tpl.content.firstElementChild.cloneNode(true);
@@ -1703,7 +1709,7 @@
       writeLS(LS.mine, mine); pop.close();
       loadSpots(); state.spot = s.id; if (onSaved) onSaved(s); render();
     });
-    form.querySelector('[data-cancel]').addEventListener('click', function () { pop.close(); });
+    form.querySelector('[data-cancel]').addEventListener('click', function () { pop.close(); if (onCancel) onCancel(); });
     form.querySelector('[data-delete]').addEventListener('click', function () {
       mine = mine.filter(function (x) { return x.id !== spot.id; }); writeLS(LS.mine, mine); pop.close(); loadSpots(); state.spot = null; render();
     });
