@@ -46,6 +46,8 @@ try {
   out.flounderRegion = await p.locator('#spots .spot').count();
   // Habitat layers (oyster reef, seagrass): offered when data/habitat.json lists them; off and not loaded at page load.
   out.habitat = await p.evaluate(() => { const h = window.__bpHabitat; if (!h) return null; const o = {}; for (const k of Object.keys(h)) o[k] = { polygons: h[k].polygons, kb: h[k].kb, loaded: h[k].loaded }; return o; });
+  // Charted hazards and spoil areas: offered when data/hazards-index.json exists; off and not loaded at page load.
+  out.hazards = await p.evaluate(() => { const h = window.__bpHaz; if (!h) return null; const o = {}; for (const k of Object.keys(h)) o[k] = { n: h[k].n, kb: h[k].kb, loaded: h[k].loaded }; return o; });
   // Latest satellite overlay (display only): offered when data/satellite.json has a pass; turn it on and count tiles.
   out.satellite = await p.evaluate(() => window.__bpSat ? { label: window.__bpSat.label, ids: window.__bpSat.pass.ids.length } : null);
   if (out.satellite) {
