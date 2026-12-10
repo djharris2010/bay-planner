@@ -1,3 +1,4 @@
+/* Copyright (c) 2026 djharris2010. All rights reserved. No license granted; see LICENSE. */
 /* Spot Planner engine. Pure functions, no network, no DOM.
  * Runs in a browser (window.Planner) or Node (require).
  * Time is hours since the start of the forecast (number). The data provider converts real timestamps to this.

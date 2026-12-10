@@ -1,3 +1,4 @@
+/* Copyright (c) 2026 djharris2010. All rights reserved. No license granted; see LICENSE. */
 /* Bay Spot Planner page. Reads config.json, data/spots.json and data/latest.json (written by the hourly collector).
  * Map-first: conditions follow the zone nearest the map center; the list ranks spots inside the map view. */
 (function () {

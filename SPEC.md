@@ -122,6 +122,7 @@ The planner narrows a pre-trip decision to a few spots for a chosen species, day
 | Data shown | One blended value per variable. Individual sources stay hidden unless they disagree enough to matter. Live build uses NWS only for wind, so there is no blend yet. |
 | Data kept | Planned: raw forecasts and observations for the last 3 days, plus a permanent error tally per source, variable, forecast distance and condition. Not built. |
 | Hosting | GitHub Actions collector plus GitHub Pages, $0 (public repo). Live since Dec 5. |
+| Copying and crawlers | All rights reserved, no open license (LICENSE, README, page source; DJ, Dec 9). The page carries noindex/noai robot tags and the site ships a robots.txt that blocks all crawlers, AI crawlers named. Pages cannot rate-limit, so this only stops crawlers that obey it. Private repo, scoring moved off the page, and Cloudflare bot blocking are parked in the backlog. |
 | Species | Five, each scored separately: redfish (red), speckled trout (yellow), flounder (green), black drum (violet), sheepshead (orange). Trout is the default, then reds (DJ, Dec 5). |
 | Score | Fish behavior only (DJ, Dec 5): the access and run-distance factor is removed. Wade or drift, run distance and draft are DJ's call, not scored. Scale unchanged from the prototype. |
 | Scoring style | Rule-based, transparent weight table; no AI calls at runtime, so no running Claude cost. |
@@ -283,7 +284,7 @@ Waves, wind direction and run length aren't included. Later, if wanted: limits b
 ## Storage, hosting, learning and rules
 **Storage (live).** No database. The hourly run ships `data/latest.json`, `candidates.json`, `satellite.json` and shoreline data with each deploy. The shoreline and candidates are cached weekly in Actions. `snapshots/` in the repo keeps the latest spot list. DJ's spots, thumbs, results and trip log live in the browser on each device (export from "My spots").
 **Storage (live).** Supabase account sync (DJ decided Dec 5; live Dec 7, PR 54): sign-in, per-user pins, thumbs and results under row-level security, catch log, crew sharing later. The 3-day raw store and error tally are not built.
-**Hosting.** GitHub Actions (hourly at :17) plus GitHub Pages, $0 on a public repo. A keep-alive workflow stops GitHub from switching off the schedule after 60 days, and opens a GitHub issue when data is over 3 h old.
+**Hosting.** GitHub Actions (hourly at :17) plus GitHub Pages, $0 on a public repo. The repo is public but all rights reserved (no open license); the page asks search engines and AI crawlers not to index or train on it. A keep-alive workflow stops GitHub from switching off the schedule after 60 days, and opens a GitHub issue when data is over 3 h old.
 **Learning loop.** Forecast, ranked picks with reasons, fish, log, better ranking. Live: fished-it results and logged catches adjust species fit by spot type and species (0.85-1.15); thumbs only hide or keep a pin (DJ, Dec 8). *(Reconstructed: not verified against the original)* plan:
 - Quick trip log: about 10 seconds or three taps, spot and conditions auto-filled, misses logged as well as catches.
 - Backfill 20-30 past trips from memory; historical weather and tide are free to join to them.
