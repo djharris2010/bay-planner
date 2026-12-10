@@ -19,9 +19,10 @@ export function summarize(feedback, results, candidates) {
     const k = r.user_id + '|' + r.spot_id;
     if (!latest[k] || String(d.at) > String(latest[k].at)) latest[k] = { spot: r.spot_id, verdict: d.verdict, at: d.at };
   }
-  const down = new Set(), thumbs = {};
+  const down = new Set(), up = new Set(), thumbs = {};
   for (const v of Object.values(latest)) {
     if (v.verdict === 'down' && typeOf[v.spot]) down.add(v.spot);
+    if (v.verdict === 'up' && typeOf[v.spot]) up.add(v.spot);
     const t = typeOf[v.spot]; if (!t) continue;
     const x = thumbs[t] || (thumbs[t] = { up: 0, down: 0 }); x[v.verdict === 'down' ? 'down' : 'up']++;
   }
@@ -33,6 +34,7 @@ export function summarize(feedback, results, candidates) {
   }
   return {
     downIds: [...down].sort(),
+    upIds: [...up].filter((id) => !down.has(id)).sort(), // found pins only (cand- ids); your own spots never listed
     thumbsByType: thumbs,
     resultsByType: Object.values(res).map((x) => ({ type: x.type, species: x.species, n: x.n, mean: Math.round((x.sum / x.n) * 100) / 100 }))
   };
@@ -57,11 +59,19 @@ async function main() {
     const [fb, rs] = await Promise.all([getAll(url, key, 'feedback', 'user_id,spot_id,data'), getAll(url, key, 'results', 'data,deleted')]);
     s = summarize(fb, rs, cand.candidates || []);
   } catch (e) { console.log(`feedback: ${e.message}; candidates left as generated`); return; }
+  const byId = {}; for (const c of cand.candidates) byId[c.id] = c; // before the thumbs-down filter, for names in the log
   const before = cand.candidates.length, drop = new Set(s.downIds);
   cand.candidates = cand.candidates.filter((c) => !drop.has(c.id));
   cand.feedback = { dropped: before - cand.candidates.length, note: 'Suggested spots with a thumbs-down from a signed-in user are removed.' };
   await writeFile(cPath, JSON.stringify(cand));
   await writeFile(resolve(ROOT, 'site/data/feedback-summary.json'), JSON.stringify({ generated: new Date().toISOString(), ...s }, null, 1));
+  // Which found pins got a thumb (DJ, Dec 9 20:09 CT: thumbs now, private store later). Found pins are public already;
+  // ids, names and zones only, never who. Thumbs-downs go to the photo check so a confirmed bad pin joins config.spotDrops.
+  const tag = (id) => { const c = byId[id] || {}; return `${id}${c.name ? ' (' + c.name + (c.area || c.zone ? ', ' + (c.area || c.zone) : '') + ')' : ''}`; };
+  console.log(`feedback: thumbs on found pins: down ${s.downIds.length}${s.downIds.length ? ': ' + s.downIds.map(tag).join('; ') : ''} | up ${s.upIds.length}${s.upIds.length ? ': ' + s.upIds.map(tag).join('; ') : ''}`);
+  let listed = new Set(); try { listed = new Set(((JSON.parse(await readFile(resolve(ROOT, 'site/config.json'), 'utf8')).spotDrops || {}).spots || []).map((x) => x.id)); } catch {}
+  const toCheck = s.downIds.filter((id) => !listed.has(id));
+  console.log(`feedback: thumbs-down for the photo check (not yet on config.spotDrops): ${toCheck.length ? toCheck.join(', ') : 'none'}`);
   console.log(`feedback: ${s.downIds.length} thumbs-down suggestions dropped (${before} -> ${cand.candidates.length}); results by type: ${s.resultsByType.length}`);
 }
 
