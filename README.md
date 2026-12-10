@@ -20,7 +20,7 @@ GitHub Pages serves site/  (static: index.html, js/engine.js, js/app.js)
 ```
 
 - **Engine** (`site/js/engine.js`): the prototype engine, unchanged in scoring and score scale. Added: `tideDay()` for the tide-day highlight, and a null-pressure guard (no pressure data reads as a steady trend, never guessed).
-- **Fails soft.** A source that is down shows as Missing on the page with the reason; tide drops out of the score and the other weights re-normalize, as in the prototype. If water temperature is missing, spots aren't ranked until you type a reading in.
+- **Fails soft.** A source that is down shows as Missing on the page with the reason; tide drops out of the score and the other weights re-normalize, as in the prototype.
 - **Cost:** $0. Public repo, so Actions minutes are free. The code is still all rights reserved (see LICENSE).
 
 ### Tide-day highlight (decided Dec 5)
