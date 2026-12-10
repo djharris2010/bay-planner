@@ -110,6 +110,35 @@ try {
       if (d2.on || d2.state !== 'off' || d2.menu) fails.push('bottom depth button did not turn the layer off: ' + JSON.stringify(d2));
     }
   }
+  // Cost of overlays on by default (review, Dec 9). Reported, and two hard limits: the pins must not draw later
+  // because seagrass loads (it is fetched only after them), and a pan at bay zoom must stay usable.
+  {
+    const perf = out.overlayCost = {};
+    // Size as a phone downloads it (gzip), per overlay file.
+    perf.gzipKb = await p.evaluate(async () => { const o = {}; for (const f of ['habitat-grass', 'habitat-reef', 'hazards']) { try { const r = await fetch('data/' + f + '.json'); if (!r.ok) continue; const t = await r.text(); const z = await new Response(new Blob([t]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer(); o[f] = { raw: Math.round(t.length / 1024), gzip: Math.round(z.byteLength / 1024) }; } catch (e) { o[f] = String(e); } } return o; });
+    // Pan and one zoom step with every overlay on, at bay zoom and close in; also at 4x CPU slowdown (about a phone).
+    const move = (z) => p.evaluate(async (z) => { const m = window.__bpMap, raf2 = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      m.setView([29.35, -94.9], z, { animate: false }); await raf2(); await new Promise((ok) => setTimeout(ok, 1500));
+      let t = performance.now(); m.panBy([180, 0], { animate: false }); await raf2(); const pan = Math.round(performance.now() - t);
+      t = performance.now(); m.setZoom(z + 1, { animate: false }); await raf2(); const zoom = Math.round(performance.now() - t); return { pan, zoom }; }, z);
+    perf.move = { z9: await move(9), z12: await move(12) };
+    try { const cdp = await ctx.newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 }); perf.moveSlow4x = { z9: await move(9), z12: await move(12) }; await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }); } catch (e) { perf.moveSlow4x = 'not measured: ' + e.message; }
+    await p.evaluate(() => { window.__bpMap.setView([29.35, -94.9], 9, { animate: false }); }); await settle(2500); await shot('ovl-bay-z9');
+    // Time from navigation to the pins drawn, with the seagrass file blocked and with it served, three loads each.
+    const load = async (block) => { const q = await ctx.newPage(); if (block) await q.route('**/habitat-grass.json', (r) => r.abort());
+      await q.goto(url, { waitUntil: 'domcontentloaded' }); await q.waitForFunction(() => window.__bpT && window.__bpT.pins, null, { timeout: 30000 }).catch(() => {});
+      if (!block) await q.waitForFunction(() => window.__bpT && window.__bpT.grass, null, { timeout: 15000 }).catch(() => {});
+      const t = await q.evaluate(() => window.__bpT || {}); await q.close(); return t; };
+    const med = (a) => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
+    const runs = { blocked: [], served: [] };
+    await load(false); // warm-up load, not counted, so the first measured load is not the cold one
+    for (let i = 0; i < 3; i++) { runs.blocked.push(await load(true)); runs.served.push(await load(false)); }
+    perf.pinsMs = { withoutSeagrass: med(runs.blocked.map((t) => t.pins || 0)), withSeagrass: med(runs.served.map((t) => t.pins || 0)) };
+    perf.seagrassDrawnMs = med(runs.served.map((t) => t.grass || 0));
+    if (runs.served.some((t) => t.grass && t.pins && t.grass < t.pins)) fails.push('seagrass drew before the pins: ' + JSON.stringify(runs.served));
+    if (perf.pinsMs.withSeagrass > perf.pinsMs.withoutSeagrass * 1.25 + 300) fails.push('pins draw later with seagrass on by default: ' + JSON.stringify(perf.pinsMs));
+    if (perf.move.z9.pan > 500) fails.push('pan at bay zoom takes over half a second with overlays on: ' + JSON.stringify(perf.move));
+  }
   // Zoom in until the numbered pins show.
   // Zoom in on the top-ranked spot of the opening view (the middle of a zone can be marsh with no spots).
   await p.evaluate(() => { const m = window.__bpMap, t = (window.__bpTop || [])[0]; if (!t) m.setZoom(Math.max(12, m.getZoom())); return t || null; }).then((t) => t && centerOn(t.lat, t.lng, 12)); await settle();

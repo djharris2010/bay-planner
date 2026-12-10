@@ -1021,6 +1021,9 @@
   // One canvas for all overlay outlines. They take no taps (interactive false), so a tap inside a big reef or grass
   // area still reaches the map, the pins and Log a catch.
   var HAB_REND = null;
+  // Overlay files never compete with the spots: anything fetched at load waits until the pins have drawn once.
+  var AFTER_PINS = [], PINS_DRAWN = false; window.__bpT = {};
+  function afterPins(fn) { if (PINS_DRAWN) fn(); else AFTER_PINS.push(fn); }
   function habRenderer() { if (!MAP.getPane('habPane')) { MAP.createPane('habPane'); MAP.getPane('habPane').style.zIndex = 380; MAP.getPane('habPane').style.pointerEvents = 'none'; } return HAB_REND || (HAB_REND = L.canvas({ pane: 'habPane', padding: 0.3 })); }
   function addHabitat(ctrl) {
     getJSON('data/habitat.json').then(function (idx) {
@@ -1043,10 +1046,10 @@
               L.polygon(rings, { renderer: rend, pane: 'habPane', color: h.color, weight: 1.2, opacity: 0.95, dashArray: h.dash, fillColor: h.color, fillOpacity: 0.1, interactive: false }).addTo(fg);
             });
             inner = fg; st.loaded = true; loading = false; show();
-            requestAnimationFrame(function () { requestAnimationFrame(function () { st.ms = Date.now() - t0; }); }); // tick to drawn, for the phone gate
+            requestAnimationFrame(function () { requestAnimationFrame(function () { st.ms = Date.now() - t0; window.__bpT[kind] = Math.round(performance.now()); }); }); // tick to drawn, for the phone gate
           }).catch(function () { loading = false; });
         }
-        var sync = function () { if (want() && !inner) load(); else show(); };
+        var sync = function () { if (want() && !inner) afterPins(load); else show(); };
         MAP.on('overlayadd overlayremove', function (ev) { if (ev.layer === group) sync(); });
         MAP.on('zoomend', sync);
         ctrl.addOverlay(group, h.name + ' (TPWD ' + yrs + ')');
@@ -1117,7 +1120,7 @@
           getJSON(idx.file).then(function (j) { data = j; loading = false; Object.keys(window.__bpHaz).forEach(function (w) { window.__bpHaz[w].loaded = true; window.__bpHaz[w].refresh(); }); requestAnimationFrame(function () { requestAnimationFrame(function () { st.ms = Date.now() - t0; }); }); }).catch(function () { loading = false; });
         }
         st.refresh = show;
-        var sync = function () { if (!data && MAP.hasLayer(group) && MAP.getZoom() >= HAZ_ZOOM) load(); else show(); };
+        var sync = function () { if (!data && MAP.hasLayer(group) && MAP.getZoom() >= HAZ_ZOOM) afterPins(load); else show(); };
         MAP.on('overlayadd overlayremove', function (ev) { if (ev.layer === group) sync(); });
         MAP.on('zoomend', sync);
         ctrl.addOverlay(group, d.name + ' (NOAA chart, read ' + when + ')');
@@ -1332,6 +1335,7 @@
     renderWindBox(list);
     // For the browser checks (test/phone-gate.mjs): where the ranked top spots are right now.
     window.__bpTop = list.slice(0, TOP_N).map(function (r) { var a = SHOWN[r.spot.id] || r.spot; return { id: r.spot.id, lat: a.lat, lng: a.lng, score: Math.round(r.score) }; });
+    if (!PINS_DRAWN) { PINS_DRAWN = true; window.__bpT.pins = Math.round(performance.now()); setTimeout(function () { AFTER_PINS.splice(0).forEach(function (f) { f(); }); }, 0); }
     if (!MAP.hasLayer(LAY.heat)) return;
     var lo = heatMin();
     // Only the numbered top 10 in view get a zone with a glow and a fish (DJ, Dec 8), and only those
