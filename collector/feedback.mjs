@@ -64,7 +64,7 @@ async function main() {
   cand.candidates = cand.candidates.filter((c) => !drop.has(c.id));
   cand.feedback = { dropped: before - cand.candidates.length, note: 'Suggested spots with a thumbs-down from a signed-in user are removed.' };
   await writeFile(cPath, JSON.stringify(cand));
-  await writeFile(resolve(ROOT, 'site/data/feedback-summary.json'), JSON.stringify({ generated: new Date().toISOString(), ...s }, null, 1));
+  await writeFile(resolve(ROOT, 'site/data/feedback-summary.json'), JSON.stringify({ generated: new Date().toISOString(), downIds: s.downIds, thumbsByType: s.thumbsByType, resultsByType: s.resultsByType }, null, 1)); // upIds stay in the run log only (DJ's pick); the site file keeps its old fields
   // Which found pins got a thumb (DJ, Dec 9 20:09 CT: thumbs now, private store later). Found pins are public already;
   // ids, names and zones only, never who. Thumbs-downs go to the photo check so a confirmed bad pin joins config.spotDrops.
   const tag = (id) => { const c = byId[id] || {}; return `${id}${c.name ? ' (' + c.name + (c.area || c.zone ? ', ' + (c.area || c.zone) : '') + ')' : ''}`; };
