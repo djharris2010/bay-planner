@@ -825,7 +825,16 @@
       {"id": "cand-structure-28_4071--96_4922", "lat": 28.4079, "lng": -96.49352, "why": "structure photo sweep Dec 9 (DJ picked 32): residential lake/canal"},
       {"id": "cand-structure-28_5028--96_8324", "lat": 28.50335, "lng": -96.83301, "why": "structure photo sweep Dec 9 (DJ picked 32): on land, wooded strip"},
       {"id": "cand-structure-28_3916--96_8366", "lat": 28.39156, "lng": -96.83656, "why": "structure photo sweep Dec 9 (DJ picked 32): open water off a point, no pier visible"},
-      {"id": "cand-grass-28_4094--96_7257", "lat": 28.40919, "lng": -96.72567, "why": "reef and grass photo sweep Dec 9 (DJ approved): on the beach sand at the shoreline below houses and a road"}
+      {"id": "cand-grass-28_4094--96_7257", "lat": 28.40919, "lng": -96.72567, "why": "reef and grass photo sweep Dec 9 (DJ approved): on the beach sand at the shoreline below houses and a road"},
+      {"id": "cand-grass-29_2840--94_9306", "lat": 29.28398, "lng": -94.93064, "why": "seagrass survey older than 2000 (DJ picked Dec 9 19:33 CT): TPWD Survey field GalvST1987, mapped 1987"},
+      {"id": "cand-grass-29_2984--94_9048", "lat": 29.2984, "lng": -94.9048, "why": "seagrass survey older than 2000 (DJ picked Dec 9 19:33 CT): TPWD Survey field GalvST1987, mapped 1987"},
+      {"id": "cand-grass-29_0394--95_1895", "lat": 29.03942, "lng": -95.18949, "why": "seagrass survey older than 2000 (DJ picked Dec 9 19:33 CT): TPWD Survey field XmasST1998, mapped 1998"},
+      {"id": "cand-grass-29_0799--95_1727", "lat": 29.07995, "lng": -95.17266, "why": "seagrass survey older than 2000 (DJ picked Dec 9 19:33 CT): TPWD Survey field XmasST1998, mapped 1998"},
+      {"id": "cand-grass-29_0221--95_2028", "lat": 29.02214, "lng": -95.20282, "why": "seagrass survey older than 2000 (DJ picked Dec 9 19:33 CT): TPWD Survey field XmasST1998, mapped 1998"},
+      {"id": "cand-grass-29_0614--95_1669", "lat": 29.06145, "lng": -95.16693, "why": "seagrass survey older than 2000 (DJ picked Dec 9 19:33 CT): TPWD Survey field XmasST1998, mapped 1998"},
+      {"id": "cand-grass-28_0042--96_9766", "lat": 28.0042, "lng": -96.97663, "why": "seagrass survey older than 2000 (DJ picked Dec 9 19:33 CT): TPWD Survey field AransasCCBEP1994, mapped 1994"},
+      {"id": "cand-grass-28_1807--96_9580", "lat": 28.18065, "lng": -96.958, "why": "seagrass survey older than 2000 (DJ picked Dec 9 19:33 CT): TPWD Survey field AransasCCBEP1994, mapped 1994"},
+      {"id": "cand-grass-28_1850--96_8578", "lat": 28.185, "lng": -96.85782, "why": "seagrass survey older than 2000 (DJ picked Dec 9 19:33 CT): TPWD Survey field AransasCCBEP1994, mapped 1994"}
     ]
   },
   "spotPins": {
