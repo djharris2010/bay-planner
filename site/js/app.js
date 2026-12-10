@@ -15,7 +15,7 @@
   var PLAN_DAYS = 5; // DJ, Dec 7: 5-day plan (Thursday check covers the weekend); days 6-7 dimmed outlook
   var FIRM_FROM = 3; // days 4-5: full plan, tagged "firming up" (wind forecasts get shakier past ~3 days)
   var TOP_N = 10;    // suggestions drawn on the map (DJ, Dec 5: top 10 for the species, day and window)
-  var LS = { fb: 'bayplanner.feedback.v1', log: 'bayplanner.log.v1', boat: 'bayplanner.boat.v2', mine: 'bayplanner.myspots.v1', base: 'bayplanner.base.v3', view: 'bayplanner.view.v1' };
+  var LS = { fb: 'bayplanner.feedback.v1', log: 'bayplanner.log.v1', boat: 'bayplanner.boat.v2', mine: 'bayplanner.myspots.v1', base: 'bayplanner.base.v3', view: 'bayplanner.view.v1', off: 'bayplanner.overlaysoff.v1' };
   var WIN_LABEL = { dawn: '06-09', midday: '10-13', afternoon: '14-17', evening: '17-20', night: '20-06' };
   var WIN_END = { dawn: 9, midday: 13, afternoon: 17, evening: 20, night: 30 }; // night ends 06:00 next morning
 
@@ -32,6 +32,17 @@
   function writeLS(k, v) {
     try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {}
     if ((k === LS.mine || k === LS.fb || k === LS.log) && window.BPSync) window.BPSync.changed();
+  }
+  // Overlays are on at load unless DJ unticked them on this device (DJ, Dec 9 19:58 CT: remember unticks across reloads).
+  var OVL_OFF = readLS(LS.off, []); if (!Array.isArray(OVL_OFF)) OVL_OFF = [];
+  function overlayOn(group, key) {
+    if (OVL_OFF.indexOf(key) < 0) group.addTo(MAP);
+    MAP.on('overlayadd overlayremove', function (ev) { // fired by the layer menu only, so this is always a tap
+      if (ev.layer !== group) return;
+      var i = OVL_OFF.indexOf(key);
+      if (ev.type === 'overlayremove') { if (i < 0) OVL_OFF.push(key); } else if (i >= 0) OVL_OFF.splice(i, 1);
+      writeLS(LS.off, OVL_OFF);
+    });
   }
   function getJSON(url) { return fetch(url, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(url + ': HTTP ' + r.status); return r.json(); }); }
 
@@ -1053,7 +1064,7 @@
         MAP.on('overlayadd overlayremove', function (ev) { if (ev.layer === group) sync(); });
         MAP.on('zoomend', sync);
         ctrl.addOverlay(group, h.name + ' (TPWD ' + yrs + ')');
-        group.addTo(MAP); sync();
+        overlayOn(group, kind); sync();
       });
       addStructures(ctrl);
     }).catch(function () { addStructures(ctrl); /* no habitat index this run: those two layers are simply not offered */ });
@@ -1080,7 +1091,7 @@
     MAP.on('overlayadd overlayremove', function (ev) { if (ev.layer === group) show(); });
     MAP.on('zoomend', show);
     ctrl.addOverlay(group, 'Channel edges, jetties, piers (at spots)');
-    group.addTo(MAP); show();
+    overlayOn(group, 'struct'); show();
     addHazards(ctrl);
   }
   /* Charted hazards and spoil areas (DJ, Dec 9): wrecks, obstructions and piles, and the spoil /
@@ -1124,7 +1135,7 @@
         MAP.on('overlayadd overlayremove', function (ev) { if (ev.layer === group) sync(); });
         MAP.on('zoomend', sync);
         ctrl.addOverlay(group, d.name + ' (NOAA chart, read ' + when + ')');
-        group.addTo(MAP); sync();
+        overlayOn(group, which); sync();
       });
     }).catch(function () { /* no hazard file this run: the two layers are simply not offered */ });
   }

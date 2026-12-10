@@ -88,8 +88,27 @@ try {
     await tick(false); await settle(500);
     const s1 = await st(); if (kinds.some((k) => s1[k].drawn !== 0 || s1[k].on)) fails.push('overlays stayed after unticking: ' + JSON.stringify(s1));
     await shot('ovl-all-off-z15');
+    // Unticks are remembered on this device (DJ, Dec 9 19:58 CT): a second load of the page comes up with the same
+    // overlays off, nothing drawn for them and no overlay file fetched; ticking again clears the memory.
+    {
+      const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('bayplanner.overlaysoff.v1') || '[]'));
+      const q = await ctx.newPage(), got = [];
+      q.on('request', (r) => { if (/habitat-(reef|grass)\.json|hazards\.json/.test(r.url())) got.push(r.url().split('/').pop()); });
+      await q.goto(url, { waitUntil: 'domcontentloaded' }); await q.waitForFunction(() => window.__bpT && window.__bpT.pins && window.__bpHaz && window.__bpStruct, null, { timeout: 30000 }).catch(() => {});
+      await q.evaluate(() => { window.__bpMap.setView([29.277, -94.973], 15, { animate: false }); }); await q.waitForTimeout(2500);
+      const s2 = await q.evaluate(() => { const o = {}, m = window.__bpMap, h = window.__bpHabitat || {}, z = window.__bpHaz || {}, s = window.__bpStruct;
+        for (const k of Object.keys(h)) o[k] = { on: m.hasLayer(h[k].group), drawn: h[k].drawn }; if (s) o.struct = { on: m.hasLayer(s.group), drawn: s.drawn };
+        for (const k of Object.keys(z)) o[k] = { on: m.hasLayer(z[k].group), drawn: z[k].drawn };
+        o.ticked = [...document.querySelectorAll('.leaflet-control-layers-overlays input')].filter((i) => i.checked).length; return o; });
+      await q.close();
+      out.overlays.remembered = { saved, secondLoad: s2, fetched: got };
+      if (kinds.some((k) => !saved.includes(k))) fails.push('unticks not saved: ' + JSON.stringify(saved));
+      if (kinds.some((k) => !s2[k] || s2[k].on || s2[k].drawn !== 0)) fails.push('unticked overlays came back on the second load: ' + JSON.stringify(s2));
+      if (got.length) fails.push('second load fetched overlay files while all were unticked: ' + got.join(', '));
+    }
     await tick(true); await settle(1500);
     check('reticked', await st(), 15);
+    { const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('bayplanner.overlaysoff.v1') || '[]')); out.overlays.remembered.afterRetick = saved; if (saved.length) fails.push('ticking the overlays back on left unticks saved: ' + JSON.stringify(saved)); }
   }
   // One-tap bottom depth button (DJ, Dec 9): sits above the location button, off at load, turns the shaded depth
   // layer on and off, and the layer-menu tick follows it.
