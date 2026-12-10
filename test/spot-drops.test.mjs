@@ -17,10 +17,10 @@ test('spotDrops: drops by id, and a nudged pin of the same kind within nearFt', 
   assert.deepEqual(doc.candidates.map((c) => c.id), ['cand-drain-29_0191--95_2192', 'cand-narrows-29_0300--95_2192']);
 });
 
-test('spotDrops: config list (15 narrows, 34 drains and channel edges, then 45 from the coast sweep, then 5 PR 93 adds, then 1 re-placed pin, then 32 structure pins, then 1 grass pin), each unique with a reason', () => {
+test('spotDrops: config list (15 narrows, 34 drains and channel edges, then 45 from the coast sweep, then 5 PR 93 adds, then 1 re-placed pin, then 32 structure pins, then 1 grass pin, then 9 grass pins from pre-2000 seagrass surveys), each unique with a reason', () => {
   const s = cfg.spotDrops.spots;
-  assert.equal(s.length, 133);
-  assert.equal(new Set(s.map((x) => x.id)).size, 133);
+  assert.equal(s.length, 142);
+  assert.equal(new Set(s.map((x) => x.id)).size, 142);
   for (const x of s) { assert.match(x.id, /^cand-(narrows|drain|channel|pass|structure|grass)-/); assert.ok(x.why && isFinite(x.lat) && isFinite(x.lng)); }
   assert.deepEqual(s.filter((x) => /^cand-pass-/.test(x.id)).map((x) => x.id), ['cand-pass-28_7290--95_6929'], 'only Brown Cedar Cut (sanded shut)');
   assert.equal(s.filter((x) => /^cand-narrows-/.test(x.id)).length, 18);
