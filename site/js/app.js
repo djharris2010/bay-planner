@@ -15,7 +15,7 @@
   var PLAN_DAYS = 5; // DJ, Dec 7: 5-day plan (Thursday check covers the weekend); days 6-7 dimmed outlook
   var FIRM_FROM = 3; // days 4-5: full plan, tagged "firming up" (wind forecasts get shakier past ~3 days)
   var TOP_N = 10;    // suggestions drawn on the map (DJ, Dec 5: top 10 for the species, day and window)
-  var LS = { fb: 'bayplanner.feedback.v1', log: 'bayplanner.log.v1', boat: 'bayplanner.boat.v2', mine: 'bayplanner.myspots.v1', base: 'bayplanner.base.v3', view: 'bayplanner.view.v1', off: 'bayplanner.overlaysoff.v1' };
+  var LS = { fb: 'bayplanner.feedback.v1', log: 'bayplanner.log.v1', boat: 'bayplanner.boat.v2', mine: 'bayplanner.myspots.v1', base: 'bayplanner.base.v3', view: 'bayplanner.view.v1', off: 'bayplanner.overlaysoff.v1', pending: 'bayplanner.pending.v1' };
   var WIN_LABEL = { dawn: '06-09', midday: '10-13', afternoon: '14-17', evening: '17-20', night: '20-06' };
   var WIN_END = { dawn: 9, midday: 13, afternoon: 17, evening: 20, night: 30 }; // night ends 06:00 next morning
 
@@ -130,6 +130,7 @@
     var who = st.email ? esc(st.email) : 'your account';
     var hb = $('acctbtn'); hb.classList.toggle('on', on);
     hb.textContent = on ? (st.email ? st.email.split('@')[0] : 'Signed in') + ' \u2713' : 'Sign in';
+    if (on) applyPending(); else markWaiting();
     $('acctmsg').innerHTML = st.state === 'signedout' ? (st.error ? esc(st.error) : '')
       : st.state === 'syncing' ? 'Signed in as ' + who + '. Syncing...'
       : st.state === 'synced' ? 'Signed in as ' + who + '. Synced ' + esc(hhmm(st.at)) + (st.pushed ? ' (' + st.pushed + ' sent)' : '') + '.'
@@ -184,11 +185,54 @@
   }
 
   function verdictOf(id) { var f = feedback[id]; if (!f) return null; for (var i = f.length - 1; i >= 0; i--) if (f[i].verdict) return f[i].verdict; return null; }
+  /* ---------- Saves need a sign-in (DJ, Dec 9 20:07 CT: "Force a sign-in", option 2) ----------
+   * The map and scores stay open. A new spot, thumb or catch made while signed out is not written to this browser's
+   * saved lists: it is held (LS.pending), the sign-in sheet opens, and the held saves are written and synced the moment
+   * a session exists (same page with Google, or the page load the email link opens). With no account store configured
+   * (config.supabase.url null) nothing is gated. */
+  var PENDING = readLS(LS.pending, []); if (!Array.isArray(PENDING)) PENDING = [];
+  function signedIn() { var S = window.BPSync; if (!S || !S.enabled()) return true; var st = S.status().state; return st !== 'signedout' && st !== 'off'; }
+  function hold(item) { PENDING.push(item); writeLS(LS.pending, PENDING); markWaiting(); return item; }
+  function markWaiting() { var hb = $('acctbtn'); if (hb && !signedIn()) hb.textContent = PENDING.length ? 'Sign in (' + PENDING.length + ' waiting)' : 'Sign in'; }
+  function applyPending() {
+    if (!PENDING.length || !signedIn()) return;
+    var list = PENDING; PENDING = []; writeLS(LS.pending, PENDING);
+    list.forEach(function (p) {
+      if (p.kind === 'spot' && p.spot) mine = mine.filter(function (x) { return x.id !== p.spot.id; }).concat([p.spot]);
+      else if (p.kind === 'catch' && p.entry) log.push(p.entry);
+      else if (p.kind === 'thumb' && p.entry) { (feedback[p.id] = feedback[p.id] || []).push(p.entry); if (p.logRow) log.push(p.logRow); }
+    });
+    writeLS(LS.mine, mine); writeLS(LS.fb, feedback); writeLS(LS.log, log);
+    try { if (DATA) { loadSpots(); render(); } } catch (e) {}
+  }
+  function askSignIn(what) {
+    var S = window.BPSync, box = document.createElement('div'); box.className = 'signask';
+    var n = PENDING.length;
+    box.innerHTML = '<p>Your ' + esc(what) + ' is held on this phone and saves to your account the moment you sign in.' + (n > 1 ? ' ' + n + ' saves are waiting.' : '') + '</p>' +
+      '<form class="row"><input type="email" autocomplete="email" placeholder="you@example.com" aria-label="Email for a sign-in link" required>' +
+      '<button class="act" type="submit">Email me a sign-in link</button></form>' +
+      '<p class="notice" data-askmsg></p><div class="row"><a class="act alt-act" data-askgoogle href="#" hidden>Sign in with Google</a>' +
+      '<button class="act alt-act" type="button" data-asklater>Not now</button><button class="act alt-act" type="button" data-askdrop>Discard</button></div>';
+    var pop = sheetOpen('Sign in to save', null, box);
+    var g = $('acctgoogle'); if (g && g.dataset.on === '1') { var a = box.querySelector('[data-askgoogle]'); a.href = S.googleUrl(); a.hidden = false; }
+    box.querySelector('form').addEventListener('submit', function (e) {
+      e.preventDefault(); var em = box.querySelector('input').value.trim(), msg = box.querySelector('[data-askmsg]'); if (!em) return;
+      msg.textContent = 'Sending...';
+      S.sendLink(em).then(function () { msg.textContent = 'Check ' + em + ' for a sign-in link. Open it on this device.'; })
+        .catch(function (er) { msg.textContent = 'Could not send the link: ' + er.message; });
+    });
+    box.querySelector('[data-asklater]').addEventListener('click', function () { pop.close(); });
+    box.querySelector('[data-askdrop]').addEventListener('click', function () { PENDING = []; writeLS(LS.pending, PENDING); markWaiting(); pop.close(); });
+    setTimeout(function () { var i = box.querySelector('input'); if (i) i.focus(); }, 50);
+  }
   function addFeedback(id, entry) {
     entry.at = new Date().toISOString(); entry.species = cfg.species; entry.day = DATA.startDate ? dayDate(state.day).date : null; entry.window = state.win;
-    (feedback[id] = feedback[id] || []).push(entry); writeLS(LS.fb, feedback);
     var s = SPOTS.filter(function (x) { return x.id === id; })[0];
-    if (s && entry.result != null) { log.push({ spotId: id, spotType: s.type, species: cfg.species === 'both' ? null : cfg.species, result: entry.result, at: entry.at }); writeLS(LS.log, log); }
+    var row = s && entry.result != null ? { spotId: id, spotType: s.type, species: cfg.species === 'both' ? null : cfg.species, result: entry.result, at: entry.at } : null;
+    if (!signedIn()) { hold({ kind: 'thumb', id: id, entry: entry, logRow: row }); askSignIn(entry.verdict ? 'thumbs ' + entry.verdict : 'result'); return false; }
+    (feedback[id] = feedback[id] || []).push(entry); writeLS(LS.fb, feedback);
+    if (row) { log.push(row); writeLS(LS.log, log); }
+    return true;
   }
 
   // Local UTC offset (hours) on the forecast start date, e.g. -6 for CST.
@@ -1614,10 +1658,13 @@
       var e = catchEntry(target, { species: (form.querySelector('[name="species"]:checked') || {}).value || def, when: f.when.value, count: f.count.value, kept: f.kept.value, biggestIn: f.biggestIn.value, lure: f.lure.value, notes: f.notes.value,
         hoursFished: f.hoursFished.value, stopped: f.stopped.checked, sideFished: (form.querySelector('[name="side"]:checked') || {}).value || null });
       if (target.bare) e.pin = true;
-      log.push(e); writeLS(LS.log, log); pop.close(); render();
-      if (target.bare && f.savePin.checked) openPinForm({ lat: lat, lng: lng }, function (s) {
-        e.spotId = s.id; e.spotName = s.name; e.spotType = s.type; delete e.pin; writeLS(LS.log, log); render();
+      var held = !signedIn(), alsoPin = target.bare && f.savePin.checked;
+      if (held) hold({ kind: 'catch', entry: e }); else { log.push(e); writeLS(LS.log, log); }
+      pop.close(); render();
+      if (alsoPin) openPinForm({ lat: lat, lng: lng }, function (s) {
+        e.spotId = s.id; e.spotName = s.name; e.spotType = s.type; delete e.pin; if (held) writeLS(LS.pending, PENDING); else writeLS(LS.log, log); render();
       });
+      else if (held) askSignIn('catch');
     });
   }
   function openPinForm(spot, onSaved) {
@@ -1651,6 +1698,7 @@
         species: [f.primary.value].concat(Array.prototype.filter.call(form.querySelectorAll('[name="also"]:checked'), function (x) { return x.value !== f.primary.value; }).map(function (x) { return x.value; }))
       };
       if (s.depthDeepFt < s.depthShallowFt) { var t = s.depthDeepFt; s.depthDeepFt = s.depthShallowFt; s.depthShallowFt = t; }
+      if (!signedIn()) { hold({ kind: 'spot', spot: s }); pop.close(); if (onSaved) onSaved(s); askSignIn('spot'); return; }
       mine = mine.filter(function (x) { return x.id !== s.id; }).concat([s]);
       writeLS(LS.mine, mine); pop.close();
       loadSpots(); state.spot = s.id; if (onSaved) onSaved(s); render();
@@ -1671,8 +1719,8 @@
       var fb = e.target.closest('[data-fb],[data-fbr]');
       if (fb) {
         var id = fb.closest('[data-fbfor]').dataset.fbfor;
-        if (fb.dataset.fb) addFeedback(id, { verdict: fb.dataset.fb, result: null });
-        else addFeedback(id, { verdict: null, result: +fb.dataset.fbr });
+        var saved = fb.dataset.fb ? addFeedback(id, { verdict: fb.dataset.fb, result: null }) : addFeedback(id, { verdict: null, result: +fb.dataset.fbr });
+        if (!saved) return;
         if (fb.dataset.fb === 'down') { loadSpots(); state.spot = null; }
         render(); return;
       }
@@ -1744,6 +1792,7 @@
       file.text().then(function (t) {
         var j = JSON.parse(t), add = (j.spots || []).filter(hasLL);
         var ids = {}; add.forEach(function (s) { ids[s.id] = true; });
+        if (!signedIn()) { add.forEach(function (sp) { hold({ kind: 'spot', spot: sp }); }); if (add.length) askSignIn('import'); return; }
         mine = mine.filter(function (s) { return !ids[s.id]; }).concat(add); writeLS(LS.mine, mine);
         if (j.feedback) { Object.keys(j.feedback).forEach(function (k) { feedback[k] = j.feedback[k]; }); writeLS(LS.fb, feedback); }
         loadSpots(); render();

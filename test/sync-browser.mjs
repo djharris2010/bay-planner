@@ -79,10 +79,34 @@ check(await A0.p.$eval('#acctgoogle', (e) => e.href.includes('/auth/v1/authorize
     await A0.p.click('#tside'); await A0.p.waitForSelector('.pinsheet .catchform');
     await A0.p.fill('.pinsheet [name="when"]', local); await A0.p.dispatchEvent('.pinsheet [name="when"]', 'change');
     await A0.p.click('.pinsheet button[type="submit"]');
-    const e = (await ls(A0.p, 'bayplanner.log.v1')).slice(-1)[0] || {};
+    // Signed out, the catch is held until sign-in (DJ, Dec 9: saves need a sign-in), not written to the catch log.
+    const e = (((await ls(A0.p, 'bayplanner.pending.v1')) || []).slice(-1)[0] || {}).entry || {};
+    check(!((await ls(A0.p, 'bayplanner.log.v1')) || []).length, 'signed out: catch not written to the log before sign-in');
+    check(!!(await A0.p.$('.pinsheet .signask')), 'signed out: catch save opens the sign-in sheet');
+    await A0.p.click('.pinsheet [data-asklater]');
     console.error('side match:', JSON.stringify(want), e.sideRule, e.sideSuggested);
     check(e.sideRule === want.sideRule && e.sideSuggested === want.sideSuggested && e.sideBackup === want.sideBackup, 'catch side matches the glow: ' + JSON.stringify({ want, got: { sideRule: e.sideRule, sideSuggested: e.sideSuggested, sideBackup: e.sideBackup } }));
   }
+}
+// 1c. Saves need a sign-in (DJ, Dec 9 20:07 CT): a thumb made signed out is held, the sign-in sheet opens, the header
+// counts it, and nothing reaches this browser's saved lists or the server. Signing in on this browser writes and syncs it.
+{
+  await A0.p.evaluate(() => { const w = document.createElement('div'); w.dataset.fbfor = 'cand-held'; w.innerHTML = '<button id="tthumb" data-fb="down">x</button>'; document.body.appendChild(w); });
+  await A0.p.click('#tthumb');
+  const pend = (await ls(A0.p, 'bayplanner.pending.v1')) || [];
+  check(pend.some((x) => x.kind === 'thumb' && x.id === 'cand-held' && x.entry.verdict === 'down'), 'signed out: thumb held ' + JSON.stringify(pend));
+  check(!!(await A0.p.$('.pinsheet .signask')), 'signed out: thumb opens the sign-in sheet');
+  check(/waiting/.test(await A0.p.textContent('#acctbtn')), 'header counts held saves: ' + (await A0.p.textContent('#acctbtn')));
+  check(!(await ls(A0.p, 'bayplanner.feedback.v1')), 'signed out: thumb not written to saved thumbs');
+  check(!db.feedback.some((r) => r.spot_id === 'cand-held'), 'signed out: nothing sent');
+  await A0.p.click('.pinsheet [data-asklater]');
+  check(!(await A0.p.$('.pinsheet')), 'Not now closes the sheet');
+  await A0.p.goto('about:blank'); // a hash-only change would not reload the page
+  await A0.p.goto(`http://localhost:${SP}/#access_token=${tok('u3')}&refresh_token=r3&expires_in=3600&token_type=bearer`, { waitUntil: 'load' });
+  await wait(A0.p); await A0.p.waitForTimeout(2500); await wait(A0.p);
+  check(!((await ls(A0.p, 'bayplanner.pending.v1')) || []).length, 'after sign-in: nothing left held');
+  check(((await ls(A0.p, 'bayplanner.feedback.v1')) || {})['cand-held'], 'after sign-in: thumb written to saved thumbs');
+  check(db.feedback.some((r) => r.user_id === 'u3' && r.spot_id === 'cand-held'), 'after sign-in: held thumb synced to the account');
 }
 await A0.ctx.close();
 
