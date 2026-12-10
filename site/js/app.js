@@ -1061,17 +1061,17 @@
     ctrl.addOverlay(group, 'Channel edges, jetties, piers (at spots)');
     addHazards(ctrl);
   }
-  /* Charted hazards and spoil areas (DJ, Dec 9): wrecks, obstructions, piles and submarine pipelines, and the spoil /
+  /* Charted hazards and spoil areas (DJ, Dec 9): wrecks, obstructions and piles, and the spoil /
    * dumping grounds, as drawn on the current NOAA charts (collector/hazards.mjs). DISPLAY ONLY, off by default, from
    * zoom HAZ_ZOOM in, one neutral color off the score scale, no taps. Loaded only when a layer is first ticked. */
-  var HAZ_ZOOM = 12, HAZ_COLOR = '#dcbcff';
+  var HAZ_ZOOM = 13, HAZ_COLOR = '#dcbcff';
   function addHazards(ctrl) {
     getJSON('data/hazards-index.json').then(function (idx) {
       if (!idx || !idx.counts) return;
       var c = idx.counts, data = null, loading = false, t0 = 0;
       var when = new Date(idx.generated).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Chicago' });
       Array.prototype.forEach.call(document.querySelectorAll('[data-hazwhen]'), function (el) { el.textContent = ' (read ' + when + ')'; });
-      var defs = { haz: { name: 'Charted hazards', n: (c.wreck || 0) + (c.obstruction || 0) + (c.pile || 0) + (c.pipeline || 0) }, spoil: { name: 'Spoil areas', n: c.spoil || 0 } };
+      var defs = { haz: { name: 'Charted hazards', n: (c.wreck || 0) + (c.obstruction || 0) + (c.pile || 0) }, spoil: { name: 'Spoil areas', n: c.spoil || 0 } };
       window.__bpHaz = {};
       Object.keys(defs).forEach(function (which) {
         var d = defs[which]; if (!d.n) return;
@@ -1088,7 +1088,7 @@
           });
           data.paths.forEach(function (p) {
             var k = K[p[0]]; if ((k === 'spoil') !== (which === 'spoil')) return;
-            p[1].forEach(function (r) { var pts = unflat(r); if (k === 'spoil') pts.push(pts[0]); line(pts, k === 'spoil' ? { weight: 1.3, dashArray: '2 5' } : { weight: 1.4, dashArray: '1 4' }); }); n++;
+            p[1].forEach(function (r) { var pts = unflat(r); pts.push(pts[0]); line(pts, { weight: 1.3, dashArray: '2 5' }); }); n++;
           });
           st.n = n; return fg;
         }

@@ -1,7 +1,7 @@
 // Charted hazards and spoil areas for two map layers (DJ, Dec 9). Display only: nothing here feeds the spot finder or
 // the score. Source: NOAA ENC Direct (the current electronic navigational charts), the same service the finder reads
-// for dredged channels and seabed notes. Kinds: wrecks, obstructions, piles (points), submarine pipelines (lines) and
-// charted spoil / dumping ground areas (outlines). Writes site/data/hazards.json, read only when a layer is ticked,
+// for dredged channels and seabed notes. Kinds: wrecks, obstructions, piles (points) and charted spoil /
+// dumping ground areas (outlines). Writes site/data/hazards.json, read only when a layer is ticked,
 // plus a small entry in site/data/hazards-index.json the page reads at load. The file is written only when every
 // chart scale answered for every region: a half-fetched chart would look like "no hazard here".
 import { writeFile, appendFile } from 'node:fs/promises';
@@ -14,18 +14,20 @@ const ENC = 'https://encdirect.noaa.gov/arcgis/rest/services/encdirect';
 // Most detailed chart scale first: a feature already taken from a finer chart is not drawn again from a coarser one.
 const SCALES = ['enc_harbour', 'enc_approach', 'enc_coastal'];
 const OFFSET_DEG = 0.00008, r5 = (v) => Math.round(v * 1e5) / 1e5;
-export const KINDS = ['wreck', 'obstruction', 'pile', 'pipeline', 'spoil'];
+export const KINDS = ['wreck', 'obstruction', 'pile', 'spoil'];
 
 // Which kind an ENC Direct layer feeds, from its name ("Harbor.Wreck_point"), and its shape; null = not a hazard layer.
 export function layerKind(name) {
   const m = /\.([A-Za-z_]+)_(point|line|area)$/.exec(name || ''); if (!m) return null;
   const n = m[1].toLowerCase(), shape = m[2];
-  const kind = /wreck/.test(n) ? 'wreck' : /obstruction/.test(n) ? 'obstruction' : /^pile|piling/.test(n) ? 'pile' : /pipeline/.test(n) ? 'pipeline' : /spoil|dumping/.test(n) ? 'spoil' : null;
+  const kind = n === 'wreck' ? 'wreck' : n === 'obstruction' ? 'obstruction' : n === 'pile' ? 'pile' : n === 'dumping_ground' || n === 'spoil_ground' ? 'spoil' : /^pipeline/.test(n) ? 'pipeline' : null;
   if (!kind) return null;
   // Points for the three point kinds, lines for pipelines, outlines for spoil. Other shapes of the same object
   // (an obstruction drawn as an area, a pipeline area) are listed in the log but not drawn.
-  const want = kind === 'pipeline' ? 'line' : kind === 'spoil' ? 'area' : 'point';
-  return { kind, shape, drawn: shape === want };
+  // Pipelines are never drawn (DJ's second read, Dec 9): overhead ones are not in the water, submarine ones are buried
+  // and only charted at approach scale, so coverage would be uneven. They stay in the log.
+  const want = kind === 'spoil' ? 'area' : 'point';
+  return { kind, shape, drawn: kind !== 'pipeline' && shape === want };
 }
 
 // A coarser chart repeats objects a finer chart already has, a little off. near() asks whether a FINER chart already
@@ -98,7 +100,7 @@ function codes(features) {
 async function main() {
   const cfg = JSON.parse(readFileSync(resolve(ROOT, 'site/config.json'), 'utf8'));
   const boxes = (cfg.regions && cfg.regions.length ? cfg.regions.map((r) => r.bounds) : [cfg.region.bounds]);
-  const dd = dedupe(), points = [], paths = [], counts = Object.fromEntries(KINDS.map((k) => [k, 0])), copies = Object.fromEntries(KINDS.map((k) => [k, 0])), bad = [], ids = new Set();
+  const dd = dedupe(), points = [], paths = [], counts = Object.fromEntries(KINDS.map((k) => [k, 0])), copies = Object.fromEntries(KINDS.map((k) => [k, 0])), bad = [], ids = new Set(), harbourWrecks = [];
   for (let si = 0; si < SCALES.length; si++) {
     const svc = SCALES[si];
     let layers = [];
@@ -115,6 +117,13 @@ async function main() {
         const c = codes(feats);
         if (!L.k.drawn) { console.log(`  hazards ${L.name}: ${feats.length} features, not drawn${c ? '; ' + c : ''}`); continue; }
         const it = toItems(feats, L.k.kind, L.k.shape, dd);
+        if (L.k.kind === 'wreck' && si === 0) it.pts.forEach((p) => harbourWrecks.push(p));
+        if (L.k.kind === 'wreck' && si > 0 && harbourWrecks.length) {
+          // How far each kept coarser-chart wreck sits from the nearest harbour-chart wreck (to judge possible doubles).
+          const ft = (a, b) => Math.hypot((a[1] - b[1]) * 364000, (a[2] - b[2]) * 364000 * Math.cos((a[1] * Math.PI) / 180));
+          const d = it.pts.map((p) => Math.min(...harbourWrecks.map((h) => ft(p, h)))), under = (x) => d.filter((v) => v <= x).length;
+          console.log(`  hazards ${L.name}: kept wrecks by distance to the nearest harbour-chart wreck: under 1000 ft ${under(1000)}, under 2000 ft ${under(2000)}, under 1 mi ${under(5280)}, of ${d.length}`);
+        }
         points.push(...it.pts); paths.push(...it.paths); counts[L.k.kind] += it.pts.length + it.paths.length;
         copies[L.k.kind] += it.copies;
         console.log(`  hazards ${L.name}: ${feats.length} features, ${it.pts.length + it.paths.length} kept, ${it.copies} dropped as copies of a finer chart${pageable ? '' : ' (layer does not page)'}${c ? '; ' + c : ''}`);

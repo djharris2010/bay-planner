@@ -82,8 +82,8 @@ try {
       const h3 = await hab(); if (kinds.some((k) => h3[k].drawn !== 0 || h3[k].on)) fails.push('habitat outlines stayed after unticking');
     }
   }
-  // Charted hazards and spoil areas: off and not loaded at page load; ticked they draw from zoom 12 in, nothing at 11;
-  // unticking clears them. Frames on imagery at zoom 12 and 14, alone and with every overlay on (readability).
+  // Charted hazards and spoil areas: off and not loaded at page load; ticked they draw from zoom 13 in, nothing at 12;
+  // unticking clears them. Frames on imagery at zoom 13 and 14, alone and with every overlay on (readability).
   {
     const haz = () => p.evaluate(() => { const h = window.__bpHaz || {}, o = {}; for (const k of Object.keys(h)) o[k] = { loaded: h[k].loaded, drawn: h[k].drawn, n: h[k].n, kb: h[k].kb, ms: h[k].ms == null ? null : h[k].ms, on: window.__bpMap.hasLayer(h[k].group) }; return o; });
     const tick = (re, on) => p.evaluate(([re, on]) => { document.querySelectorAll('.leaflet-control-layers-overlays label').forEach((l) => { if (new RegExp(re).test(l.textContent)) { const i = l.querySelector('input'); if (i.checked !== on) i.click(); } }); }, [re, on]);
@@ -96,14 +96,14 @@ try {
       if (kinds.some((k) => z0[k].loaded || z0[k].on)) fails.push('a hazard layer is on or loaded at page load');
       await p.evaluate(() => { document.querySelector('.leaflet-control-layers').classList.add('leaflet-control-layers-expanded'); }); await settle(300); await shot('haz-menu-off');
       await tick(HZ, true); await p.evaluate(() => { document.querySelector('.leaflet-control-layers').classList.remove('leaflet-control-layers-expanded'); });
-      await view('haz-galveston-z12', [29.45, -94.85], 12); await view('haz-galveston-z14', [29.50, -94.72], 14);
-      await view('haz-westbay-z12', [29.20, -95.03], 12); await view('haz-westbay-z14', [29.277, -94.973], 14);
+      await view('haz-galveston-z13', [29.45, -94.85], 13); await view('haz-galveston-z14', [29.50, -94.72], 14);
+      await view('haz-westbay-z13', [29.20, -95.03], 13); await view('haz-westbay-z14', [29.277, -94.973], 14);
       const z1 = out.hazards.ticked = await haz();
       if (kinds.some((k) => !z1[k].loaded || !z1[k].drawn || z1[k].drawn !== z1[k].n)) fails.push('hazard layers ticked but not loaded and drawn: ' + JSON.stringify(z1));
       await tick(ALL, true); await view('haz-all-layers-westbay-z13', [29.277, -94.973], 13); await view('haz-all-layers-galveston-z13', [29.50, -94.72], 13); await tick(ALL, false);
-      await p.evaluate(() => { window.__bpMap.setZoom(11, { animate: false }); }); await settle(1200);
-      const z2 = await haz(); if (kinds.some((k) => z2[k].drawn !== 0)) fails.push('hazards still drawn at zoom 11');
-      await p.evaluate(() => { window.__bpMap.setZoom(12, { animate: false }); }); await settle(800); await tick(HZ, false); await settle(400);
+      await p.evaluate(() => { window.__bpMap.setZoom(12, { animate: false }); }); await settle(1200);
+      const z2 = await haz(); if (kinds.some((k) => z2[k].drawn !== 0)) fails.push('hazards still drawn at zoom 12');
+      await p.evaluate(() => { window.__bpMap.setZoom(13, { animate: false }); }); await settle(800); await tick(HZ, false); await settle(400);
       const z3 = await haz(); if (kinds.some((k) => z3[k].drawn !== 0 || z3[k].on)) fails.push('hazards stayed after unticking');
     }
   }

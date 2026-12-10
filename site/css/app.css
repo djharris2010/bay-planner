@@ -344,7 +344,6 @@ details.afd li { margin-bottom: 4px; }
 .lg-haz { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #dcbcff; border: 1.5px solid #0b171c; vertical-align: middle; margin: 0 3px 0 0; }
 .lg-obs { background: rgba(11,23,28,.55); border: 2px solid #dcbcff; }
 .lg-pile { width: 6px; height: 6px; border-width: 1px; }
-.lg-pipe { display: inline-block; width: 24px; height: 0; border-top: 2px dotted #dcbcff; vertical-align: middle; margin: 0 3px 0 0; }
 .lg-spoil { display: inline-block; width: 24px; height: 12px; border: 1.5px dotted #dcbcff; border-radius: 2px; vertical-align: middle; margin: 0 3px 0 0; }
 .lg-ramp { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; background: #fff; color: #0f2a33; font-size: 10px; }
 .lg-noaa { width: 12px; height: 12px; border-radius: 50%; background: #0e7c86; border: 2px solid #fff; }

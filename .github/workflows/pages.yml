@@ -239,8 +239,8 @@ jobs:
           path: |
             site/data/hazards.json
             site/data/hazards-index.json
-          key: hazards-v1-${{ steps.habwk.outputs.wk }}
-          restore-keys: hazards-v1-
+          key: hazards-v2-${{ steps.habwk.outputs.wk }}
+          restore-keys: hazards-v2-
       - name: Charted hazards and spoil areas (NOAA ENC, display only)
         id: hazards
         if: steps.hazcache.outputs.cache-hit != 'true'
@@ -253,7 +253,7 @@ jobs:
           path: |
             site/data/hazards.json
             site/data/hazards-index.json
-          key: hazards-v1-${{ steps.habwk.outputs.wk }}
+          key: hazards-v2-${{ steps.habwk.outputs.wk }}
       - name: Latest satellite pass (Sentinel-2, display only)
         run: node collector/satellite.mjs
       - name: Finder feedback from the account database (skipped without the secrets)

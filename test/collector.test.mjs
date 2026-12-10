@@ -415,7 +415,8 @@ test('OSM repo backup: packs saved answers gzipped, skips unchanged and truncate
 test('hazard layers: ENC layer names map to kinds, a coarser chart never repeats a finer one, same-chart neighbours stay', async () => {
   const { layerKind, dedupe, toItems, KINDS } = await import('../collector/hazards.mjs');
   assert.deepEqual(layerKind('Harbor.Wreck_point'), { kind: 'wreck', shape: 'point', drawn: true });
-  assert.deepEqual(layerKind('Approach.Pipeline_Submarine_On_Land_line'), { kind: 'pipeline', shape: 'line', drawn: true });
+  assert.equal(layerKind('Approach.Pipeline_Submarine_on_land_line').drawn, false, 'pipelines are listed, never drawn');
+  assert.equal(layerKind('Harbor.Pipeline_Overhead_line').drawn, false);
   assert.deepEqual(layerKind('Harbor.Dumping_Ground_area'), { kind: 'spoil', shape: 'area', drawn: true });
   assert.equal(layerKind('Harbor.Obstruction_area').drawn, false, 'listed in the log, not drawn');
   assert.equal(layerKind('Harbor.Depth_Area_area'), null);
@@ -426,9 +427,9 @@ test('hazard layers: ENC layer names map to kinds, a coarser chart never repeats
   assert.equal(toItems(two, 'pile', 'point', dd).copies, 2);
   assert.equal(toItems([{ geometry: { x: -95.003, y: 29 } }], 'pile', 'point', dd).pts.length, 1, 'a pile 950 ft from the finer chart\'s is its own object, not a copy');
   assert.equal(toItems(two, 'wreck', 'point', dd).pts.length, 2, 'another kind at the same place is kept');
-  const line = [{ geometry: { paths: [[[-95.1, 29.1], [-95.11, 29.11], [-95.12, 29.12]]] } }];
-  const first = toItems(line, 'pipeline', 'line', dd);
-  assert.deepEqual(first.paths[0], [KINDS.indexOf('pipeline'), [[29.1, -95.1, 29.11, -95.11, 29.12, -95.12]]]);
+  const ring = [{ geometry: { rings: [[[-95.1, 29.1], [-95.11, 29.1], [-95.11, 29.11], [-95.1, 29.1]]] } }];
+  const first = toItems(ring, 'spoil', 'area', dd);
+  assert.deepEqual(first.paths[0], [KINDS.indexOf('spoil'), [[29.1, -95.1, 29.1, -95.11, 29.11, -95.11, 29.1, -95.1]]]);
   dd.commit();
-  assert.equal(toItems(line, 'pipeline', 'line', dd).paths.length, 0);
+  assert.equal(toItems(ring, 'spoil', 'area', dd).paths.length, 0);
 });
