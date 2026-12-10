@@ -642,6 +642,7 @@ async function main() {
   const zoneName = Object.fromEntries(allAreas(cfg).map((a) => [a.id, a.name]));
 
   let out = [];
+  const grassIds = {}; // grass edge ids by source survey, for the log (data age)
   for (const c of kept) {
     let depth = enc.length ? await depthAt(enc, c.lat, c.lng) : null;
     // A point on a drying (0-0) chart band is on the mud, not in the water: try the next most open edge points.
@@ -689,6 +690,7 @@ async function main() {
     }
     const main = stations[0];
     const id = `cand-${c.kind}-${c.lat.toFixed(4)}-${c.lng.toFixed(4)}`.replace(/\./g, '_');
+    if (!reef) (grassIds[c.ring.survey || 'no survey value'] = grassIds[c.ring.survey || 'no survey value'] || []).push(`${id} (${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}, ${c.area})`);
     out.push({
       id, name: `${reef ? 'Reef edge' : 'Grass edge'}, ${placeName(c.lat, c.lng, ramps, zoneName[c.area])}`,
       lat: main.lat, lng: main.lng,
@@ -754,6 +756,7 @@ async function main() {
   if (WATER && !WATER.bays) problems.push('Open-bay test ran without the bay-sized water list (shoreline cached before Dec 8 or water fetch failed): mapped-water rule off this run');
   else if (WATER) console.log(`open-bay test: ${WATER.bays.length} bay-sized water areas in the mapped-water rule`);
   out = finalBayCheck(out, shore, problems);
+  console.log('grass edge ids per survey (before the water and depth filters): ' + (Object.keys(grassIds).sort().map((k) => `${k}: ${grassIds[k].join('; ')}`).join(' | ') || 'none'));
   if (demStats) console.log(`depth: ${demStats.points} points; BlueTopo ${demStats.bluetopo} (${demStats.measured} measured, ${demStats.interpolated} interpolated), CUDEM ${demStats.dem}; inside the charted band (+-1 ft) at ${demStats.agree} of ${demStats.compared} compared`);
 
   const doc = {

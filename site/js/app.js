@@ -989,6 +989,20 @@
     var shaded = L.layerGroup([wms('bluetopo:bathymetry', 0.75, 6), wms('bluetopo:hillshade', 0.35, 7)]);
     ctrl.addOverlay(shaded, 'Bottom depth, shaded (NOAA BlueTopo)');
     window.__bpBottom = { shaded: shaded }; // for the CI smoke check
+    // One-tap button for the same layer (DJ, Dec 9: "super handy but shouldn't have to dig for it"), stacked above the
+    // location button. Off on every load; it and the menu tick always agree.
+    var c = L.control({ position: 'bottomleft' });
+    c.onAdd = function () {
+      var d = L.DomUtil.create('div', 'leaflet-bar locate depthbtn'), b = L.DomUtil.create('button', '', d);
+      b.type = 'button'; b.id = 'depthbtn'; b.setAttribute('aria-label', 'Bottom depth shading'); b.dataset.state = 'off'; b.setAttribute('aria-pressed', 'false');
+      b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 6c3-2.5 5 2.5 8 0s5 2.500 8 0 3-1 4-1"/><path d="M4 12c2.500-2 4 2 6.500 0s4 2 6.500 0 2-.7 3-.7"/><path d="M7 18c1.700-1.500 3 1.500 5 0s3 1.500 5 0"/></svg>';
+      L.DomEvent.disableClickPropagation(d);
+      b.addEventListener('click', function () { if (MAP.hasLayer(shaded)) MAP.removeLayer(shaded); else MAP.addLayer(shaded); });
+      var sync = function () { var on = MAP.hasLayer(shaded); b.dataset.state = on ? 'on' : 'off'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); };
+      MAP.on('layeradd layerremove', function (ev) { if (ev.layer === shaded) sync(); });
+      return d;
+    };
+    c.addTo(MAP);
   }
 
   /* ---------- Latest satellite (Sentinel-2), DISPLAY ONLY (DJ, Dec 5) ----------
@@ -1001,10 +1015,15 @@
    * off the score scale and thinner than the scored glow, each over a dark casing so it shows on imagery. The survey
    * years are in the layer name; the outlines take no taps. A bay with no survey shows nothing: unmapped, not empty. The old "Reefs" layer
    * (restoration sites only) is folded into the oyster layer. The spot finder reads the same surveys itself. */
-  var HAB_ZOOM = 11, HAB = { reef: { name: 'Oyster reef', color: '#f1e3c4', dash: null }, grass: { name: 'Seagrass', color: '#b9e6a0', dash: '4 3' } };
+  /* On by default (DJ, Dec 9): every overlay is ticked at load and can be ticked off. Seagrass shows at every zoom;
+   * the others appear at their own zoom (reef and channel edges 11, hazards and spoil 13) and are fetched only then. */
+  var HAB_ZOOM = 11, HAB = { reef: { name: 'Oyster reef', color: '#f1e3c4', dash: null, zoom: 11 }, grass: { name: 'Seagrass', color: '#b9e6a0', dash: '4 3', zoom: 0 } };
   // One canvas for all overlay outlines. They take no taps (interactive false), so a tap inside a big reef or grass
   // area still reaches the map, the pins and Log a catch.
   var HAB_REND = null;
+  // Overlay files never compete with the spots: anything fetched at load waits until the pins have drawn once.
+  var AFTER_PINS = [], PINS_DRAWN = false; window.__bpT = {};
+  function afterPins(fn) { if (PINS_DRAWN) fn(); else AFTER_PINS.push(fn); }
   function habRenderer() { if (!MAP.getPane('habPane')) { MAP.createPane('habPane'); MAP.getPane('habPane').style.zIndex = 380; MAP.getPane('habPane').style.pointerEvents = 'none'; } return HAB_REND || (HAB_REND = L.canvas({ pane: 'habPane', padding: 0.3 })); }
   function addHabitat(ctrl) {
     getJSON('data/habitat.json').then(function (idx) {
@@ -1015,7 +1034,8 @@
         var yrs = e.years[0] === e.years[1] ? String(e.years[0]) : e.years[0] + '-' + e.years[1];
         var st = window.__bpHabitat[kind] = { group: group, loaded: false, drawn: 0, polygons: e.polygons, kb: e.kb };
         Array.prototype.forEach.call(document.querySelectorAll('[data-habyr="' + kind + '"]'), function (el) { el.textContent = ' (' + yrs + ')'; }); // survey years in the map key
-        function show() { var on = !!inner && MAP.hasLayer(group) && MAP.getZoom() >= HAB_ZOOM; if (inner) { if (on && !group.hasLayer(inner)) group.addLayer(inner); if (!on && group.hasLayer(inner)) group.removeLayer(inner); } st.drawn = on ? e.polygons : 0; }
+        function want() { return MAP.hasLayer(group) && MAP.getZoom() >= h.zoom; }
+        function show() { var on = !!inner && want(); if (inner) { if (on && !group.hasLayer(inner)) group.addLayer(inner); if (!on && group.hasLayer(inner)) group.removeLayer(inner); } st.drawn = on ? e.polygons : 0; }
         function load() {
           if (inner || loading) return show(); loading = true; var t0 = Date.now();
           getJSON(e.file).then(function (j) {
@@ -1026,19 +1046,20 @@
               L.polygon(rings, { renderer: rend, pane: 'habPane', color: h.color, weight: 1.2, opacity: 0.95, dashArray: h.dash, fillColor: h.color, fillOpacity: 0.1, interactive: false }).addTo(fg);
             });
             inner = fg; st.loaded = true; loading = false; show();
-            requestAnimationFrame(function () { requestAnimationFrame(function () { st.ms = Date.now() - t0; }); }); // tick to drawn, for the phone gate
+            requestAnimationFrame(function () { requestAnimationFrame(function () { st.ms = Date.now() - t0; window.__bpT[kind] = Math.round(performance.now()); }); }); // tick to drawn, for the phone gate
           }).catch(function () { loading = false; });
         }
-        MAP.on('overlayadd', function (ev) { if (ev.layer === group) load(); });
-        MAP.on('overlayremove', function (ev) { if (ev.layer === group) show(); });
-        MAP.on('zoomend', show);
+        var sync = function () { if (want() && !inner) afterPins(load); else show(); };
+        MAP.on('overlayadd overlayremove', function (ev) { if (ev.layer === group) sync(); });
+        MAP.on('zoomend', sync);
         ctrl.addOverlay(group, h.name + ' (TPWD ' + yrs + ')');
+        group.addTo(MAP); sync();
       });
       addStructures(ctrl);
     }).catch(function () { addStructures(ctrl); /* no habitat index this run: those two layers are simply not offered */ });
   }
   /* Structure layer (DJ, Dec 9): the dredged channel edges, jetties and piers the spots were found on, DISPLAY ONLY,
-   * off by default, from zoom HAB_ZOOM in. Drawn from the outlines already saved on the spots (within 0.6 mi of a
+   * on by default, from zoom HAB_ZOOM in. Drawn from the outlines already saved on the spots (within 0.6 mi of a
    * pin), so it is not a full chart of every channel or pier. Neutral color, off the score scale. */
   function addStructures(ctrl) {
     var group = L.layerGroup(), inner = null, st = window.__bpStruct = { group: group, drawn: 0, shapes: 0 };
@@ -1059,10 +1080,11 @@
     MAP.on('overlayadd overlayremove', function (ev) { if (ev.layer === group) show(); });
     MAP.on('zoomend', show);
     ctrl.addOverlay(group, 'Channel edges, jetties, piers (at spots)');
+    group.addTo(MAP); show();
     addHazards(ctrl);
   }
   /* Charted hazards and spoil areas (DJ, Dec 9): wrecks, obstructions and piles, and the spoil /
-   * dumping grounds, as drawn on the current NOAA charts (collector/hazards.mjs). DISPLAY ONLY, off by default, from
+   * dumping grounds, as drawn on the current NOAA charts (collector/hazards.mjs). DISPLAY ONLY, on by default, from
    * zoom HAZ_ZOOM in, one neutral color off the score scale, no taps. Loaded only when a layer is first ticked. */
   var HAZ_ZOOM = 13, HAZ_COLOR = '#dcbcff';
   function addHazards(ctrl) {
@@ -1098,10 +1120,11 @@
           getJSON(idx.file).then(function (j) { data = j; loading = false; Object.keys(window.__bpHaz).forEach(function (w) { window.__bpHaz[w].loaded = true; window.__bpHaz[w].refresh(); }); requestAnimationFrame(function () { requestAnimationFrame(function () { st.ms = Date.now() - t0; }); }); }).catch(function () { loading = false; });
         }
         st.refresh = show;
-        MAP.on('overlayadd', function (ev) { if (ev.layer === group) load(); });
-        MAP.on('overlayremove', function (ev) { if (ev.layer === group) show(); });
-        MAP.on('zoomend', show);
+        var sync = function () { if (!data && MAP.hasLayer(group) && MAP.getZoom() >= HAZ_ZOOM) afterPins(load); else show(); };
+        MAP.on('overlayadd overlayremove', function (ev) { if (ev.layer === group) sync(); });
+        MAP.on('zoomend', sync);
         ctrl.addOverlay(group, d.name + ' (NOAA chart, read ' + when + ')');
+        group.addTo(MAP); sync();
       });
     }).catch(function () { /* no hazard file this run: the two layers are simply not offered */ });
   }
@@ -1312,6 +1335,7 @@
     renderWindBox(list);
     // For the browser checks (test/phone-gate.mjs): where the ranked top spots are right now.
     window.__bpTop = list.slice(0, TOP_N).map(function (r) { var a = SHOWN[r.spot.id] || r.spot; return { id: r.spot.id, lat: a.lat, lng: a.lng, score: Math.round(r.score) }; });
+    if (!PINS_DRAWN) { PINS_DRAWN = true; window.__bpT.pins = Math.round(performance.now()); setTimeout(function () { AFTER_PINS.splice(0).forEach(function (f) { f(); }); }, 0); }
     if (!MAP.hasLayer(LAY.heat)) return;
     var lo = heatMin();
     // Only the numbered top 10 in view get a zone with a glow and a fish (DJ, Dec 8), and only those
