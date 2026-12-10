@@ -388,6 +388,7 @@ test('finder feedback: latest verdict per user, counts only', async () => {
   const rs = [{ data: { spotType: 'cut', species: 'redfish', result: 2 } }, { data: { spotType: 'cut', species: 'redfish', result: 0 } }, { deleted: true, data: { spotType: 'cut', result: 2 } }];
   const s = summarize(fb, rs, cands);
   assert.deepEqual(s.downIds, ['c1']);
+  assert.deepEqual(s.upIds, ['c2'], 'latest verdict wins; your own spots (mine-1) never listed');
   assert.deepEqual(s.thumbsByType, { cut: { up: 0, down: 1 }, shell_edge: { up: 1, down: 0 } });
   assert.deepEqual(s.resultsByType, [{ type: 'cut', species: 'redfish', n: 2, mean: 1 }]);
 });
