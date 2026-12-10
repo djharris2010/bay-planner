@@ -16,7 +16,7 @@ Live at https://djharris2010.github.io/bay-planner/, refreshed hourly at :17 by 
 | Pass currents | NOAA current predictions at Bolivar Roads, Galveston Causeway and Matagorda Entrance: max flood, max ebb, slack. Display only | 17 |
 | Map | Esri World Imagery (default, display only), NOAA chart, Sentinel-2 latest-clear satellite layer, BlueTopo shaded depth layer; TPWD public boat ramps | 3, 5, 7-10, 16, 21, 29 |
 | Boat wind badge | 15 mph good, stay home above 20 mph, sustained, averaged 06:00-17:00. Information only, not scored | 2 |
-| Score | Fish behavior only; prototype engine and scale, access factor removed; species research rules and your feedback adjust the factor each is about, never the total; trout default then reds | 5, 19, 34 |
+| Score | Fish behavior only; prototype engine and scale, access factor removed; species research rules and your feedback adjust the factor each is about, never the total; opens on All fish, trout then reds as the order | 5, 19, 34 |
 | Tide-day highlight | 4-tide days highlighted, hours of moving water, range, north-wind drain note | 1 |
 | Spot finder | Weekly build of suggested spots: reef and grass edges, channel lips, drain mouths, passes, narrows (lake inlets, cuts between islands), jetties and piers, tidal back lakes. The count changes with each rebuild and photo check (406 expected after the Dec 9 pier and jetty drops, PR 95); `snapshots/SUMMARY.md` holds the latest complete list | 11-15, 19, 23, 25, 26, 28, 32, 33 |
 | Depth | NOAA BlueTopo first (measured vs interpolated, survey and year on each spot), NCEI CUDEM fallback, NOAA chart bands last | 11, 15, 29 |
@@ -92,7 +92,7 @@ This is the one rules page. Every thread reads it before building, and any PR th
 | Rule | Backing |
 |---|---|
 | The score is fish behaviour only. It ignores run distance, access and draft. | Design |
-| Trout is the default, then reds. Flounder are always suggested, with a release-only tag Nov 1 to Dec 14. | DJ's pick |
+| The page opens on All fish (DJ, Dec 9 20:37 CT; was trout): each spot is ranked by its best-scoring species that fits, and the card names it. Trout then reds is the order on ties, logging and your spots. Flounder are always suggested, with a release-only tag Nov 1 to Dec 14. | DJ's pick |
 | Salinity and clarity curves come from the TPWD net fit. | Data |
 | Live salinity only where a zone has its own NOAA gauge: Upper Galveston Bay reads Morgans Point 8770613 and Lower Galveston Bay reads Eagle Point 8771013 (24 h mean; readings over 12 h old or outside 0-40 ppt are ignored). Today uses the reading, and it fades to the TPWD monthly normal over the 5-day plan. The other 17 zones keep monthly normals, with no estimates. The spot card shows the gauge reading. | DJ's pick (Dec 8, option 2) |
 | Water temperature today is the live NOAA gauge reading: the nearest gauge that reports, except two zones pinned to the gauge that best matched an in-bay sensor in Nov-Mar 2023-26: Trinity Bay reads Eagle Point 8771013 and Tres Palacios Bay reads Port Lavaca 8773259 (about 1 F truer than the nearer gauge). A pinned gauge that is down or over 12 h old falls back to the nearest one that reports. Later days are the gauge reading moved with the forecast air temperature (x0.3), labeled estimate. A 3-winter backtest using measured air (a perfect air forecast, so a best case) put that at about 1.7 F off at day 1, 2.5 F at day 2 and 3-4 F at days 3-6; the real NWS forecast adds error on top (the Dec 5-8 scorecard showed 2.9 F at day 2). The flounder fall-run trigger reads its history from the same gauge, so it also follows these pins. Rollover Pass stays as East Bay's gauge (DJ declined a swap). | DJ's pick (Dec 9) + Data (analysis/wt-swap) |
@@ -122,7 +122,7 @@ The planner narrows a pre-trip decision to a few spots for a chosen species, day
 | Data shown | One blended value per variable. Individual sources stay hidden unless they disagree enough to matter. Live build uses NWS only for wind, so there is no blend yet. |
 | Data kept | Planned: raw forecasts and observations for the last 3 days, plus a permanent error tally per source, variable, forecast distance and condition. Not built. |
 | Hosting | GitHub Actions collector plus GitHub Pages, $0 (public repo). Live since Dec 5. |
-| Species | Five, each scored separately: redfish (red), speckled trout (yellow), flounder (green), black drum (violet), sheepshead (orange). Trout is the default, then reds (DJ, Dec 5). |
+| Species | Five, each scored separately: redfish (red), speckled trout (yellow), flounder (green), black drum (violet), sheepshead (orange). The page opens on All fish (DJ, Dec 9 20:37 CT); trout then reds is the order (DJ, Dec 5). |
 | Score | Fish behavior only (DJ, Dec 5): the access and run-distance factor is removed. Wade or drift, run distance and draft are DJ's call, not scored. Scale unchanged from the prototype. |
 | Scoring style | Rule-based, transparent weight table; no AI calls at runtime, so no running Claude cost. |
 | Spots | Generated from structure data, not picked from a curated list. DJ's own spots rank only for the species he tags on them. |

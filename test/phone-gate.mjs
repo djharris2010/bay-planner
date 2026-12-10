@@ -46,6 +46,10 @@ try {
   await p.waitForFunction(() => document.querySelectorAll('.leaflet-tile-loaded').length >= 4, null, { timeout: 30000 }).catch(() => {});
   out.tiles = await p.locator('.leaflet-tile-loaded').count();
   if (!(out.tiles >= 4)) fails.push('no map tiles at phone size');
+  // All fish is the species at page load (DJ, Dec 9 20:37 CT: trout took an extra click on non-trout days).
+  out.speciesAtLoad = await p.evaluate(() => [...document.querySelectorAll('[data-sp][aria-pressed="true"]')].map((b) => b.dataset.sp).join(','));
+  if (out.speciesAtLoad !== 'both') fails.push('species at load is not All fish: ' + out.speciesAtLoad);
+  await shot('0-open-all-fish');
   await p.click('[data-sp="trout"]').catch(() => {}); await settle(800);
   await shot('1-open');
   // Zoomed out to the bay: the numbered top 10 keep their glow and fish, and ranks 11-40 at the cutoff or better show

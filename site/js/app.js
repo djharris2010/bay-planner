@@ -75,7 +75,7 @@
     CONFIG.areas.forEach(function (a) { zoneById[a.id] = a; });
     ORDER = (config.scoring && config.scoring.speciesOrder) || P.SPECIES_LIST;
     cfg = JSON.parse(JSON.stringify(P.DEFAULT_CONFIG));
-    cfg.species = (config.scoring && config.scoring.defaultSpecies) || 'trout';
+    cfg.species = (config.scoring && config.scoring.defaultSpecies) || 'both';
     cfg.boat = Object.assign({}, cfg.boat, { greenMph: config.boat.greenMph, amberMph: config.boat.amberMph }, readLS(LS.boat, {}));
     RAMPS = data.ramps || [];
     state.zone = CONFIG.areas[0].id;
