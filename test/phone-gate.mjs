@@ -60,51 +60,54 @@ try {
     const u2 = await p.evaluate(() => ({ n: window.__bpUnder, drawn: document.querySelectorAll('.undermark').length }));
     if (u2.n !== 0 || u2.drawn !== 0) fails.push('dim marks still drawn at zoom 11');
   }
-  // Habitat layers (oyster reef, seagrass): off and not loaded at page load; ticking one loads its outlines and draws
-  // them from zoom 11 in, nothing at zoom 10; unticking clears them. Frames on imagery for the review.
+  // Overlays (DJ, Dec 9: on by default). At load every offered overlay is ticked. Seagrass draws at every zoom; reef
+  // and channel edges from zoom 11; hazards and spoil from zoom 13, and those files are fetched only on reaching that
+  // zoom. Unticking clears a layer; ticking brings it back. Frames on imagery for the review.
   {
-    const hab = () => p.evaluate(() => { const h = window.__bpHabitat || {}, o = {}; for (const k of Object.keys(h)) o[k] = { loaded: h[k].loaded, drawn: h[k].drawn, polygons: h[k].polygons, kb: h[k].kb, ms: h[k].ms == null ? null : h[k].ms, on: window.__bpMap.hasLayer(h[k].group) }; const s = window.__bpStruct; if (s) o.struct = { loaded: false, drawn: s.drawn, polygons: s.shapes || s.drawn, kb: 0, on: window.__bpMap.hasLayer(s.group) }; return o; });
-    const tick = (on) => p.evaluate((on) => { document.querySelectorAll('.leaflet-control-layers-overlays label').forEach((l) => { if (/^\s*(Oyster reef \(TPWD|Seagrass \(TPWD|Channel edges, jetties)/.test(l.textContent)) { const i = l.querySelector('input'); if (i.checked !== on) i.click(); } }); }, on);
-    const menu = (open) => p.evaluate((open) => document.querySelector('.leaflet-control-layers').classList.toggle('leaflet-control-layers-expanded', open), open);
-    const h0 = await hab(), kinds = Object.keys(h0);
-    out.habitat = { offered: kinds, atLoad: h0 };
-    if (!kinds.length) warns.push('habitat layers not offered this run (no data/habitat.json)');
-    else {
-      if (kinds.some((k) => h0[k].loaded || h0[k].on)) fails.push('a habitat layer is on or loaded at page load');
-      await menu(true); await settle(300); await shot('hab-menu-off'); await tick(true); await menu(false);
-      const views = [['hab-galveston-z11', [29.45, -94.85], 11], ['hab-galveston-z13', [29.50, -94.72], 13], ['hab-westbay-z11', [29.20, -95.03], 11], ['hab-westbay-z13', [29.277, -94.973], 13]];
-      for (const [name, ll, z] of views) { await p.evaluate(([ll, z]) => { window.__bpMap.setView(ll, z, { animate: false }); }, [ll, z]); await settle(2500); out.habitat[name] = await hab(); await shot(name); }
-      const h1 = await hab();
-      if (kinds.some((k) => (k !== 'struct' && !h1[k].loaded) || !h1[k].drawn || h1[k].drawn !== h1[k].polygons)) fails.push('habitat layers ticked but not all loaded and drawn: ' + JSON.stringify(h1));
-      await p.evaluate(() => { window.__bpMap.setZoom(10, { animate: false }); }); await settle(1200);
-      const h2 = await hab(); if (kinds.some((k) => h2[k].drawn !== 0)) fails.push('habitat outlines still drawn at zoom 10');
-      await p.evaluate(() => { window.__bpMap.setZoom(11, { animate: false }); }); await settle(800); await tick(false); await settle(400);
-      const h3 = await hab(); if (kinds.some((k) => h3[k].drawn !== 0 || h3[k].on)) fails.push('habitat outlines stayed after unticking');
-    }
+    const st = () => p.evaluate(() => { const o = {}, m = window.__bpMap, h = window.__bpHabitat || {}, z = window.__bpHaz || {}, s = window.__bpStruct;
+      for (const k of Object.keys(h)) o[k] = { loaded: h[k].loaded, drawn: h[k].drawn, n: h[k].polygons, kb: h[k].kb, ms: h[k].ms == null ? null : h[k].ms, on: m.hasLayer(h[k].group) };
+      if (s) o.struct = { loaded: true, drawn: s.drawn, n: s.shapes, on: m.hasLayer(s.group) };
+      for (const k of Object.keys(z)) o[k] = { loaded: h && z[k].loaded, drawn: z[k].drawn, n: z[k].n, kb: z[k].kb, ms: z[k].ms == null ? null : z[k].ms, on: m.hasLayer(z[k].group) };
+      return o; });
+    const tick = (on) => p.evaluate((on) => { document.querySelectorAll('.leaflet-control-layers-overlays label').forEach((l) => { if (/^\s*(Oyster reef \(TPWD|Seagrass \(TPWD|Channel edges, jetties|Charted hazards \(NOAA|Spoil areas \(NOAA)/.test(l.textContent)) { const i = l.querySelector('input'); if (i.checked !== on) i.click(); } }); }, on);
+    const view = async (name, ll, z) => { await p.evaluate(([ll, z]) => { window.__bpMap.setView(ll, z, { animate: false }); }, [ll, z]); await settle(3000); const s = await st(); out.overlays[name] = s; await shot(name); return s; };
+    const s0 = await st(), kinds = Object.keys(s0), ZOOM = { grass: 0, reef: 11, struct: 11, haz: 13, spoil: 13 };
+    out.overlays = { offered: kinds, atLoad: s0 };
+    for (const k of ['reef', 'grass', 'haz', 'spoil']) if (!s0[k]) warns.push('overlay not offered this run: ' + k);
+    if (kinds.some((k) => !s0[k].on)) fails.push('an overlay is not ticked at page load: ' + JSON.stringify(s0));
+    const check = (name, s, z) => { for (const k of kinds) { const want = z >= ZOOM[k]; if (want ? !(s[k].loaded && s[k].drawn > 0 && s[k].drawn === s[k].n) : s[k].drawn !== 0) fails.push('overlay ' + k + ' wrong at ' + name + ' (zoom ' + z + '): ' + JSON.stringify(s[k])); } };
+    await p.evaluate(() => { document.querySelector('.leaflet-control-layers').classList.add('leaflet-control-layers-expanded'); }); await settle(300); await shot('ovl-menu-default');
+    await p.evaluate(() => { document.querySelector('.leaflet-control-layers').classList.remove('leaflet-control-layers-expanded'); });
+    check('ovl-bay-z10', await view('ovl-bay-z10', [29.35, -94.85], 10), 10);
+    if (s0.haz && (await st()).haz.loaded) fails.push('hazard file fetched before zoom 13');
+    check('ovl-galveston-z11', await view('ovl-galveston-z11', [29.45, -94.85], 11), 11);
+    check('ovl-westbay-z12', await view('ovl-westbay-z12', [29.20, -95.03], 12), 12);
+    check('ovl-galveston-z13', await view('ovl-galveston-z13', [29.50, -94.72], 13), 13);
+    check('ovl-westbay-z13', await view('ovl-westbay-z13', [29.277, -94.973], 13), 13);
+    check('ovl-westbay-z15', await view('ovl-westbay-z15', [29.277, -94.973], 15), 15);
+    await tick(false); await settle(500);
+    const s1 = await st(); if (kinds.some((k) => s1[k].drawn !== 0 || s1[k].on)) fails.push('overlays stayed after unticking: ' + JSON.stringify(s1));
+    await shot('ovl-all-off-z15');
+    await tick(true); await settle(1500);
+    check('reticked', await st(), 15);
   }
-  // Charted hazards and spoil areas: off and not loaded at page load; ticked they draw from zoom 13 in, nothing at 12;
-  // unticking clears them. Frames on imagery at zoom 13 and 14, alone and with every overlay on (readability).
+  // One-tap bottom depth button (DJ, Dec 9): sits above the location button, off at load, turns the shaded depth
+  // layer on and off, and the layer-menu tick follows it.
   {
-    const haz = () => p.evaluate(() => { const h = window.__bpHaz || {}, o = {}; for (const k of Object.keys(h)) o[k] = { loaded: h[k].loaded, drawn: h[k].drawn, n: h[k].n, kb: h[k].kb, ms: h[k].ms == null ? null : h[k].ms, on: window.__bpMap.hasLayer(h[k].group) }; return o; });
-    const tick = (re, on) => p.evaluate(([re, on]) => { document.querySelectorAll('.leaflet-control-layers-overlays label').forEach((l) => { if (new RegExp(re).test(l.textContent)) { const i = l.querySelector('input'); if (i.checked !== on) i.click(); } }); }, [re, on]);
-    const HZ = '^\\s*(Charted hazards|Spoil areas) \\(NOAA', ALL = '^\\s*(Oyster reef \\(TPWD|Seagrass \\(TPWD|Channel edges, jetties)';
-    const view = async (name, ll, z) => { await p.evaluate(([ll, z]) => { window.__bpMap.setView(ll, z, { animate: false }); }, [ll, z]); await settle(2500); await shot(name); };
-    const z0 = await haz(), kinds = Object.keys(z0);
-    out.hazards = { offered: kinds, atLoad: z0 };
-    if (!kinds.length) warns.push('hazard layers not offered this run (no data/hazards-index.json)');
+    const dst = () => p.evaluate(() => { const b = document.getElementById('depthbtn'), l = document.getElementById('locate'), bt = window.__bpBottom; if (!b || !bt) return null;
+      const r = b.getBoundingClientRect(), lr = l ? l.getBoundingClientRect() : null; let menu = null;
+      document.querySelectorAll('.leaflet-control-layers-overlays label').forEach((x) => { if (/^\s*Bottom depth, shaded/.test(x.textContent)) menu = x.querySelector('input').checked; });
+      return { state: b.dataset.state, on: window.__bpMap.hasLayer(bt.shaded), menu, w: Math.round(r.width), h: Math.round(r.height), aboveLocate: lr ? r.bottom <= lr.top + 1 : null, left: Math.round(r.left) }; });
+    const d0 = await dst(); out.depthButton = { atLoad: d0 };
+    if (!d0) fails.push('no bottom depth button');
     else {
-      if (kinds.some((k) => z0[k].loaded || z0[k].on)) fails.push('a hazard layer is on or loaded at page load');
-      await p.evaluate(() => { document.querySelector('.leaflet-control-layers').classList.add('leaflet-control-layers-expanded'); }); await settle(300); await shot('haz-menu-off');
-      await tick(HZ, true); await p.evaluate(() => { document.querySelector('.leaflet-control-layers').classList.remove('leaflet-control-layers-expanded'); });
-      await view('haz-galveston-z13', [29.45, -94.85], 13); await view('haz-galveston-z14', [29.50, -94.72], 14);
-      await view('haz-westbay-z13', [29.20, -95.03], 13); await view('haz-westbay-z14', [29.277, -94.973], 14);
-      const z1 = out.hazards.ticked = await haz();
-      if (kinds.some((k) => !z1[k].loaded || !z1[k].drawn || z1[k].drawn !== z1[k].n)) fails.push('hazard layers ticked but not loaded and drawn: ' + JSON.stringify(z1));
-      await tick(ALL, true); await view('haz-all-layers-westbay-z13', [29.277, -94.973], 13); await view('haz-all-layers-galveston-z13', [29.50, -94.72], 13); await tick(ALL, false);
-      await p.evaluate(() => { window.__bpMap.setZoom(12, { animate: false }); }); await settle(1200);
-      const z2 = await haz(); if (kinds.some((k) => z2[k].drawn !== 0)) fails.push('hazards still drawn at zoom 12');
-      await p.evaluate(() => { window.__bpMap.setZoom(13, { animate: false }); }); await settle(800); await tick(HZ, false); await settle(400);
-      const z3 = await haz(); if (kinds.some((k) => z3[k].drawn !== 0 || z3[k].on)) fails.push('hazards stayed after unticking');
+      if (d0.on || d0.state !== 'off' || d0.menu) fails.push('bottom depth is on at load: ' + JSON.stringify(d0));
+      if (d0.aboveLocate === false) fails.push('bottom depth button is not above the location button');
+      if (d0.w < 30 || d0.h < 30) fails.push('bottom depth button smaller than 30 px');
+      await p.click('#depthbtn'); await settle(2500); const d1 = out.depthButton.tapped = await dst(); await shot('depth-button-on');
+      if (!d1.on || d1.state !== 'on' || !d1.menu) fails.push('bottom depth button did not turn the layer on (button, map, menu must agree): ' + JSON.stringify(d1));
+      await p.click('#depthbtn'); await settle(600); const d2 = await dst();
+      if (d2.on || d2.state !== 'off' || d2.menu) fails.push('bottom depth button did not turn the layer off: ' + JSON.stringify(d2));
     }
   }
   // Zoom in until the numbered pins show.

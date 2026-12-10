@@ -391,6 +391,9 @@ details.afd li { margin-bottom: 4px; }
 .leaflet-touch .leaflet-bar.locate button { width: 30px; height: 30px; }
 .leaflet-bar.locate button[data-state="wait"] { color: #2f8bff; animation: locwait 1s ease-in-out infinite alternate; }
 .leaflet-bar.locate button[data-state="on"] { color: #fff; background: #2f8bff; }
+.leaflet-bar.depthbtn button[data-state="on"] { background: #0e7c86; }
+/* A long credit line (imagery plus depth) wraps to two rows; keep it clear of the zoom buttons in the bottom-left corner. */
+.leaflet-container .leaflet-control-attribution { max-width: calc(100vw - 76px); box-sizing: border-box; }
 .leaflet-bar.locate button[data-state="denied"] { color: #c0392b; }
 @keyframes locwait { from { opacity: 1; } to { opacity: .35; } }
 
