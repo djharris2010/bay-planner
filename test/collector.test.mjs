@@ -423,6 +423,8 @@ test('hazard layers: ENC layer names map to kinds, a coarser chart never repeats
   assert.equal(toItems(two, 'pile', 'point', dd).pts.length, 2, 'two piles 70 ft apart on one chart are two piles');
   dd.commit();
   assert.equal(toItems(two, 'pile', 'point', dd).pts.length, 0, 'the coarser chart repeats them: dropped');
+  assert.equal(toItems(two, 'pile', 'point', dd).copies, 2);
+  assert.equal(toItems([{ geometry: { x: -95.003, y: 29 } }], 'pile', 'point', dd).pts.length, 1, 'a pile 950 ft from the finer chart\'s is its own object, not a copy');
   assert.equal(toItems(two, 'wreck', 'point', dd).pts.length, 2, 'another kind at the same place is kept');
   const line = [{ geometry: { paths: [[[-95.1, 29.1], [-95.11, 29.11], [-95.12, 29.12]]] } }];
   const first = toItems(line, 'pipeline', 'line', dd);
