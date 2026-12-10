@@ -160,6 +160,14 @@
       .then(function (u) { if (session) { session.email = u && u.email; wr(LS_SESSION, session); status.email = session.email; notify(); } })
       .catch(function () {});
   }
+  var started = false;
+  function start() {
+    status.state = 'syncing'; status.email = session.email || null; notify();
+    loadUser().then(sync);
+    if (started) return; started = true;
+    window.addEventListener('online', function () { api.changed(0); });
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') api.changed(0); });
+  }
   var api = {
     toRows: toRows, fromRows: fromRows, merge3: merge3, snapshot: snapshot, stable: stable, parseHash: parseHash, jwtSub: jwtSub,
     enabled: function () { return !!(C && C.url && C.anonKey); },
@@ -176,10 +184,19 @@
         try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
       } else session = rd(LS_SESSION);
       if (!session) { status.state = 'signedout'; notify(); return; }
-      status.state = 'syncing'; status.email = session.email || null; notify();
-      loadUser().then(sync);
-      window.addEventListener('online', function () { api.changed(0); });
-      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') api.changed(0); });
+      start();
+    },
+    // Sign in with the code from the email (DJ, Dec 9: home-screen app). A link opened from Mail lands in Safari, whose
+    // storage is separate from the home-screen app, so the code is typed in the app itself. Supabase email OTP:
+    // POST /auth/v1/verify {type: 'email', email, token}; the email template must show {{ .Token }}.
+    verifyCode: function (email, code) {
+      return call('/auth/v1/verify', { method: 'POST', headers: { apikey: C.anonKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'email', email: email, token: String(code).replace(/\s+/g, '') }) })
+        .then(function (j) {
+          if (!j || !j.access_token) throw new Error('no session in the answer');
+          var prev = rd(LS_SYNC); if (prev && prev.user !== jwtSub(j.access_token)) wr(LS_SYNC, null);
+          session = { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at || Math.floor(Date.now() / 1000) + (j.expires_in || 3600), email: (j.user && j.user.email) || email };
+          wr(LS_SESSION, session); start();
+        });
     },
     changed: function (delay) {
       if (!session) return;

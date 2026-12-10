@@ -898,7 +898,7 @@
     }
   },
   "scoring": {
-    "_note": "Fish behavior only (DJ, Dec 5): access/run distance is not scored. Trout first, then redfish.",
+    "_note": "Fish behavior only (DJ, Dec 5): access/run distance is not scored. Trout first, then redfish, in speciesOrder. The page opens on All fish (defaultSpecies both, DJ Dec 9 20:37 CT): each spot shows its best-scoring fitting species.",
     "speciesOrder": [
       "trout",
       "redfish",
@@ -906,7 +906,7 @@
       "drum",
       "sheepshead"
     ],
-    "defaultSpecies": "trout"
+    "defaultSpecies": "both"
   },
   "currents": {
     "_note": "NOAA CO-OPS tidal current predictions (knots; + flood, - ebb) at the passes. No prediction station exists for San Luis Pass. Display only; not in the score.",

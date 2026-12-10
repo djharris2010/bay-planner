@@ -22,6 +22,8 @@ const mock = http.createServer(async (req, res) => {
   const send = (code, j) => { res.writeHead(code, { ...cors, 'Content-Type': 'application/json' }); res.end(j == null ? '' : JSON.stringify(j)); };
   if (req.headers.apikey !== 'anon-test') return send(401, { message: 'no apikey' });
   if (u.pathname === '/auth/v1/otp') return send(200, {});
+  if (u.pathname === '/auth/v1/verify') { const j = JSON.parse(body || '{}'); if (j.type !== 'email' || j.token !== '123456') return send(403, { msg: 'Token has expired or is invalid' });
+    const sub = j.email.split('@')[0]; return send(200, { access_token: tok(sub), refresh_token: 'r-' + sub, expires_in: 3600, user: { email: j.email } }); }
   if (u.pathname === '/auth/v1/user') return send(200, { email: subOf(req) + '@example.com' });
   if (u.pathname === '/auth/v1/logout') return send(204);
   const m = u.pathname.match(/^\/rest\/v1\/(\w+)$/); if (!m || !db[m[1]]) return send(404, {});
@@ -79,10 +81,39 @@ check(await A0.p.$eval('#acctgoogle', (e) => e.href.includes('/auth/v1/authorize
     await A0.p.click('#tside'); await A0.p.waitForSelector('.pinsheet .catchform');
     await A0.p.fill('.pinsheet [name="when"]', local); await A0.p.dispatchEvent('.pinsheet [name="when"]', 'change');
     await A0.p.click('.pinsheet button[type="submit"]');
-    const e = (await ls(A0.p, 'bayplanner.log.v1')).slice(-1)[0] || {};
+    // Signed out, the catch is held until sign-in (DJ, Dec 9: saves need a sign-in), not written to the catch log.
+    const e = (((await ls(A0.p, 'bayplanner.pending.v1')) || []).slice(-1)[0] || {}).entry || {};
+    check(!((await ls(A0.p, 'bayplanner.log.v1')) || []).length, 'signed out: catch not written to the log before sign-in');
+    check(!!(await A0.p.$('.pinsheet .signask')), 'signed out: catch save opens the sign-in sheet');
+    await A0.p.click('.pinsheet [data-asklater]');
     console.error('side match:', JSON.stringify(want), e.sideRule, e.sideSuggested);
     check(e.sideRule === want.sideRule && e.sideSuggested === want.sideSuggested && e.sideBackup === want.sideBackup, 'catch side matches the glow: ' + JSON.stringify({ want, got: { sideRule: e.sideRule, sideSuggested: e.sideSuggested, sideBackup: e.sideBackup } }));
   }
+}
+// 1c. Saves need a sign-in (DJ, Dec 9 20:07 CT): a thumb made signed out is held, the sign-in sheet opens, the header
+// counts it, and nothing reaches this browser's saved lists or the server. Signing in on this browser writes and syncs it.
+{
+  await A0.p.evaluate(() => { const w = document.createElement('div'); w.dataset.fbfor = 'cand-held'; w.innerHTML = '<button id="tthumb" data-fb="down">x</button>'; document.body.appendChild(w); });
+  await A0.p.click('#tthumb');
+  const pend = (await ls(A0.p, 'bayplanner.pending.v1')) || [];
+  check(pend.some((x) => x.kind === 'thumb' && x.id === 'cand-held' && x.entry.verdict === 'down'), 'signed out: thumb held ' + JSON.stringify(pend));
+  check(!!(await A0.p.$('.pinsheet .signask')), 'signed out: thumb opens the sign-in sheet');
+  check(/waiting/.test(await A0.p.textContent('#acctbtn')), 'header counts held saves: ' + (await A0.p.textContent('#acctbtn')));
+  check(!(await ls(A0.p, 'bayplanner.feedback.v1')), 'signed out: thumb not written to saved thumbs');
+  check(!db.feedback.some((r) => r.spot_id === 'cand-held'), 'signed out: nothing sent');
+  // Home-screen app path (DJ, Dec 9): the code from the email is typed into the sheet; no link, no page reload.
+  await A0.p.fill('.pinsheet .signask input[type=email]', 'u3@example.com'); await A0.p.click('.pinsheet .signask form:not(.codeform) button[type=submit]');
+  await A0.p.waitForSelector('.pinsheet .codeform:not([hidden])', { timeout: 5000 });
+  await A0.p.fill('.pinsheet .codeform input', '999999'); await A0.p.click('.pinsheet .codeform button');
+  await A0.p.waitForFunction(() => /did not work/.test(document.querySelector('.pinsheet [data-askmsg]').textContent), null, { timeout: 5000 }).catch(() => {});
+  check(/did not work/.test(await A0.p.textContent('.pinsheet [data-askmsg]')), 'a wrong code says so and keeps the sheet');
+  await A0.p.fill('.pinsheet .codeform input', '123 456'); await A0.p.click('.pinsheet .codeform button');
+  await wait(A0.p); await A0.p.waitForTimeout(2500); await wait(A0.p);
+  check(!(await A0.p.$('.pinsheet')), 'the right code signs in and closes the sheet');
+  check(/u3/.test(await A0.p.textContent('#acctbtn')), 'header shows the account after the code: ' + (await A0.p.textContent('#acctbtn')));
+  check(!((await ls(A0.p, 'bayplanner.pending.v1')) || []).length, 'after sign-in: nothing left held');
+  check(((await ls(A0.p, 'bayplanner.feedback.v1')) || {})['cand-held'], 'after sign-in: thumb written to saved thumbs');
+  check(db.feedback.some((r) => r.user_id === 'u3' && r.spot_id === 'cand-held'), 'after sign-in: held thumb synced to the account');
 }
 await A0.ctx.close();
 
@@ -137,6 +168,22 @@ await del.click(); await del.click();
 await A.p.waitForTimeout(2500); await wait(A.p);
 check(db.results.find((r) => r.user_id === 'u1' && r.data.lure === 'gold spoon').deleted === true, 'catch delete synced');
 
+// 2c. Under All fish (the default since DJ's Dec 9 pick) a fished-it result is tagged with the species the card shows,
+// so it teaches that species only (a row with no species counts for every species in typeBias). Review, Dec 9.
+let tagged = 0;
+{
+  await A.p.evaluate(() => { document.getElementById('side').classList.add('open'); const r = document.querySelector('[data-s]'); if (r) r.click(); }); await A.p.waitForTimeout(600);
+  const pick = await A.p.evaluate(() => { const w = [...document.querySelectorAll('[data-fbfor]')].find((x) => x.querySelector('[data-fbr]') && (window.__bpCardSp || {})[x.dataset.fbfor]); return w ? { id: w.dataset.fbfor, sp: window.__bpCardSp[w.dataset.fbfor], pressed: [...document.querySelectorAll('[data-sp][aria-pressed="true"]')].map((b) => b.dataset.sp).join() } : null; });
+  if (!pick) console.error('card species tag: no ranked card with a result button here; skipped');
+  else {
+    check(pick.pressed === 'both', 'page opens on All fish: ' + pick.pressed);
+    await A.p.evaluate((id) => { [...document.querySelectorAll('[data-fbfor]')].find((x) => x.dataset.fbfor === id).querySelector('[data-fbr]').click(); }, pick.id); tagged = 1;
+    const row = ((await ls(A.p, 'bayplanner.log.v1')) || []).filter((e) => e.spotId === pick.id).slice(-1)[0] || {};
+    console.error('card species tag:', pick.id, pick.sp, row.species);
+    check(row.species === pick.sp && !!row.species, 'All fish result tagged with the card species: ' + JSON.stringify({ want: pick.sp, got: row.species }));
+  }
+}
+
 // 3. Device A deletes its dropped pin through the app's storage path; the delete syncs.
 await A.p.evaluate(() => { const m = JSON.parse(localStorage.getItem('bayplanner.myspots.v1')).filter((s) => s.id !== 'local1'); localStorage.setItem('bayplanner.myspots.v1', JSON.stringify(m)); });
 await A.p.reload({ waitUntil: 'load' }); await wait(A.p);
@@ -153,7 +200,7 @@ const fbB = await ls(B.p, 'bayplanner.feedback.v1');
 check(fbB && fbB.cand1 && fbB.cand1[0].verdict === 'down', 'device B has the thumb');
 await B.p.evaluate(() => { document.querySelectorAll('details').forEach((d) => { if (/Catch log/.test(d.textContent)) d.open = true; }); });
 check(/measured: 12 mph SE g17, falling tide -0\.21 ft, 61\.5 F/.test(await B.p.textContent('#lcatches')), 'measured conditions shown: ' + (await B.p.textContent('#lcatches')).slice(0, 300));
-check((await ls(B.p, 'bayplanner.log.v1')).length === 2, 'device B has the results (seeded one + map tap; gold spoon deleted)');
+check((await ls(B.p, 'bayplanner.log.v1')).length === 2 + tagged, 'device B has the results (seeded one + map tap + the All fish result if one was made; gold spoon deleted)');
 
 // 5. Sign out keeps the data here and shows the form again.
 await B.p.evaluate(() => { document.getElementById('myspots').open = true; });
