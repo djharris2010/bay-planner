@@ -1,0 +1,17 @@
+Copyright (c) 2026 djharris2010 (owner of github.com/djharris2010). All rights reserved.
+
+This repository and everything in it (source code, scoring rules and weights,
+spot-finding logic, specifications, research notes, data files and the live
+site at https://djharris2010.github.io/bay-planner/) are the private work of
+the copyright holder.
+
+No license is granted. You may view this repository through GitHub as GitHub's
+Terms of Service allow, but you may not copy, modify, merge, publish,
+distribute, sublicense, sell, scrape, mine, or use any part of it to build,
+train or tune another product, service, dataset or machine-learning model,
+without prior written permission from the copyright holder.
+
+Third-party parts keep their own licenses and are not covered by this notice:
+- site/vendor/leaflet/ : Leaflet, BSD 2-Clause (see site/vendor/leaflet/LICENSE)
+- Public data from NOAA, NWS, USGS, TPWD, Open-Meteo (CC BY 4.0), Esri and
+  others is credited where it is shown and stays under its owners' terms.

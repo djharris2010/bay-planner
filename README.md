@@ -4,6 +4,8 @@ Pre-trip spot ranking for 11 zones from Crystal Beach to Tres Palacios Bay, by s
 
 Live page: https://djharris2010.github.io/bay-planner/
 
+**Copyright (c) 2026 djharris2010. All rights reserved.** This is not open source. No license is granted to copy, reuse, scrape, or train on any part of this repository or the live page; see [LICENSE](LICENSE). Leaflet (`site/vendor/leaflet/`) and the public data sources keep their own terms.
+
 ## How it works
 
 ```
@@ -18,8 +20,8 @@ GitHub Pages serves site/  (static: index.html, js/engine.js, js/app.js)
 ```
 
 - **Engine** (`site/js/engine.js`): the prototype engine, unchanged in scoring and score scale. Added: `tideDay()` for the tide-day highlight, and a null-pressure guard (no pressure data reads as a steady trend, never guessed).
-- **Fails soft.** A source that is down shows as Missing on the page with the reason; tide drops out of the score and the other weights re-normalize, as in the prototype. If water temperature is missing, spots aren't ranked until you type a reading in.
-- **Cost:** $0. Public repo, so Actions minutes are free.
+- **Fails soft.** A source that is down shows as Missing on the page with the reason; tide drops out of the score and the other weights re-normalize, as in the prototype.
+- **Cost:** $0. Public repo, so Actions minutes are free. The code is still all rights reserved (see LICENSE).
 
 ### Tide-day highlight (decided Dec 5)
 Each day card shows the number of tide changes, hours of moving water from 06:00 to 17:59 (each hour more than 45 min from a turn), and the day's largest high-to-low range. Days with **two highs and two lows** are highlighted as "4-tide day", including dimmed days 4-7. No score weight was added; the tide-movement factor (18) already covers it. If six or more hours that day have a northerly wind (290°-70°) of 15 mph or more, the card adds "North wind may drain the flats". That is a rule of thumb, not a measured wind-driven offset.

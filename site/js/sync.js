@@ -1,3 +1,4 @@
+/* Copyright (c) 2026 djharris2010. All rights reserved. No license granted; see LICENSE. */
 /* Bay Planner account sync (Supabase). Optional: with no supabase.url in config.json, or when signed out, the page
  * works exactly as before from this browser's storage.
  *
