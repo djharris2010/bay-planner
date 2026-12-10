@@ -88,7 +88,7 @@ async function polygons(svc, bounds) {
     const j = await getJson(`${url}/query?${q}`);
     for (const f of j.features || []) {
       const rs = ((f.geometry && f.geometry.rings) || []).map((r) => r.map(([x, y]) => [y, x]));
-      if (rs.length) out.push(rs.sort((a, b) => ringArea(b) - ringArea(a))[0]); // outer ring = largest
+      if (rs.length) { const outer = rs.sort((a, b) => ringArea(b) - ringArea(a))[0]; outer.survey = (f.attributes || {}).Survey || null; out.push(outer); } // outer ring = largest; survey = the merged seagrass layer's source survey
     }
     if (!page || !j.exceededTransferLimit) break;
   }
@@ -633,6 +633,10 @@ async function main() {
   }
 
   console.log('reef/grass kept per layer: ' + LAYERS.map((L) => `${L.key} ${kept.filter((c) => c.layer === L).length}`).join(', ') + '; restoration kept at ' + kept.filter((c) => c.layer.key === 'oyster_restoration_2021').map((c) => `${c.lat.toFixed(4)},${c.lng.toFixed(4)} ${Math.round(c.acres)} ac`).join(' | '));
+  // Data age of the grass edges (Fable's review, Dec 9): the seagrass layer is a 2021 merge of surveys from 1987 to 2017.
+  // Counted before the later water and depth filters, so the live list can hold a few fewer.
+  { const t = {}; for (const c of kept) if (c.kind === 'grass') { const k = c.ring.survey || 'no survey value'; (t[k] = t[k] || {})[c.area] = ((t[k] || {})[c.area] || 0) + 1; }
+    console.log('grass edges kept per survey: ' + (Object.keys(t).sort().map((k) => `${k} ${Object.values(t[k]).reduce((a, b) => a + b, 0)} (${Object.entries(t[k]).map(([z, n]) => `${z} ${n}`).join(', ')})`).join('; ') || 'none')); }
   let ramps = [];
   try { ramps = await rampsNear(cfg); } catch (e) { problems.push(`Ramps for names: ${e.message}`); }
   const zoneName = Object.fromEntries(allAreas(cfg).map((a) => [a.id, a.name]));

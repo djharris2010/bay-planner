@@ -24,7 +24,7 @@ export function layerKind(name) {
   if (!kind) return null;
   // Points for the three point kinds, lines for pipelines, outlines for spoil. Other shapes of the same object
   // (an obstruction drawn as an area, a pipeline area) are listed in the log but not drawn.
-  // Pipelines are never drawn (DJ's second read, Dec 9): overhead ones are not in the water, submarine ones are buried
+  // Pipelines are never drawn (Fable's review, Dec 9; not a pick DJ made): overhead ones are not in the water, submarine ones are buried
   // and only charted at approach scale, so coverage would be uneven. They stay in the log.
   const want = kind === 'spoil' ? 'area' : 'point';
   return { kind, shape, drawn: kind !== 'pipeline' && shape === want };
