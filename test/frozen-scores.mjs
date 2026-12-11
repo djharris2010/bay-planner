@@ -41,7 +41,7 @@ export function freezeSpots() {
     // fetchByDir is synthetic (open water toward orientationDeg, scaled by fetchMi): the shoreline file is not in the repo.
     o.passMi = Math.round(Math.min(...passes.map((p) => milesBetween([s.lat, s.lng], p))) * 100) / 100;
     const f = s.fetchMi || 1, or = s.orientationDeg || 0;
-    o.fetchByDir = Array.from({ length: 16 }, (_, i) => Math.round(Math.max(0.2, f * 1.5 * (1 + Math.cos(((i * 22.5 - or) * Math.PI) / 180))) * 100) / 100);
+    o.fetchByDir = Array.from({ length: 16 }, (_, i) => Math.round(Math.min(15, Math.max(0.2, f * 1.5 * (1 + Math.cos(((i * 22.5 - or) * Math.PI) / 180)))) * 100) / 100);
     return o;
   });
   writeFileSync(new URL('spots.json', DIR), JSON.stringify({ from: 'snapshots/candidates.json ' + snap.generated, spots }) + '\n');
@@ -56,7 +56,7 @@ export function cases() {
         cloud: 0.3, tideRangeFt: 1.1, tideChanges: i % 2 ? 4 : 2, hoursSinceFront: phase === 'post' ? 30 : null, hoursToFront: phase === 'pre' ? 18 : null,
         pressureTrend: phase === 'pre' ? 'falling' : phase === 'post' ? 'rising' : 'steady', sunnyWarmDays: phase === 'warming' ? 3 : 0, horizonDays: i % 5,
         moonLight: (i % 3) / 2, duskOverlap: i % 2 === 1, flounderRun: ['on', 'off', 'unknown'][i % 3], riverHigh: i % 7 === 0,
-        salinityPpt: i % 6 === 0 ? 12 : null, salinityLiveWeight: i % 6 === 0 ? 1 : 0, night: false });
+        salinityPpt: i % 6 === 0 ? 12 : null, salinityLiveWeight: i % 6 === 0 ? 1 : 0, night: i % 8 === 3 });
       i++;
     }
   return out;
