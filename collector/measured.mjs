@@ -12,6 +12,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { milesBetween as miles } from './lib.mjs';
 const P = createRequire(import.meta.url)('../site/js/engine.js');
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -20,11 +21,6 @@ const KT = 1.15078, MAX_MI = 30, MAX_ROWS = 60, RETRY_H = 48;
 const r1 = (x) => (x == null || Number.isNaN(x) ? null : Math.round(x * 10) / 10);
 const r2 = (x) => (x == null || Number.isNaN(x) ? null : Math.round(x * 100) / 100);
 const mean = (a) => (a.length ? a.reduce((t, x) => t + x, 0) / a.length : null);
-function miles(a, b) {
-  const R = 3958.8, dLat = (b[0] - a[0]) * Math.PI / 180, dLng = (b[1] - a[1]) * Math.PI / 180;
-  const s = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * Math.PI / 180) * Math.cos(b[0] * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(s));
-}
 
 /* ---------- pure parts (tested) ---------- */
 export function catchWindow(d) {
