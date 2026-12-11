@@ -159,6 +159,9 @@ jobs:
       - name: Spot check (passes and narrows must carry a flow direction; a failing list is swapped for the live one and the job goes red after the deploy)
         id: spotcheck
         run: node collector/check-spots.mjs --deploy --fallback "https://djharris2010.github.io/bay-planner/data/candidates.json"
+      - name: Good-pin gate (a missing photo-checked good pin never blocks the page; the job goes red after the deploy)
+        id: goodpins
+        run: node collector/good-pins.mjs --deploy
 
       # ---- Hourly data
       - name: Collect forecast, tides, water temp
@@ -326,6 +329,11 @@ jobs:
         if: steps.spotcheck.outputs.failed != ''
         run: |
           echo "Spot check failed this run: ${{ steps.spotcheck.outputs.failed }}" | tee -a "$GITHUB_STEP_SUMMARY"
+          exit 1
+      - name: Good pins missing (a photo-checked good pin left the list; job goes red after the page has shipped)
+        if: steps.goodpins.outputs.missing != ''
+        run: |
+          echo "${{ steps.goodpins.outputs.missing }} photo-checked good pin(s) missing; see the good-pin gate step log" | tee -a "$GITHUB_STEP_SUMMARY"
           exit 1
       - name: Held pins (a new pin near a hand-dropped point was kept out; job goes red after the page has shipped)
         if: steps.merge.outputs.held != ''

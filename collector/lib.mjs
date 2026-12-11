@@ -829,3 +829,23 @@ export function applySpotPins(doc, pins) {
   }
   return out;
 }
+
+// Good-pin gate (DJ, Dec 11, cleanup A): photo-checked good pins (collector/good-pins.json) that are missing from a spot
+// list. A good pin is present when the list has a pin of the same kind within nearFt (rebuilds nudge pins). It is
+// released, so never reported, when its id is in good.released or it is on config.spotDrops (by id, or within the drop
+// list's nearFt of a dropped point of the same kind): a hand drop is DJ's OK. Returns the missing good pins.
+export function goodPinsMissing(candidates, good, drops) {
+  const pins = (good && good.pins) || [], nearFt = (good && good.nearFt) || 300;
+  const released = new Set(((good && good.released) || []).map((r) => r.id));
+  const dl = (drops && drops.spots) || [], dropFt = (drops && drops.nearFt) || 300;
+  const kind = (id) => (String(id).match(/^cand-([a-z]+)-/) || [])[1] || null;
+  const ft = (a, b) => { const dy = (a.lat - b.lat) * 364000, dx = (a.lng - b.lng) * 364000 * Math.cos((a.lat * Math.PI) / 180); return Math.hypot(dx, dy); };
+  const byKind = {};
+  for (const c of candidates || []) { const k = kind(c.id); if (k && isFinite(c.lat) && isFinite(c.lng)) (byKind[k] = byKind[k] || []).push(c); }
+  return pins.filter((p) => {
+    if (released.has(p.id)) return false;
+    const k = kind(p.id);
+    if (dl.some((d) => d.id === p.id || (kind(d.id) === k && isFinite(d.lat) && ft(p, d) <= dropFt))) return false;
+    return !(byKind[k] || []).some((c) => c.id === p.id || ft(p, c) <= nearFt);
+  });
+}

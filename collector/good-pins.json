@@ -1,0 +1,1195 @@
+{
+ "_readme": "Photo-checked good pins (DJ, Dec 11: the Dec 8 105 plus every later sweep pass). A PR fails, and a deploy ships but goes red, when one of these has no pin of the same kind within nearFt in the merged spot list. A pin on config.spotDrops counts as released (dropping it by hand is the OK). To let one go otherwise, add {id, why} to released after a photo check and DJ OK. Source: snapshots/candidates.json of 2026-12-09T14:16Z (the live list), checked against the Dec 8-9 photo sweeps; see SPEC Process rules.",
+ "nearFt": 300,
+ "released": [],
+ "pins": [
+  {
+   "id": "cand-grass-28_5190--96_2100", "lat": 28.51902, "lng": -96.20996, "name": "Grass edge, Matagorda Bay east, 28.519, -96.210", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_5076--94_8476", "lat": 29.50761, "lng": -94.84756, "name": "Reef edge, Lower Galveston Bay, 3.9 mi ENE of West Shoreline Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_4800--96_2665", "lat": 28.48003, "lng": -96.2665, "name": "Grass edge, Matagorda Bay west, 28.480, -96.267", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_5386--94_8427", "lat": 29.53857, "lng": -94.84267, "name": "Reef edge, Lower Galveston Bay, 3.4 mi W of East Bay and Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_5332--94_9057", "lat": 29.53321, "lng": -94.90574, "name": "Reef edge, Upper Galveston Bay, 2.6 mi N of West Shoreline Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_7277--95_7085", "lat": 28.72767, "lng": -95.70852, "name": "Grass edge, East Matagorda, 5.0 mi SW of Caney Creek", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_4815--94_7359", "lat": 29.48154, "lng": -94.73585, "name": "Reef edge, East Bay / Bolivar, 3.9 mi NNW of East Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-28_6658--96_2357", "lat": 28.66581, "lng": -96.23566, "name": "Reef edge, Tres Palacios Bay, 2.1 mi S of Tres Palacios Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-29_2043--95_0413", "lat": 29.20431, "lng": -95.04127, "name": "Grass edge, West Bay, 3.9 mi WNW of West Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-29_1687--95_0340", "lat": 29.16868, "lng": -95.034, "name": "Grass edge, West Bay, 1.8 mi NNE of West Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_4852--94_8698", "lat": 29.48518, "lng": -94.86976, "name": "Reef edge, Lower Galveston Bay, 2.6 mi ESE of West Shoreline Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_4282--96_3494", "lat": 28.4282, "lng": -96.34937, "name": "Grass edge, Matagorda Bay west, 28.428, -96.349", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_5586--96_1182", "lat": 28.5586, "lng": -96.11816, "name": "Grass edge, Matagorda Bay east, 28.559, -96.118", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_5911--96_4555", "lat": 28.59107, "lng": -96.45548, "name": "Grass edge, Matagorda Bay west, 28.591, -96.455", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_5512--94_8992", "lat": 29.55116, "lng": -94.8992, "name": "Reef edge, Upper Galveston Bay, 3.9 mi N of West Shoreline Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-28_6867--96_2179", "lat": 28.68672, "lng": -96.21791, "name": "Reef edge, Tres Palacios Bay, 0.8 mi S of West Matagorda Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_6719--95_8386", "lat": 28.67193, "lng": -95.83861, "name": "Grass edge, East Matagorda, 28.672, -95.839", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_7092--95_7556", "lat": 28.70921, "lng": -95.75555, "name": "Grass edge, East Matagorda, 28.709, -95.756", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_4955--94_8526", "lat": 29.49546, "lng": -94.85256, "name": "Reef edge, Lower Galveston Bay, 3.5 mi E of West Shoreline Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_5027--96_2376", "lat": 28.5027, "lng": -96.23759, "name": "Grass edge, Matagorda Bay east, 28.503, -96.238", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_5378--94_8885", "lat": 29.53778, "lng": -94.8885, "name": "Reef edge, Upper Galveston Bay, 3.2 mi NNE of West Shoreline Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_6714--95_9346", "lat": 28.67143, "lng": -95.93464, "name": "Grass edge, East Matagorda, 1.8 mi E of Colorado", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_5973--94_9377", "lat": 29.59731, "lng": -94.93773, "name": "Reef edge, Upper Galveston Bay, 3.4 mi E of Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_4151--96_4325", "lat": 28.41514, "lng": -96.43247, "name": "Grass edge, Matagorda Bay west, 28.415, -96.432", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-28_6085--96_0916", "lat": 28.60855, "lng": -96.09165, "name": "Reef edge, Matagorda Bay east, 28.609, -96.092", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-28_6395--96_2847", "lat": 28.63947, "lng": -96.28468, "name": "Reef edge, Tres Palacios Bay, 5.1 mi SW of Tres Palacios Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_4194--96_4017", "lat": 28.41938, "lng": -96.40171, "name": "Grass edge, Matagorda Bay west, 28.419, -96.402", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_4568--94_8672", "lat": 29.45678, "lng": -94.86723, "name": "Reef edge, Lower Galveston Bay, 2.7 mi NNE of Dollar Point/ Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_5053--94_8814", "lat": 29.50533, "lng": -94.8814, "name": "Reef edge, Lower Galveston Bay, 1.9 mi ENE of West Shoreline Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-28_5696--96_4981", "lat": 28.56957, "lng": -96.49809, "name": "Reef edge, Lavaca Bay, 28.570, -96.498", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_5004--96_4620", "lat": 28.50039, "lng": -96.46199, "name": "Grass edge, Matagorda Bay west, 28.500, -96.462", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-28_6932--96_2055", "lat": 28.69324, "lng": -96.20548, "name": "Reef edge, Tres Palacios Bay, 0.8 mi SSE of Tres Palacios Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-28_5669--96_5194", "lat": 28.56693, "lng": -96.51941, "name": "Reef edge, Lavaca Bay, 28.567, -96.519", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_6914--95_8011", "lat": 28.69136, "lng": -95.80108, "name": "Grass edge, East Matagorda, 28.691, -95.801", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-28_5777--96_1878", "lat": 28.57774, "lng": -96.18778, "name": "Reef edge, Matagorda Bay east, 28.578, -96.188", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_4717--94_7596", "lat": 29.47174, "lng": -94.75961, "name": "Reef edge, Lower Galveston Bay, 4.1 mi NW of East Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_6440--95_8957", "lat": 28.64403, "lng": -95.89573, "name": "Grass edge, East Matagorda, 4.6 mi ESE of Colorado", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-28_5965--96_5340", "lat": 28.59652, "lng": -96.53404, "name": "Reef edge, Lavaca Bay, 28.597, -96.534", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-28_6480--95_9293", "lat": 28.64803, "lng": -95.92926, "name": "Reef edge, East Matagorda, 2.6 mi SE of Colorado", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_5775--96_0733", "lat": 28.57752, "lng": -96.07329, "name": "Grass edge, Matagorda Bay east, 28.578, -96.073", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_4432--96_3945", "lat": 28.4432, "lng": -96.39447, "name": "Grass edge, Matagorda Bay west, 28.443, -96.394", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_5857--96_0517", "lat": 28.5857, "lng": -96.0517, "name": "Grass edge, Matagorda Bay east, 28.586, -96.052", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_5275--94_8088", "lat": 29.5275, "lng": -94.80875, "name": "Reef edge, Lower Galveston Bay, 1.8 mi SW of East Bay and Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-28_6210--96_0588", "lat": 28.62104, "lng": -96.05882, "name": "Reef edge, Matagorda Bay east, 28.621, -96.059", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_4829--94_8929", "lat": 29.48287, "lng": -94.8929, "name": "Reef edge, Lower Galveston Bay, 1.4 mi SE of West Shoreline Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-28_6520--96_2765", "lat": 28.65195, "lng": -96.27653, "name": "Reef edge, Tres Palacios Bay, 4.2 mi SW of Tres Palacios Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-28_6566--96_2476", "lat": 28.65655, "lng": -96.24757, "name": "Reef edge, Tres Palacios Bay, 3.0 mi SSW of Tres Palacios Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_6515--94_8749", "lat": 29.65152, "lng": -94.87495, "name": "Reef edge, Upper Galveston Bay, 3.6 mi ESE of Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_5672--94_9378", "lat": 29.56723, "lng": -94.93781, "name": "Reef edge, Upper Galveston Bay, 3.7 mi ESE of Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_5087--94_8167", "lat": 29.50874, "lng": -94.81665, "name": "Reef edge, Lower Galveston Bay, 3.2 mi SW of East Bay and Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-28_5775--96_5118", "lat": 28.57753, "lng": -96.51179, "name": "Reef edge, Lavaca Bay, 28.578, -96.512", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_4839--94_8195", "lat": 29.48393, "lng": -94.81946, "name": "Reef edge, Lower Galveston Bay, 4.7 mi SSW of East Bay and Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_6100--94_9665", "lat": 29.61003, "lng": -94.96651, "name": "Reef edge, Upper Galveston Bay, 2.1 mi NE of Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_4120--96_4205", "lat": 28.41204, "lng": -96.42045, "name": "Grass edge, Matagorda Bay west, 28.412, -96.420", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_6295--96_3534", "lat": 28.62949, "lng": -96.35343, "name": "Grass edge, Tres Palacios Bay, 28.629, -96.353", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_4714--96_4211", "lat": 28.47136, "lng": -96.42107, "name": "Grass edge, Matagorda Bay west, 28.471, -96.421", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-28_5840--96_5644", "lat": 28.58404, "lng": -96.56441, "name": "Reef edge, Lavaca Bay, 28.584, -96.564", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_3913--96_4025", "lat": 28.39135, "lng": -96.40248, "name": "Grass edge, Matagorda Bay west, 28.391, -96.402", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_6380--94_9627", "lat": 29.63795, "lng": -94.96269, "name": "Reef edge, Upper Galveston Bay, 3.0 mi ESE of Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_4946--94_6244", "lat": 29.49465, "lng": -94.62438, "name": "Reef edge, East Bay / Bolivar, 1.5 mi NW of East Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_6260--94_9651", "lat": 29.62596, "lng": -94.9651, "name": "Reef edge, Upper Galveston Bay, 2.9 mi NE of Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-28_5551--96_5197", "lat": 28.55507, "lng": -96.51966, "name": "Reef edge, Lavaca Bay, 28.555, -96.520", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_5427--94_8758", "lat": 29.5427, "lng": -94.87581, "name": "Reef edge, Upper Galveston Bay, 3.8 mi NNE of West Shoreline Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_5216--94_6881", "lat": 29.52162, "lng": -94.6881, "name": "Reef edge, East Bay / Bolivar, 5.7 mi WNW of East Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-28_6035--96_4844", "lat": 28.60347, "lng": -96.48437, "name": "Reef edge, Lavaca Bay, 28.603, -96.484", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_5938--96_0323", "lat": 28.59383, "lng": -96.03232, "name": "Grass edge, Matagorda Bay east, 28.594, -96.032", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-29_2768--94_9731", "lat": 29.27677, "lng": -94.97315, "name": "Grass edge, West Bay, 4.2 mi SSW of Highland Bayou", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_5983--96_0151", "lat": 28.5983, "lng": -96.01508, "name": "Grass edge, Matagorda Bay east, 5.8 mi SSW of Colorado", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_4067--96_3735", "lat": 28.40671, "lng": -96.37348, "name": "Grass edge, Matagorda Bay west, 28.407, -96.373", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_4699--94_8184", "lat": 29.46993, "lng": -94.8184, "name": "Reef edge, Lower Galveston Bay, 5.4 mi NE of Dollar Point/ Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_4196--96_3802", "lat": 28.41957, "lng": -96.38023, "name": "Grass edge, Matagorda Bay west, 28.420, -96.380", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_6423--94_9013", "lat": 29.64226, "lng": -94.90127, "name": "Reef edge, Upper Galveston Bay, 2.9 mi SSE of Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_5308--96_1801", "lat": 28.53076, "lng": -96.18005, "name": "Grass edge, Matagorda Bay east, 28.531, -96.180", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_4851--94_7137", "lat": 29.48511, "lng": -94.71366, "name": "Reef edge, East Bay / Bolivar, 3.8 mi N of East Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_6511--95_8822", "lat": 28.65112, "lng": -95.88224, "name": "Grass edge, East Matagorda, 5.2 mi ESE of Colorado", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_6708--94_8581", "lat": 29.6708, "lng": -94.85812, "name": "Reef edge, Upper Galveston Bay, 4.1 mi E of Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_6408--95_9133", "lat": 28.64078, "lng": -95.91331, "name": "Grass edge, East Matagorda, 3.7 mi ESE of Colorado", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_4881--94_6675", "lat": 29.48813, "lng": -94.66751, "name": "Reef edge, East Bay / Bolivar, 3.8 mi W of East Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-28_5974--96_1376", "lat": 28.5974, "lng": -96.13757, "name": "Reef edge, Matagorda Bay east, 28.597, -96.138", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-28_6400--96_5784", "lat": 28.64, "lng": -96.57842, "name": "Reef edge, Lavaca Bay, 3.0 mi SSW of Guadalupe", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-28_7274--95_7658", "lat": 28.72738, "lng": -95.76579, "name": "Reef edge, East Matagorda, 28.727, -95.766", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_7430--95_7530", "lat": 28.74305, "lng": -95.75303, "name": "Grass edge, East Matagorda, 28.743, -95.753", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-28_5962--96_5084", "lat": 28.59618, "lng": -96.50836, "name": "Reef edge, Lavaca Bay, 28.596, -96.508", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_6261--96_3832", "lat": 28.62608, "lng": -96.3832, "name": "Grass edge, Tres Palacios Bay, 28.626, -96.383", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-28_6599--96_2880", "lat": 28.65994, "lng": -96.28803, "name": "Reef edge, Tres Palacios Bay, 4.3 mi SSW of Turtle Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_5207--94_7160", "lat": 29.52069, "lng": -94.71599, "name": "Reef edge, East Bay / Bolivar, 4.7 mi ESE of East Bay and Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-29_1034--95_1086", "lat": 29.10343, "lng": -95.10856, "name": "Grass edge, San Luis Pass, 2.1 mi NE of Cold Pass", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_7023--95_7700", "lat": 28.70232, "lng": -95.77, "name": "Grass edge, East Matagorda, 28.702, -95.770", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-29_1482--95_0536", "lat": 29.14821, "lng": -95.05357, "name": "Grass edge, West Bay, 0.5 mi WNW of West Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_5280--94_6056", "lat": 29.52797, "lng": -94.60564, "name": "Reef edge, East Bay / Bolivar, 3.2 mi N of East Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_4947--94_7502", "lat": 29.49475, "lng": -94.75024, "name": "Reef edge, East Bay / Bolivar, 4.2 mi SSE of East Bay and Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-29_0958--95_1229", "lat": 29.09576, "lng": -95.12289, "name": "Grass edge, San Luis Pass, 1.3 mi NNE of Cold Pass", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-29_2267--94_9570", "lat": 29.22665, "lng": -94.95702, "name": "Grass edge, West Bay, 1.0 mi NNW of Galveston Island State Park - Jenkins Bayou", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-28_5965--96_5922", "lat": 28.59653, "lng": -96.59215, "name": "Reef edge, Lavaca Bay, 28.597, -96.592", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_6384--96_5124", "lat": 28.63839, "lng": -96.5124, "name": "Grass edge, Lavaca Bay, 4.3 mi SE of Guadalupe", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_6571--94_8356", "lat": 29.65714, "lng": -94.83557, "name": "Reef edge, Trinity Bay, 5.6 mi ESE of Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_5841--96_6131", "lat": 28.5841, "lng": -96.61311, "name": "Grass edge, Lavaca Bay, 28.584, -96.613", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_4612--94_7072", "lat": 29.46117, "lng": -94.70722, "name": "Reef edge, East Bay / Bolivar, 2.1 mi N of East Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_5110--94_6727", "lat": 29.51104, "lng": -94.67273, "name": "Reef edge, East Bay / Bolivar, 4.6 mi WNW of East Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_5214--94_7360", "lat": 29.52139, "lng": -94.73603, "name": "Reef edge, East Bay / Bolivar, 3.5 mi ESE of East Bay and Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_4997--94_6546", "lat": 29.49968, "lng": -94.65457, "name": "Reef edge, East Bay / Bolivar, 3.2 mi WNW of East Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-29_0578--95_2053", "lat": 29.05785, "lng": -95.20534, "name": "Grass edge, Christmas / Bastrop / Chocolate, 4.8 mi WSW of Cold Pass", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_6520--96_3587", "lat": 28.65195, "lng": -96.3587, "name": "Grass edge, Tres Palacios Bay, 28.652, -96.359", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-29_0338--95_2162", "lat": 29.03382, "lng": -95.21622, "name": "Grass edge, Christmas / Bastrop / Chocolate, 4.9 mi NE of Intracoastal Canal", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-28_6395--96_2716", "lat": 28.63946, "lng": -96.27157, "name": "Reef edge, Tres Palacios Bay, 4.7 mi SSW of Tres Palacios Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-28_7139--96_1952", "lat": 28.71386, "lng": -96.19518, "name": "Reef edge, Tres Palacios Bay, 1.1 mi NE of Tres Palacios Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-29_0724--95_1544", "lat": 29.07245, "lng": -95.15439, "name": "Grass edge, San Luis Pass, 1.5 mi WSW of Cold Pass", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-29_6645--94_8465", "lat": 29.66452, "lng": -94.84653, "name": "Reef edge, Trinity Bay, 4.9 mi ESE of Galveston Bay", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-channel-29_4223--94_9605", "lat": 29.4223, "lng": -94.96047, "name": "Channel edge, Moses Bayou - Moses Lake Channel, Lower Galveston Bay, 2.9 mi SSE of Dickinson Bayou/ Galveston Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-29_3627--94_7794", "lat": 29.36261, "lng": -94.77948, "name": "Channel edge, Highway Ferry Channel, Lower Galveston Bay, 2.2 mi E of Texas City Dike", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-28_8960--95_3877", "lat": 28.89614, "lng": -95.3877, "name": "Channel edge, Gulf Intracoastal Waterway - Brazos River Crossing LOQ, Christmas / Bastrop / Chocolate, 0.4 mi SSW of Brazos River", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-29_5483--95_0175", "lat": 29.54832, "lng": -95.01748, "name": "Channel edge, Clear Lake - Entrance Channel, Upper Galveston Bay, 0.3 mi E of Galveston Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-29_4724--94_9539", "lat": 29.47239, "lng": -94.95394, "name": "Channel edge, Salt Bayou, Lower Galveston Bay, 1.3 mi ENE of Dickinson Bayou/ Galveston Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-29_3753--94_7812", "lat": 29.37526, "lng": -94.78118, "name": "Channel edge, Gulf Intracoastal Waterway - High Island to Port Bolivar MH, Lower Galveston Bay, 2.1 mi ENE of Texas City Dike", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-28_6487--96_5648", "lat": 28.6487, "lng": -96.56482, "name": "Channel edge, Lavaca Bay, 2.3 mi S of Guadalupe", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-28_6521--96_0384", "lat": 28.65211, "lng": -96.03836, "name": "Channel edge, Matagorda Bay east, 4.6 mi WSW of Colorado", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-29_4751--94_6262", "lat": 29.47508, "lng": -94.62616, "name": "Channel edge, Gulf Intracoastal Waterway - High Island to Port Bolivar ROQ, East Bay / Bolivar, 1.4 mi WSW of East Galveston Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-28_9449--95_3064", "lat": 28.94417, "lng": -95.30556, "name": "Channel edge, Gulf Intracoastal Waterway - Chocolate Bayou to Freeport Harbor LOQ, Christmas / Bastrop / Chocolate, 3.3 mi SW of Intracoastal Canal", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-29_1754--95_1001", "lat": 29.17454, "lng": -95.10027, "name": "Channel edge, Gulf Intracoastal Waterway - Galveston Causeway to Chocolate Bayou LOQ, San Luis Pass, 3.8 mi WNW of West Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-28_8982--95_3999", "lat": 28.89815, "lng": -95.39991, "name": "Channel edge, Gulf Intracoastal Waterway - Brazos River to San Bernard River LOQ, Christmas / Bastrop / Chocolate, 1.0 mi WSW of Brazos River", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-28_7672--95_6251", "lat": 28.76756, "lng": -95.6254, "name": "Channel edge, Gulf Intracoastal Waterway - San Bernard River to Colorado River ROQ, East Matagorda, 0.5 mi ENE of Intracoastal Canal", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-28_7480--95_7000", "lat": 28.74742, "lng": -95.69952, "name": "Channel edge, Gulf Intracoastal Waterway - San Bernard River to Colorado River LOQ, East Matagorda, 3.9 mi WSW of Caney Creek", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-29_4658--94_6500", "lat": 29.46579, "lng": -94.64998, "name": "Channel edge, Gulf Intracoastal Waterway - High Island to Port Bolivar LOQ, East Bay / Bolivar, 2.9 mi WSW of East Galveston Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-28_4251--96_4473", "lat": 28.42507, "lng": -96.44727, "name": "Channel edge, Gulf Intracoastal Waterway - Port O'Connor to San Antonio Bay ROQ, Matagorda Bay west, 28.425, -96.447", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-29_0003--95_2499", "lat": 29.00029, "lng": -95.24992, "name": "Channel edge, Gulf Intracoastal Waterway - Chocolate Bayou to Freeport Harbor LOQ, Christmas / Bastrop / Chocolate, 1.8 mi NE of Intracoastal Canal", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-29_6628--94_9689", "lat": 29.66282, "lng": -94.96889, "name": "Channel edge, Atkinson Island Barge Mooring Basin, Upper Galveston Bay, 2.3 mi SW of Tabbs Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-29_1305--95_1749", "lat": 29.13055, "lng": -95.17493, "name": "Channel edge, Gulf Intracoastal Waterway - Chocolate Bayou to Freeport Harbor LOQ, Christmas / Bastrop / Chocolate, 4.5 mi NW of Cold Pass", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-29_4938--94_5750", "lat": 29.49383, "lng": -94.57504, "name": "Channel edge, Gulf Intracoastal Waterway - High Island to Port Bolivar ROQ, East Bay / Bolivar, 2.0 mi ENE of East Galveston Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-28_9373--95_2968", "lat": 28.93731, "lng": -95.29677, "name": "Channel edge, Jetty Channel ROQ, Christmas / Bastrop / Chocolate, 3.4 mi SSW of Intracoastal Canal", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-28_4264--96_3281", "lat": 28.4264, "lng": -96.32815, "name": "Channel edge, Matagorda Peninsula To Light 48 LOQ, Matagorda Bay west, 28.426, -96.328", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-29_2327--95_0251", "lat": 29.23168, "lng": -95.02392, "name": "Channel edge, Gulf Intracoastal Waterway - Galveston Causeway to Chocolate Bayou LOQ, West Bay, 4.1 mi NW of West Galveston Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-28_7486--95_7750", "lat": 28.74772, "lng": -95.7748, "name": "Channel edge, Gulf Intracoastal Waterway - San Bernard River to Colorado River LOQ, East Matagorda, 28.749, -95.775", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-29_0250--95_2324", "lat": 29.02498, "lng": -95.23243, "name": "Channel edge, Gulf Intracoastal Waterway - Chocolate Bayou to Freeport Harbor ROQ, Christmas / Bastrop / Chocolate, 3.8 mi NE of Intracoastal Canal", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-29_1000--95_2018", "lat": 29.09999, "lng": -95.20179, "name": "Channel edge, Gulf Intracoastal Waterway - Chocolate Bayou to Freeport Harbor MH, Christmas / Bastrop / Chocolate, 4.6 mi WNW of Cold Pass", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-29_3504--94_8166", "lat": 29.35036, "lng": -94.81659, "name": "Channel edge, Gulf Intracoastal Waterway - Texas City Cut-Off Channel ROQ, Lower Galveston Bay, 1.1 mi S of Texas City Dike", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-28_6549--95_9627", "lat": 28.65486, "lng": -95.96275, "name": "Channel edge, Mouth of the Colorado River - Mile 5.9 to Mile 7.11 MH, East Matagorda, 1.1 mi S of Colorado", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-28_4348--96_3367", "lat": 28.43478, "lng": -96.33665, "name": "Channel edge, Matagorda Peninsula To Light 48 MH, Matagorda Bay west, 28.435, -96.337", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-29_1750--95_1381", "lat": 29.17498, "lng": -95.13805, "name": "Channel edge, Chocolate Bayou Channel: Bay Channel LOQ, Christmas / Bastrop / Chocolate, 4.9 mi ESE of Chocolate Bayou and Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-29_5208--94_5000", "lat": 29.52082, "lng": -94.49996, "name": "Channel edge, Gulf Intracoastal Waterway - High Island to Port Bolivar LOQ, East Bay / Bolivar, 0.8 mi ENE of East Galveston Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-29_6173--94_9550", "lat": 29.61731, "lng": -94.95504, "name": "Channel edge, Beacon 76 to Lower End Morgans Point Cut (Barge Lane), Upper Galveston Bay, 2.9 mi NE of Galveston Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-29_5645--94_9178", "lat": 29.56454, "lng": -94.91784, "name": "Channel edge, Red Fish Light 1 to Beacon 76 (Barge Lane), Upper Galveston Bay, 4.7 mi NNE of West Shoreline Galveston Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-29_4404--94_9216", "lat": 29.44025, "lng": -94.92116, "name": "Channel edge, Moses Bayou - Moses Lake Channel, Lower Galveston Bay, 2.2 mi S of April Fools Point", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-29_5836--94_9325", "lat": 29.5836, "lng": -94.9325, "name": "Channel edge, Red Fish Light 1 to Beacon 76 (Barge Lane), Upper Galveston Bay, 3.7 mi E of Galveston Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-29_5219--94_8893", "lat": 29.52191, "lng": -94.88928, "name": "Channel edge, Red Fish Light 1 to Beacon 76 (Barge Lane), Lower Galveston Bay, 2.2 mi NE of West Shoreline Galveston Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-29_3412--94_7682", "lat": 29.34123, "lng": -94.76818, "name": "Channel edge, Galveston - Inner Bar Channel LOQ, Lower Galveston Bay, 3.3 mi ESE of Texas City Dike", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-29_3621--94_8161", "lat": 29.36207, "lng": -94.81609, "name": "Channel edge, Gulf Intracoastal Waterway - Texas City Cut-Off Channel ROQ, Lower Galveston Bay, 0.3 mi S of Texas City Dike", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-29_3420--94_7556", "lat": 29.34196, "lng": -94.75564, "name": "Channel edge, Galveston - Inner Bar Channel LOQ, Lower Galveston Bay, 4.0 mi ESE of Texas City Dike", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-29_2857--94_9500", "lat": 29.28565, "lng": -94.95001, "name": "Channel edge, Gulf Intracoastal Waterway - Galveston Causeway to Chocolate Bayou ROQ, West Bay, 3.0 mi WSW of Jones Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-28_9439--95_3802", "lat": 28.94361, "lng": -95.38045, "name": "Channel edge, Brazos River, Christmas / Bastrop / Chocolate, 0.2 mi SSE of Brazos River", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-28_5925--96_5999", "lat": 28.59255, "lng": -96.59993, "name": "Channel edge, Lavaca Bay, 28.593, -96.600", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-29_6032--94_9476", "lat": 29.60317, "lng": -94.94756, "name": "Channel edge, Red Fish Light 1 to Beacon 76 (Barge Lane), Upper Galveston Bay, 2.9 mi ENE of Galveston Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-29_3079--94_8584", "lat": 29.30788, "lng": -94.85844, "name": "Channel edge, Lower Galveston Bay, 1.6 mi NE of West Bay", "check": "Dec 9 PR 93 adds photo check"
+  },
+  {
+   "id": "cand-channel-28_5750--96_1950", "lat": 28.57495, "lng": -96.19503, "name": "Channel edge, Gulf Intracoastal Waterway - Colorado River to Matagorda Bay (Mile 461.6) MH, Matagorda Bay east, 28.575, -96.195", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-28_4548--96_3865", "lat": 28.45483, "lng": -96.38648, "name": "Channel edge, Gulf Intracoastal Waterway - Natural Bay Bottom ROQ, Matagorda Bay west, 28.455, -96.386", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-29_4228--94_8316", "lat": 29.42282, "lng": -94.83161, "name": "Channel edge, Bolivar Roads to Red Fish Light 1 (Barge Lane), Lower Galveston Bay, 3.4 mi N of Texas City Dike", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-29_4350--94_8377", "lat": 29.43501, "lng": -94.83775, "name": "Channel edge, Bolivar Roads to Red Fish Light 1 (Barge Lane), Lower Galveston Bay, 3.2 mi ENE of Dollar Point/ Galveston Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-29_4904--94_8660", "lat": 29.49041, "lng": -94.86598, "name": "Channel edge, Bolivar Roads to Red Fish Light 1 (Barge Lane), Lower Galveston Bay, 2.7 mi E of West Shoreline Galveston Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-29_5538--94_9845", "lat": 29.55382, "lng": -94.98448, "name": "Channel edge, Clear Lake - Entrance Channel, Upper Galveston Bay, 2.3 mi E of Galveston Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-channel-28_4999--96_4289", "lat": 28.49994, "lng": -96.42892, "name": "Channel edge, Matagorda Peninsula To Light 48 ROQ, Matagorda Bay west, 28.500, -96.429", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-28_4797--96_3699", "lat": 28.47968, "lng": -96.36986, "name": "Channel edge, Gulf Intracoastal Waterway - Natural Bay Bottom ROQ, Matagorda Bay west, 28.480, -96.370", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-28_4999--96_3052", "lat": 28.49993, "lng": -96.30524, "name": "Channel edge, Gulf Intracoastal Waterway - Natural Bay Bottom ROQ, Matagorda Bay west, 28.500, -96.305", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-28_5143--96_4501", "lat": 28.51431, "lng": -96.45006, "name": "Channel edge, Matagorda Peninsula To Light 48 LOQ, Matagorda Bay west, 28.514, -96.450", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-28_5396--96_4853", "lat": 28.53956, "lng": -96.48532, "name": "Channel edge, Matagorda Peninsula To Light 48 LOQ, Matagorda Bay west, 28.540, -96.485", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-28_5631--96_3001", "lat": 28.56306, "lng": -96.30008, "name": "Channel edge, Mile 0 (GIWW) to Light 40 LOQ, Tres Palacios Bay, 28.563, -96.300", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-28_6051--96_5855", "lat": 28.60513, "lng": -96.58552, "name": "Channel edge, Harbor Of Refuge, Approach Channel MH, Lavaca Bay, 5.5 mi SSW of Guadalupe", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-28_5435--96_2250", "lat": 28.54355, "lng": -96.22505, "name": "Channel edge, Gulf Intracoastal Waterway - Natural Bay Bottom LOQ, Matagorda Bay east, 28.544, -96.225", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-28_5750--96_2930", "lat": 28.57496, "lng": -96.29299, "name": "Channel edge, Mile 0 (GIWW) to Light 40 MH, Tres Palacios Bay, 28.575, -96.293", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-28_5511--96_2133", "lat": 28.55115, "lng": -96.21325, "name": "Channel edge, Gulf Intracoastal Waterway - Natural Bay Bottom MH, Matagorda Bay east, 28.551, -96.213", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-29_7839--94_7516", "lat": 29.78389, "lng": -94.75164, "name": "Drain mouth, Cove Bayou, Trinity Bay, 4.0 mi W of Lake Anahuac", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-29_7630--95_0787", "lat": 29.76302, "lng": -95.0787, "name": "Drain mouth, San Jacinto River, Upper Galveston Bay, 1.4 mi W of Burnett Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-29_5477--95_0289", "lat": 29.54772, "lng": -95.02885, "name": "Drain mouth, Clear Creek, Upper Galveston Bay, 0.4 mi W of Galveston Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-29_7641--94_9189", "lat": 29.76411, "lng": -94.91891, "name": "Drain mouth, Cedar Bayou, Upper Galveston Bay, 3.2 mi NNE of Cedar Bayou", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-28_8297--95_5340", "lat": 28.82965, "lng": -95.53261, "name": "Drain mouth, Cedar Lake Creek, East Matagorda, 28.830, -95.534", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-29_5342--95_0805", "lat": 29.53416, "lng": -95.08046, "name": "Drain mouth, Robinson Bayou, Upper Galveston Bay, 2.1 mi SSW of Clear Lake", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-28_8789--95_3803", "lat": 28.87894, "lng": -95.38028, "name": "Drain mouth, Brazos River, Christmas / Bastrop / Chocolate, 1.6 mi S of Brazos River", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-29_6548--94_6910", "lat": 29.65479, "lng": -94.69095, "name": "Drain mouth, East Fork Double Bayou, Trinity Bay, 0.1 mi ENE of Double Bayou", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-28_7724--96_4220", "lat": 28.77243, "lng": -96.422, "name": "Drain mouth, West Carancahua Creek, Lavaca Bay, 2.7 mi NNW of Carancahua", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-29_7484--95_0450", "lat": 29.74838, "lng": -95.045, "name": "Drain mouth, Scott Bay Flow Channel, Upper Galveston Bay, 1.0 mi SE of Burnett Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-29_7925--94_7985", "lat": 29.79253, "lng": -94.79853, "name": "Drain mouth, Cotton Bayou, Trinity Bay, 3.7 mi NNE of Trinity Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-29_0984--95_3000", "lat": 29.09842, "lng": -95.29999, "name": "Drain mouth, Bastrop Bayou, Christmas / Bastrop / Chocolate, 1.0 mi WNW of Bastrop Bayou", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-29_5529--94_4681", "lat": 29.55289, "lng": -94.46805, "name": "Drain mouth, Oyster Bayou, East Bay / Bolivar, 3.7 mi NE of East Galveston Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-29_5810--94_4917", "lat": 29.58098, "lng": -94.49174, "name": "Drain mouth, Onion Bayou, East Bay / Bolivar, 2.8 mi NE of East Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-29_6262--94_4132", "lat": 29.62623, "lng": -94.41323, "name": "Drain mouth, Elm Bayou, East Bay / Bolivar, 29.626, -94.413", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-28_6477--96_0121", "lat": 28.6477, "lng": -96.01205, "name": "Drain mouth, West Branch Colorado River, Matagorda Bay east, 3.3 mi WSW of Colorado", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-29_6743--94_9305", "lat": 29.67426, "lng": -94.9305, "name": "Drain mouth, Cedar Bayou, Upper Galveston Bay, 0.4 mi SW of Galveston Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-29_2960--94_9543", "lat": 29.29602, "lng": -94.95352, "name": "Drain mouth, Basford Bayou, West Bay, 2.5 mi S of Highland Bayou", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-28_9834--95_2665", "lat": 28.98337, "lng": -95.26654, "name": "Drain mouth, Essex Bayou, Christmas / Bastrop / Chocolate, 0.3 mi NNE of Intracoastal Canal", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-29_3619--95_0419", "lat": 29.36086, "lng": -95.04238, "name": "Drain mouth, Highland Bayou, Lower Galveston Bay, 2.1 mi NNW of Meacoms Canal", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-29_7929--94_7642", "lat": 29.79253, "lng": -94.76323, "name": "Drain mouth, Pocket Bayou, Trinity Bay, 4.8 mi WNW of Lake Anahuac", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-29_0850--95_2657", "lat": 29.08496, "lng": -95.26567, "name": "Drain mouth, Bastrop Bayou, Christmas / Bastrop / Chocolate, 1.3 mi ESE of Bastrop Bayou", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-29_2880--95_1329", "lat": 29.28769, "lng": -95.13368, "name": "Drain mouth, Cloud Bayou, West Bay, 0.1 mi NW of Hall's Bayou", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-28_7206--96_6109", "lat": 28.72059, "lng": -96.61093, "name": "Drain mouth, Venado Creek, Lavaca Bay, 4.0 mi NW of Guadalupe", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-28_7583--96_1799", "lat": 28.75825, "lng": -96.17989, "name": "Drain mouth, Cashs Creek, Tres Palacios Bay, 2.6 mi SW of Colorado", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-28_5097--96_4893", "lat": 28.50965, "lng": -96.4893, "name": "Drain mouth, Powderhorn Bayou, Matagorda Bay west, 28.510, -96.489", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-28_7736--96_1487", "lat": 28.77361, "lng": -96.14865, "name": "Drain mouth, Johnsons Timber Slough, Tres Palacios Bay, 0.9 mi S of Colorado", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-29_0038--95_2334", "lat": 29.00381, "lng": -95.23342, "name": "Drain mouth, Old Intracoastal Waterway, Christmas / Bastrop / Chocolate, 2.7 mi NE of Intracoastal Canal", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-28_8127--95_6558", "lat": 28.81239, "lng": -95.65595, "name": "Drain mouth, Jackson Ditch, East Matagorda, 3.1 mi NNW of Caney Creek", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-29_7741--94_7950", "lat": 29.77412, "lng": -94.79503, "name": "Drain mouth, unnamed river, Trinity Bay, 2.8 mi NE of Trinity Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-29_4149--94_9450", "lat": 29.41493, "lng": -94.94501, "name": "Drain mouth, unnamed stream, Lower Galveston Bay, 3.4 mi W of Dollar Point/ Galveston Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-28_4564--96_4188", "lat": 28.4564, "lng": -96.41877, "name": "Drain mouth, unnamed river, Matagorda Bay west, 28.456, -96.419", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-28_7203--96_2559", "lat": 28.71928, "lng": -96.25635, "name": "Drain mouth, unnamed stream, Tres Palacios Bay, 1.1 mi E of Turtle Bay", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-28_6409--96_3352", "lat": 28.64153, "lng": -96.33517, "name": "Drain mouth, unnamed river, Tres Palacios Bay, 28.641, -96.335", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-28_6842--96_3918", "lat": 28.68499, "lng": -96.39246, "name": "Drain mouth, unnamed stream, Tres Palacios Bay, 3.8 mi S of Carancahua", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-28_6689--96_4682", "lat": 28.66887, "lng": -96.46819, "name": "Drain mouth, unnamed stream, Lavaca Bay, 5.8 mi E of Guadalupe", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-28_7195--96_6603", "lat": 28.71947, "lng": -96.66025, "name": "Drain mouth, unnamed river, Lavaca Bay, 28.719, -96.660", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-28_6985--96_5759", "lat": 28.6985, "lng": -96.57585, "name": "Drain mouth, unnamed river, Lavaca Bay, 1.4 mi NW of Guadalupe", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-28_5984--96_6122", "lat": 28.59845, "lng": -96.61218, "name": "Drain mouth, unnamed river, Lavaca Bay, 28.598, -96.612", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-28_4836--96_4403", "lat": 28.48362, "lng": -96.44032, "name": "Drain mouth, unnamed river, Matagorda Bay west, 28.484, -96.440", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-29_7356--94_7094", "lat": 29.7356, "lng": -94.7094, "name": "Drain mouth, unnamed river, Trinity Bay, 0.8 mi WNW of Trinity Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-29_7812--94_7759", "lat": 29.78083, "lng": -94.77586, "name": "Drain mouth, unnamed river, Trinity Bay, 4.0 mi NE of Trinity Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-29_6896--94_9202", "lat": 29.68959, "lng": -94.92018, "name": "Drain mouth, unnamed stream, Upper Galveston Bay, 0.8 mi NNE of Galveston Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-29_6013--94_7213", "lat": 29.60126, "lng": -94.72129, "name": "Drain mouth, unnamed river, Trinity Bay, 4.1 mi SSW of Double Bayou", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-29_2338--95_0824", "lat": 29.23377, "lng": -95.08238, "name": "Drain mouth, unnamed river, West Bay, 4.7 mi SE of Hall's Bayou", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-28_9007--95_3909", "lat": 28.90024, "lng": -95.39066, "name": "Drain mouth, unnamed river, Christmas / Bastrop / Chocolate, 0.4 mi W of Brazos River", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-29_1267--95_1798", "lat": 29.12665, "lng": -95.17981, "name": "Drain mouth, unnamed river, Christmas / Bastrop / Chocolate, 4.4 mi NW of Cold Pass", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-29_1133--95_1943", "lat": 29.11329, "lng": -95.19429, "name": "Drain mouth, unnamed river, Christmas / Bastrop / Chocolate, 4.5 mi WNW of Cold Pass", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-29_0812--95_2113", "lat": 29.0822, "lng": -95.21107, "name": "Drain mouth, unnamed river, Christmas / Bastrop / Chocolate, 4.5 mi ESE of Bastrop Bayou", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-drain-29_1879--95_1831", "lat": 29.18828, "lng": -95.18206, "name": "Drain mouth, unnamed canal, Christmas / Bastrop / Chocolate, 2.2 mi SE of Chocolate Bayou and Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-pass-29_0848--95_1191", "lat": 29.08375, "lng": -95.12166, "name": "San Luis Pass, San Luis Pass, 0.6 mi ENE of Cold Pass", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-pass-29_0701--95_1443", "lat": 29.07013, "lng": -95.14432, "name": "Cold Pass, San Luis Pass, 1.0 mi SW of Cold Pass", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-pass-29_1832--95_1071", "lat": 29.18316, "lng": -95.10709, "name": "The Narrows (narrows), West Bay, 4.5 mi NW of West Bay", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-pass-29_3628--94_7577", "lat": 29.3628, "lng": -94.75774, "name": "Bolivar Roads, Lower Galveston Bay, 3.5 mi E of Texas City Dike", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-pass-28_4358--96_3343", "lat": 28.43577, "lng": -96.33428, "name": "Matagorda Ship Channel, Matagorda Bay west, 28.436, -96.334", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-narrows-29_5063--94_5946", "lat": 29.5063, "lng": -94.5946, "name": "Narrows (102 ft wide), East Bay / Bolivar, 1.8 mi NNE of East Galveston Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-narrows-29_1958--95_1591", "lat": 29.19579, "lng": -95.15905, "name": "Narrows (100 ft wide), Christmas / Bastrop / Chocolate, 3.2 mi ESE of Chocolate Bayou and Bay", "check": "Dec 9 PR 93 adds photo check"
+  },
+  {
+   "id": "cand-narrows-28_4199--96_4158", "lat": 28.41985, "lng": -96.41582, "name": "Narrows (102 ft wide), Matagorda Bay west, 28.420, -96.416", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-narrows-28_3944--96_4377", "lat": 28.39448, "lng": -96.43772, "name": "Narrows (131 ft wide), Matagorda Bay west, 28.394, -96.438", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-narrows-28_7597--95_6592", "lat": 28.7597, "lng": -95.65917, "name": "Narrows (104 ft wide), East Matagorda, 1.3 mi WSW of Caney Creek", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-narrows-29_2088--95_1899", "lat": 29.20882, "lng": -95.1899, "name": "Narrows (148 ft wide), Christmas / Bastrop / Chocolate, 1.1 mi E of Chocolate Bayou and Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-narrows-29_4971--94_9103", "lat": 29.49705, "lng": -94.91029, "name": "Narrows (184 ft wide), Lower Galveston Bay, 0.1 mi NNE of West Shoreline Galveston Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-narrows-28_5802--96_0480", "lat": 28.58019, "lng": -96.04798, "name": "Narrows (114 ft wide), Matagorda Bay east, 28.580, -96.048", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-narrows-29_3475--94_8944", "lat": 29.34747, "lng": -94.89439, "name": "Narrows (196 ft wide), Lower Galveston Bay, 2.9 mi NNE of Jones Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-narrows-29_0699--95_1668", "lat": 29.06991, "lng": -95.16679, "name": "Narrows (151 ft wide), San Luis Pass, 2.3 mi WSW of Cold Pass", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-narrows-28_6917--96_5784", "lat": 28.69177, "lng": -96.57835, "name": "Narrows (128 ft wide), Lavaca Bay, 1.2 mi NW of Guadalupe", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-narrows-29_2240--94_9388", "lat": 29.22408, "lng": -94.93881, "name": "Narrows (133 ft wide), West Bay, 1.2 mi NE of Galveston Island State Park - Jenkins Bayou", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-narrows-28_7464--96_4475", "lat": 28.74636, "lng": -96.44744, "name": "Narrows (139 ft wide), Lavaca Bay, 2.8 mi WNW of Carancahua", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-narrows-29_7842--94_7355", "lat": 29.78419, "lng": -94.73545, "name": "Narrows (136 ft wide), Trinity Bay, 3.0 mi WNW of Lake Anahuac", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-narrows-29_3985--94_7741", "lat": 29.39852, "lng": -94.77411, "name": "Narrows (161 ft wide), Lower Galveston Bay, 3.3 mi NE of Texas City Dike", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-narrows-28_6017--96_1998", "lat": 28.60174, "lng": -96.19984, "name": "Narrows (153 ft wide), Tres Palacios Bay, 28.602, -96.200", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-narrows-29_2064--95_1971", "lat": 29.20635, "lng": -95.19705, "name": "Narrows (156 ft wide), Christmas / Bastrop / Chocolate, 0.8 mi ESE of Chocolate Bayou and Bay", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-narrows-28_5506--96_1207", "lat": 28.55064, "lng": -96.12068, "name": "Narrows (278 ft wide), Matagorda Bay east, 28.551, -96.121", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-narrows-29_5490--94_4731", "lat": 29.54899, "lng": -94.4731, "name": "Narrows (244 ft wide), East Bay / Bolivar, 3.3 mi NE of East Galveston Bay", "check": "Dec 9 PR 93 adds photo check"
+  },
+  {
+   "id": "cand-structure-29_5895--94_9905", "lat": 29.58947, "lng": -94.99046, "name": "fishing pier (pier), Upper Galveston Bay, 0.2 mi ESE of Galveston Bay", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-28_6414--96_6084", "lat": 28.64144, "lng": -96.60844, "name": "Lighthouse Beach Fishing Pier (pier), Lavaca Bay, 3.9 mi SW of Guadalupe", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-28_4544--96_4033", "lat": 28.45435, "lng": -96.4033, "name": "POC Pier (pier), Matagorda Bay west, 28.454, -96.403", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-29_3374--94_7776", "lat": 29.33762, "lng": -94.7776, "name": "Seawolf Park Fishing Pier (pier), Lower Galveston Bay, 3.0 mi SE of Texas City Dike", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-28_4175--96_3137", "lat": 28.41734, "lng": -96.31378, "name": "Unnamed breakwater, Matagorda Bay west, 28.417, -96.314", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-29_1647--95_1473", "lat": 29.16473, "lng": -95.14728, "name": "Unnamed breakwater, Christmas / Bastrop / Chocolate, 4.9 mi SE of Chocolate Bayou and Bay", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-28_5944--96_1755", "lat": 28.5944, "lng": -96.17552, "name": "Unnamed breakwater, Matagorda Bay east, 28.594, -96.176", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-29_2020--94_9846", "lat": 29.20238, "lng": -94.98456, "name": "Unnamed breakwater, West Bay, 1.0 mi NNW of West Galveston Bay", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-29_2151--94_9646", "lat": 29.21513, "lng": -94.96455, "name": "Unnamed breakwater, West Bay, 0.7 mi WNW of Galveston Island State Park - Jenkins Bayou", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-29_2502--94_9284", "lat": 29.2506, "lng": -94.92843, "name": "Unnamed breakwater, West Bay, 3.0 mi NNE of Galveston Island State Park - Jenkins Bayou", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-29_3669--94_8573", "lat": 29.36725, "lng": -94.85731, "name": "Unnamed breakwater, Lower Galveston Bay, 1.3 mi WSW of Texas City Dike", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-28_5952--95_9829", "lat": 28.59531, "lng": -95.98278, "name": "Unnamed breakwater, Matagorda Bay east, 5.3 mi SSW of Colorado", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-29_2133--94_9719", "lat": 29.21328, "lng": -94.9719, "name": "Unnamed breakwater, West Bay, 1.1 mi WNW of Galveston Island State Park - Oak Bayou", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-29_2768--94_8725", "lat": 29.2768, "lng": -94.87249, "name": "Unnamed pier, West Bay, 0.8 mi S of West Bay", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-28_6571--96_5719", "lat": 28.65729, "lng": -96.5718, "name": "Unnamed pier, Lavaca Bay, 1.8 mi SSW of Guadalupe", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-28_6981--96_2183", "lat": 28.69813, "lng": -96.21832, "name": "Unnamed breakwater, Tres Palacios Bay, 0.0 mi S of West Matagorda Bay", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-28_4689--96_2925", "lat": 28.46893, "lng": -96.29251, "name": "Unnamed jetty, Matagorda Bay west, 28.469, -96.293", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-29_6535--94_9175", "lat": 29.65352, "lng": -94.91751, "name": "Unnamed pier, Upper Galveston Bay, 1.8 mi SSE of Galveston Bay", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-29_6529--95_0056", "lat": 29.65285, "lng": -95.00557, "name": "Unnamed pier, Upper Galveston Bay, 0.4 mi ENE of Galveston Bay", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-28_6408--96_3234", "lat": 28.64073, "lng": -96.3235, "name": "Unnamed breakwater, Tres Palacios Bay, 28.641, -96.323", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-29_3644--94_8668", "lat": 29.36475, "lng": -94.86676, "name": "Unnamed breakwater, Lower Galveston Bay, 1.6 mi SSE of Texas City Dike 2", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-29_6598--94_8885", "lat": 29.65985, "lng": -94.88854, "name": "Unnamed pier, Upper Galveston Bay, 2.6 mi ESE of Galveston Bay", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-29_1512--95_0474", "lat": 29.15124, "lng": -95.04738, "name": "Unnamed pier, West Bay, 0.4 mi N of West Bay", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-29_4786--94_9180", "lat": 29.47864, "lng": -94.91799, "name": "Unnamed pier, Lower Galveston Bay, 0.7 mi NE of April Fools Point", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-29_4846--94_9134", "lat": 29.48465, "lng": -94.91345, "name": "Unnamed pier, Lower Galveston Bay, 0.8 mi S of West Shoreline Galveston Bay", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-28_7174--96_4398", "lat": 28.71752, "lng": -96.43976, "name": "Unnamed pier, Lavaca Bay, 2.7 mi WSW of Carancahua", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-28_7206--96_4309", "lat": 28.72044, "lng": -96.4317, "name": "Unnamed pier, Lavaca Bay, 2.1 mi SW of Carancahua", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-28_6603--96_4106", "lat": 28.66025, "lng": -96.41064, "name": "Unnamed pier, Tres Palacios Bay, 5.4 mi S of Carancahua", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-29_7111--94_8557", "lat": 29.71139, "lng": -94.8553, "name": "Unnamed pier, Trinity Bay, 2.9 mi SW of Trinity Bay", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-29_5018--94_9343", "lat": 29.50177, "lng": -94.93429, "name": "Unnamed jetty, Lower Galveston Bay, 1.4 mi ESE of West Shoreline Galveston Bay", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-29_5373--95_0109", "lat": 29.53731, "lng": -95.01088, "name": "Unnamed pier, Upper Galveston Bay, 1.0 mi SE of Galveston Bay", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-29_7290--94_8442", "lat": 29.72902, "lng": -94.84408, "name": "Unnamed pier, Trinity Bay, 1.5 mi SW of Trinity Bay", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-28_6372--96_4593", "lat": 28.63716, "lng": -96.45929, "name": "Unnamed pier, Lavaca Bay, 28.637, -96.459", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-28_7331--96_4140", "lat": 28.73307, "lng": -96.41384, "name": "Unnamed pier, Tres Palacios Bay, 0.8 mi WSW of Carancahua", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-28_6445--96_4608", "lat": 28.64453, "lng": -96.46076, "name": "Unnamed pier, Lavaca Bay, 28.645, -96.461", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-29_0343--95_1941", "lat": 29.03434, "lng": -95.19408, "name": "Unnamed pier, Christmas / Bastrop / Chocolate, 4.9 mi SW of Cold Pass", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-28_6196--96_6192", "lat": 28.61963, "lng": -96.61924, "name": "Unnamed pier, Lavaca Bay, 5.5 mi SW of Guadalupe", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-28_6434--96_3563", "lat": 28.64335, "lng": -96.35629, "name": "Unnamed pier, Tres Palacios Bay, 28.643, -96.356", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-29_7600--95_0568", "lat": 29.75996, "lng": -95.05685, "name": "Unnamed pier, Upper Galveston Bay, 0.1 mi WNW of Burnett Bay", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-28_6106--96_6184", "lat": 28.61056, "lng": -96.61839, "name": "Unnamed pier, Lavaca Bay, 5.9 mi SW of Guadalupe", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-28_5614--96_5393", "lat": 28.5614, "lng": -96.53931, "name": "Unnamed pier, Lavaca Bay, 28.561, -96.539", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-28_7384--96_4407", "lat": 28.73857, "lng": -96.44067, "name": "Unnamed pier, Lavaca Bay, 2.4 mi W of Carancahua", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-grass-28_3222--96_5303", "lat": 28.32217, "lng": -96.53033, "name": "Grass edge, Espiritu Santo Bay, 28.322, -96.530", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_2663--96_6300", "lat": 28.26626, "lng": -96.62998, "name": "Grass edge, San Antonio Bay, 28.266, -96.630", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_0198--96_9704", "lat": 28.01983, "lng": -96.97044, "name": "Grass edge, Mesquite Bay / Cedar Bayou, 28.020, -96.970", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_3609--96_4760", "lat": 28.36093, "lng": -96.47596, "name": "Grass edge, Espiritu Santo Bay, 28.361, -96.476", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_3233--96_4809", "lat": 28.32391, "lng": -96.48243, "name": "Grass edge, Espiritu Santo Bay, 28.323, -96.481", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_3587--96_5739", "lat": 28.35873, "lng": -96.57392, "name": "Grass edge, Espiritu Santo Bay, 28.359, -96.574", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_3749--96_5282", "lat": 28.37494, "lng": -96.52821, "name": "Grass edge, Espiritu Santo Bay, 28.375, -96.528", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_3733--96_4677", "lat": 28.37332, "lng": -96.46766, "name": "Grass edge, Espiritu Santo Bay, 28.373, -96.468", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_3466--96_5907", "lat": 28.34664, "lng": -96.59062, "name": "Grass edge, Espiritu Santo Bay, 28.347, -96.591", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_3706--96_5433", "lat": 28.37062, "lng": -96.54332, "name": "Grass edge, Espiritu Santo Bay, 28.371, -96.543", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_0603--96_9399", "lat": 28.06031, "lng": -96.93987, "name": "Grass edge, Mesquite Bay / Cedar Bayou, 28.060, -96.940", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-28_3329--96_5237", "lat": 28.33293, "lng": -96.52367, "name": "Reef edge, Espiritu Santo Bay, 28.333, -96.524", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-28_3847--96_4784", "lat": 28.38467, "lng": -96.47839, "name": "Reef edge, Espiritu Santo Bay, 28.385, -96.478", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_2454--96_6323", "lat": 28.25742, "lng": -96.6125, "name": "Grass edge, San Antonio Bay, 28.245, -96.632", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_3233--96_6805", "lat": 28.32331, "lng": -96.6805, "name": "Grass edge, San Antonio Bay, 28.323, -96.681", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_3880--96_4523", "lat": 28.388, "lng": -96.4523, "name": "Grass edge, Espiritu Santo Bay, 28.388, -96.452", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_1959--96_8392", "lat": 28.19594, "lng": -96.83909, "name": "Grass edge, Mesquite Bay / Cedar Bayou, 28.196, -96.839", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_1232--96_8567", "lat": 28.12324, "lng": -96.85672, "name": "Grass edge, Mesquite Bay / Cedar Bayou, 28.123, -96.857", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_1221--96_9647", "lat": 28.12207, "lng": -96.96469, "name": "Grass edge, Mesquite Bay / Cedar Bayou, 28.122, -96.965", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_3178--96_6529", "lat": 28.3178, "lng": -96.65292, "name": "Grass edge, San Antonio Bay, 28.318, -96.653", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-reef-28_3290--96_5653", "lat": 28.32905, "lng": -96.56533, "name": "Reef edge, Espiritu Santo Bay, 28.329, -96.565", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_1503--96_9463", "lat": 28.15016, "lng": -96.94624, "name": "Grass edge, Mesquite Bay / Cedar Bayou, 28.150, -96.946", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_1846--96_9371", "lat": 28.18463, "lng": -96.93711, "name": "Grass edge, Mesquite Bay / Cedar Bayou, 28.185, -96.937", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_2064--96_6921", "lat": 28.20665, "lng": -96.69214, "name": "Grass edge, San Antonio Bay, 28.206, -96.692", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_3438--96_6594", "lat": 28.34349, "lng": -96.65882, "name": "Grass edge, San Antonio Bay, 28.344, -96.659", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_1188--96_8253", "lat": 28.11883, "lng": -96.82527, "name": "Grass edge, Mesquite Bay / Cedar Bayou, 28.119, -96.825", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_2356--96_7922", "lat": 28.23556, "lng": -96.79216, "name": "Grass edge, San Antonio Bay, 28.236, -96.792", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_2283--96_6673", "lat": 28.22833, "lng": -96.66733, "name": "Grass edge, San Antonio Bay, 28.228, -96.667", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_2403--96_6582", "lat": 28.24028, "lng": -96.65819, "name": "Grass edge, San Antonio Bay, 28.240, -96.658", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_2784--96_7992", "lat": 28.27844, "lng": -96.79916, "name": "Grass edge, San Antonio Bay, 28.278, -96.799", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_2604--96_7887", "lat": 28.26036, "lng": -96.78866, "name": "Grass edge, San Antonio Bay, 28.260, -96.789", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_2192--96_6919", "lat": 28.21922, "lng": -96.69193, "name": "Grass edge, San Antonio Bay, 28.219, -96.692", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_4070--96_7363", "lat": 28.40698, "lng": -96.73633, "name": "Grass edge, Upper San Antonio / Guadalupe Bay, 28.407, -96.736", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_3959--96_7106", "lat": 28.39587, "lng": -96.71059, "name": "Grass edge, Upper San Antonio / Guadalupe Bay, 28.396, -96.711", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_3647--96_7961", "lat": 28.36483, "lng": -96.79607, "name": "Grass edge, Upper San Antonio / Guadalupe Bay, 28.365, -96.796", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-grass-28_3835--96_7016", "lat": 28.38351, "lng": -96.70158, "name": "Grass edge, Upper San Antonio / Guadalupe Bay, 28.384, -96.702", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-channel-28_3538--96_6000", "lat": 28.35383, "lng": -96.60003, "name": "Channel edge, Gulf Intracoastal Waterway - Port O'Connor to San Antonio Bay ROQ, Espiritu Santo Bay, 28.354, -96.600", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-28_1249--96_9191", "lat": 28.12495, "lng": -96.91907, "name": "Channel edge, Gulf Intracoastal Waterway - Across Aransas Bay LOQ, Mesquite Bay / Cedar Bayou, 28.125, -96.919", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-28_2026--96_8250", "lat": 28.2026, "lng": -96.82495, "name": "Channel edge, Gulf Intracoastal Waterway - San Antonio Bay to Aransas Bay (Light 1) LOQ, Mesquite Bay / Cedar Bayou, 28.203, -96.825", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-28_1479--96_9001", "lat": 28.14787, "lng": -96.90007, "name": "Channel edge, Gulf Intracoastal Waterway - San Antonio Bay to Aransas Bay (Light 1) ROQ, Mesquite Bay / Cedar Bayou, 28.148, -96.900", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-28_3153--96_6717", "lat": 28.31532, "lng": -96.67166, "name": "Channel edge, Victoria - Easterly Connecting Wye Channel, San Antonio Bay, 28.315, -96.672", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-28_3895--96_5250", "lat": 28.38945, "lng": -96.52496, "name": "Channel edge, Gulf Intracoastal Waterway - Port O'Connor to San Antonio Bay LOQ, Espiritu Santo Bay, 28.389, -96.525", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-28_3079--96_6827", "lat": 28.30786, "lng": -96.68272, "name": "Channel edge, Victoria - Westerly Connecting Wye Channel, San Antonio Bay, 28.308, -96.683", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-28_0601--96_9749", "lat": 28.06011, "lng": -96.97493, "name": "Channel edge, Gulf Intracoastal Waterway - Across Aransas Bay MH, Mesquite Bay / Cedar Bayou, 28.060, -96.975", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-28_2600--96_7501", "lat": 28.26005, "lng": -96.75006, "name": "Channel edge, Gulf Intracoastal Waterway - Across San Antonio Bay MH, San Antonio Bay, 28.260, -96.750", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-28_2749--96_7284", "lat": 28.27494, "lng": -96.72837, "name": "Channel edge, Gulf Intracoastal Waterway - Across San Antonio Bay LOQ, San Antonio Bay, 28.275, -96.728", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-28_4791--96_8099", "lat": 28.47879, "lng": -96.80903, "name": "Drain mouth, Hog Bayou, Upper San Antonio / Guadalupe Bay, 2.4 mi ESE of Hog Bayou Ramp", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-28_4720--96_8226", "lat": 28.47169, "lng": -96.82273, "name": "Drain mouth, Mamie Bayou, Upper San Antonio / Guadalupe Bay, 2.1 mi SE of Hog Bayou Ramp", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-28_3046--96_5464", "lat": 28.30478, "lng": -96.54733, "name": "Drain mouth, Rahal Bayou, Espiritu Santo Bay, 28.305, -96.546", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-28_1116--96_8303", "lat": 28.11161, "lng": -96.83027, "name": "Drain mouth, Cedar Bayou, Mesquite Bay / Cedar Bayou, 28.112, -96.830", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-28_4110--96_7457", "lat": 28.41103, "lng": -96.74573, "name": "Drain mouth, Victoria Barge Canal, Upper San Antonio / Guadalupe Bay, 28.411, -96.746", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-28_3774--96_4052", "lat": 28.37724, "lng": -96.40479, "name": "Drain mouth, unnamed tidal channel, Matagorda Bay west, 28.377, -96.405", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-28_3663--96_4221", "lat": 28.36646, "lng": -96.42216, "name": "Drain mouth, unnamed tidal channel, Espiritu Santo Bay, 28.366, -96.422", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-28_2946--96_5978", "lat": 28.29458, "lng": -96.5978, "name": "Drain mouth, unnamed tidal channel, Espiritu Santo Bay, 28.295, -96.598", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-28_3309--96_6715", "lat": 28.33093, "lng": -96.67148, "name": "Drain mouth, unnamed river, San Antonio Bay, 28.331, -96.671", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-28_5456--96_8588", "lat": 28.54559, "lng": -96.85882, "name": "Drain mouth, unnamed river, Upper San Antonio / Guadalupe Bay, 3.5 mi NNW of Hog Bayou Ramp", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-pass-28_3788--96_3987", "lat": 28.37858, "lng": -96.39929, "name": "Pass Cavallo, Matagorda Bay west, 28.379, -96.399", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-pass-28_0612--96_8534", "lat": 28.06554, "lng": -96.85201, "name": "Cedar Bayou (narrows), Mesquite Bay / Cedar Bayou, 28.066, -96.852", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-narrows-28_4739--96_7831", "lat": 28.47394, "lng": -96.78303, "name": "Narrows (105 ft wide), Upper San Antonio / Guadalupe Bay, 4.0 mi ESE of Hog Bayou Ramp", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-narrows-28_3277--96_6118", "lat": 28.32763, "lng": -96.61178, "name": "Narrows (123 ft wide), Espiritu Santo Bay, 28.328, -96.612", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-narrows-28_3242--96_5148", "lat": 28.3243, "lng": -96.51474, "name": "Narrows (125 ft wide), Espiritu Santo Bay, 28.324, -96.515", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-narrows-28_2778--96_6046", "lat": 28.27772, "lng": -96.60466, "name": "Narrows (113 ft wide), Espiritu Santo Bay, 28.278, -96.605", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-narrows-28_1209--96_9134", "lat": 28.12085, "lng": -96.91335, "name": "Narrows (110 ft wide), Mesquite Bay / Cedar Bayou, 28.121, -96.913", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-narrows-28_3347--96_4599", "lat": 28.3347, "lng": -96.45988, "name": "Narrows (115 ft wide), Espiritu Santo Bay, 28.335, -96.460", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-narrows-28_4079--96_4809", "lat": 28.40794, "lng": -96.4809, "name": "Narrows (114 ft wide), Espiritu Santo Bay, 28.408, -96.481", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-narrows-28_1119--96_8780", "lat": 28.11189, "lng": -96.87806, "name": "Narrows (116 ft wide), Mesquite Bay / Cedar Bayou, 28.112, -96.878", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-narrows-28_4777--96_5543", "lat": 28.47772, "lng": -96.55434, "name": "Narrows (129 ft wide), Espiritu Santo Bay, 28.478, -96.554", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-structure-28_2909--96_8093", "lat": 28.29092, "lng": -96.80934, "name": "Fishing Pier (pier), San Antonio Bay, 28.291, -96.809", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-28_2155--96_8029", "lat": 28.21545, "lng": -96.80285, "name": "Unnamed breakwater, Mesquite Bay / Cedar Bayou, 28.215, -96.803", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-28_2084--96_8114", "lat": 28.20842, "lng": -96.81138, "name": "Unnamed breakwater, Mesquite Bay / Cedar Bayou, 28.208, -96.811", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-28_3404--96_7020", "lat": 28.34037, "lng": -96.70199, "name": "Unnamed breakwater, San Antonio Bay, 28.340, -96.702", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-28_3329--96_6411", "lat": 28.33288, "lng": -96.64109, "name": "Unnamed breakwater, San Antonio Bay, 28.333, -96.641", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-28_1280--96_8101", "lat": 28.12799, "lng": -96.81029, "name": "Unnamed breakwater, Mesquite Bay / Cedar Bayou, 28.128, -96.810", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-28_2907--96_6033", "lat": 28.29066, "lng": -96.60327, "name": "Unnamed pier, Espiritu Santo Bay, 28.291, -96.603", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-28_2909--96_6121", "lat": 28.29091, "lng": -96.61212, "name": "Unnamed pier, Espiritu Santo Bay, 28.291, -96.612", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-reef-29_7760--93_9184", "lat": 29.77602, "lng": -93.91844, "name": "Reef edge, Sabine Lake south, 1.5 mi WNW of Sabine Lake", "check": "Dec 9 reef/grass sweep (reef: rules out land only)"
+  },
+  {
+   "id": "cand-channel-29_6907--93_8393", "lat": 29.69069, "lng": -93.83931, "name": "Channel edge, Jetty Channel LOQ, Sabine Pass / Keith Lake, 3.7 mi SE of Sabine Pass", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-30_0456--93_8250", "lat": 30.04563, "lng": -93.82503, "name": "Channel edge, Cow Bayou Channel LOQ, Sabine Lake north, 0.3 mi WSW of Cow Bayou", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-30_0028--93_9530", "lat": 30.00285, "lng": -93.95303, "name": "Channel edge, Mouth to Smith Bluff Cut-Off ROQ, Sabine Lake north, 0.4 mi N of Neches River", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-30_0142--93_9666", "lat": 30.0142, "lng": -93.96663, "name": "Channel edge, Mouth to Smith Bluff Cut-Off ROQ, Sabine Lake north, 1.5 mi NW of Neches River", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-29_7374--93_8677", "lat": 29.73739, "lng": -93.86772, "name": "Channel edge, Sabine Pass Anchorage Basin ROQ, Sabine Pass / Keith Lake, 0.5 mi ENE of Sabine Pass", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-29_8499--93_9487", "lat": 29.84992, "lng": -93.9487, "name": "Channel edge, Junction with Port Arthur Canal to Neches River LOQ, Sabine Lake south, 1.3 mi WSW of Sabine Lake", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-29_8726--93_9301", "lat": 29.87264, "lng": -93.93012, "name": "Channel edge, Junction with Port Arthur Canal to Neches River LIQ, Sabine Lake south, 0.6 mi NW of Sabine Lake", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-29_8182--93_9581", "lat": 29.81821, "lng": -93.95806, "name": "Channel edge, Junction Port Arthur Canal and Sabine Neches Canal ROQ, Sabine Lake south, 0.6 mi SE of Intracoastal Waterway", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-30_0633--93_7196", "lat": 30.06329, "lng": -93.71957, "name": "Channel edge, Orange Municipal Slip LOQ, Sabine Lake north, 1.7 mi E of Adams Bayou", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-29_7760--93_9409", "lat": 29.776, "lng": -93.94091, "name": "Channel edge, Port Arthur Canal LOQ, Sabine Lake south, 2.7 mi WNW of Sabine Lake", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-29_7649--94_0499", "lat": 29.76487, "lng": -94.04994, "name": "Channel edge, Gulf Intracoastal Waterway - Port Arthur to High Island LOQ, Sabine Lake south, 29.765, -94.050", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-29_9023--93_8999", "lat": 29.90235, "lng": -93.89991, "name": "Channel edge, Junction with Port Arthur Canal to Neches River LIQ, Sabine Lake north, 2.8 mi NNE of Sabine Lake", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-29_7264--93_8627", "lat": 29.72638, "lng": -93.86268, "name": "Channel edge, Sabine Pass Anchorage Basin LOQ, Sabine Pass / Keith Lake, 0.9 mi SE of Sabine Pass", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-30_0470--93_7289", "lat": 30.04701, "lng": -93.72892, "name": "Channel edge, Adams Bayou Channel MH, Sabine Lake north, 1.7 mi SE of Adams Bayou", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-29_7069--93_8517", "lat": 29.70693, "lng": -93.85168, "name": "Channel edge, Sabine Pass, Pass Channel LOQ, Sabine Pass / Keith Lake, 2.3 mi SE of Sabine Pass", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-29_8371--93_9528", "lat": 29.83708, "lng": -93.95283, "name": "Channel edge, Junction Port Arthur Canal and Sabine Neches Canal ROQ, Sabine Lake south, 1.1 mi NE of Intracoastal Waterway", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-channel-30_0402--94_0380", "lat": 30.04016, "lng": -94.03797, "name": "Channel edge, Sabine Lake north, 6.0 mi WNW of Neches River", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-30_0534--93_7210", "lat": 30.05338, "lng": -93.72097, "name": "Drain mouth, Sabine River, Sabine Lake north, 1.8 mi ESE of Adams Bayou", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-29_9908--93_7863", "lat": 29.9908, "lng": -93.78629, "name": "Drain mouth, Sabine River, Sabine Lake north, 3.2 mi E of Sabine Lake", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-30_0767--93_7229", "lat": 30.0767, "lng": -93.72288, "name": "Drain mouth, Sabine River, Sabine Lake north, 1.3 mi S of City of Orange Boat Ramp", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-29_9931--93_7659", "lat": 29.99315, "lng": -93.76593, "name": "Drain mouth, Black Bayou, Sabine Lake north, 3.6 mi SSE of Cow Bayou", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-29_8343--94_0159", "lat": 29.83437, "lng": -94.01585, "name": "Drain mouth, Big Hill Bayou, Sabine Lake south, 3.2 mi WNW of Intracoastal Waterway", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-29_8156--93_9894", "lat": 29.81563, "lng": -93.98938, "name": "Drain mouth, Gulf Intracoastal Waterway, Sabine Lake south, 1.6 mi WSW of Intracoastal Waterway", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-29_9962--93_9256", "lat": 29.99621, "lng": -93.92563, "name": "Drain mouth, unnamed river, Sabine Lake north, 1.6 mi E of Neches River", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-30_0307--93_7684", "lat": 30.0307, "lng": -93.76844, "name": "Drain mouth, unnamed river, Sabine Lake north, 1.7 mi ESE of Cow Bayou", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-drain-29_8460--93_9257", "lat": 29.84602, "lng": -93.92574, "name": "Drain mouth, unnamed stream, Sabine Lake south, 1.0 mi SSE of Sabine Lake", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-pass-29_7269--93_8622", "lat": 29.72695, "lng": -93.86218, "name": "Sabine Pass, Sabine Pass / Keith Lake, 0.9 mi ESE of Sabine Pass", "check": "Dec 8 coast sweep (drains, edges, passes)"
+  },
+  {
+   "id": "cand-narrows-30_0130--93_9523", "lat": 30.01307, "lng": -93.95227, "name": "Narrows (112 ft wide), Sabine Lake north, 1.1 mi N of Neches River", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-narrows-30_0179--93_9581", "lat": 30.01789, "lng": -93.95806, "name": "Narrows (134 ft wide), Sabine Lake north, 1.5 mi NNW of Neches River", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-narrows-29_8956--94_0605", "lat": 29.89632, "lng": -94.06048, "name": "Narrows (139 ft wide), Sabine Lake south, 1.1 mi NW of Taylors Bayou", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-narrows-29_7424--94_0308", "lat": 29.74238, "lng": -94.03084, "name": "Narrows (160 ft wide), Sabine Pass / Keith Lake, 4.9 mi NNE of Gulf of Mexico", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-narrows-29_8675--94_1712", "lat": 29.86751, "lng": -94.17117, "name": "Narrows (166 ft wide), Sabine Lake south, 29.868, -94.171", "check": "Dec 8 drains/edges/narrows photo check"
+  },
+  {
+   "id": "cand-structure-29_9068--93_8717", "lat": 29.90705, "lng": -93.87136, "name": "Unnamed breakwater, Sabine Lake north, 4.1 mi NE of Sabine Lake", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-29_8881--93_9115", "lat": 29.88843, "lng": -93.91152, "name": "Unnamed breakwater, Sabine Lake south, 1.6 mi NNE of Sabine Lake", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-29_7965--93_9489", "lat": 29.79617, "lng": -93.94889, "name": "Unnamed breakwater, Sabine Lake south, 2.1 mi SSE of Intracoastal Waterway", "check": "Dec 9 pier/jetty/breakwater sweep"
+  },
+  {
+   "id": "cand-structure-29_8113--93_9550", "lat": 29.81112, "lng": -93.95525, "name": "Unnamed breakwater, Sabine Lake south, 1.1 mi SSE of Intracoastal Waterway", "check": "Dec 9 pier/jetty/breakwater sweep"
+  }
+ ]
+}
