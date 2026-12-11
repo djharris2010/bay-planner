@@ -91,6 +91,8 @@ jobs:
         run: node collector/merge-regions.mjs --strict-twins
       - name: Spot check (passes and narrows must carry a flow direction, or the PR check fails)
         run: node collector/check-spots.mjs
+      - name: Good-pin gate (every photo-checked good pin must still be on the list, unless released or hand-dropped)
+        run: node collector/good-pins.mjs
       - name: Spots vs the main snapshot (added, removed, moved)
         if: always()
         run: node collector/diff-spots.mjs snapshots/candidates.json site/data/candidates.json | tee -a "$GITHUB_STEP_SUMMARY" || true
