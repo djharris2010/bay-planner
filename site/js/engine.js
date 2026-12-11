@@ -460,13 +460,6 @@
   // R8 low water: 15+ mph north wind a day or more after the front. Stands in for "2+ days of north wind" until wind
   // history is passed in. Guide rule (Gray, mid-coast columns), confirmed for this region only.
   function northBlowout(c) { return c.phase === 'post' && c.hoursSinceFront != null && c.hoursSinceFront >= 24 && c.windMph >= 15 && (c.windFromDeg >= 290 || c.windFromDeg <= 70); }
-  const FORAGE_BASE = { drain_mouth: 0.9, shell_edge: 0.8, cut: 0.75, point: 0.7, flat_edge: 0.65, lee_pocket: 0.6, structure: 0.7 };
-  const FRONT_FIT = {
-    pre:     { shell_edge: 0.9, point: 0.85, flat_edge: 0.85, drain_mouth: 0.8, cut: 0.7, lee_pocket: 0.4 },
-    post:    { lee_pocket: 1.0, cut: 0.8, shell_edge: 0.7, drain_mouth: 0.6, point: 0.5, flat_edge: 0.3 },
-    warming: { flat_edge: 0.9, shell_edge: 0.85, point: 0.8, drain_mouth: 0.7, cut: 0.7, lee_pocket: 0.5 },
-    stable:  { flat_edge: 0.8, shell_edge: 0.8, point: 0.75, drain_mouth: 0.75, cut: 0.65, lee_pocket: 0.5 }
-  };
   const BOTTOM_HEAT = { mud: 1, sand: 0.6, mixed: 0.6, shell: 0.45, grass: 0.45 };
   const WINDOW_HEAT = { dawn: 0.2, midday: 0.8, afternoon: 1, evening: 0.6, night: 0.2 }; // night: no sun, water as cool as at dawn
   const TYPE_LABEL = {

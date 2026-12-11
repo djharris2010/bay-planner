@@ -1020,7 +1020,6 @@
       waterLevelOffsetFt: day === 0 && a.waterLevel ? a.waterLevel.offsetFt : null, score: r ? Math.round(r.score) : null, source: 'forecast run ' + (DATA.generatedAt || '')
     };
   }
-  function conditionsAt(s, when, species) { var mo = catchMoment(s, when, species); return mo ? snapOf(mo) : null; }
   // Measured conditions (collector/measured.mjs fills them in from NOAA gauges on the hourly run).
   function measuredText(m) {
     if (!m) return '';

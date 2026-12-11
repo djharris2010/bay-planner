@@ -21,6 +21,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Lint (unused code, undefined names; errors only, no style rules)
+        run: |
+          npm install --no-save --no-package-lock --no-audit --no-fund eslint@9.39.5 globals@17.15.0
+          npx eslint .
       - name: Restore the weekly shoreline and last good OpenStreetMap answers (from the deploy run's cache)
         id: restore
         uses: actions/cache/restore@v4
@@ -197,24 +201,7 @@ jobs:
           node test/sync-browser.mjs site | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Summarize
         if: always()
-        run: |
-          node -e "
-          const d = require('./site/data/latest.json');
-          const lines = ['### Collector run', '', 'Pulled ' + d.generatedAt + ' (start ' + d.startDate + ')', '', '| Area | Forecast | Tide station | Tide events | Water temp | Water level vs table | Pressure h | Barometer | Problems |', '|---|---|---|---|---|---|---|---|---|'];
-          for (const a of Object.values(d.areas)) {
-            const t = a.sources.tides, w = a.sources.waterTemp, f = a.sources.forecast;
-            lines.push('| ' + [a.name, f ? f.office + ', ' + f.coveredHours + ' h' : 'MISSING', t ? t.stationName + ' (' + t.station + ', ' + t.miles + ' mi)' : 'MISSING', (a.tides||[]).length, w ? w.f + ' F, ' + w.stationName + ' (' + w.miles + ' mi)' : 'MISSING', a.waterLevel ? (a.waterLevel.offsetFt >= 0 ? '+' : '') + a.waterLevel.offsetFt + ' ft, ' + a.waterLevel.stationName : 'MISSING', a.hourly ? a.hourly.filter(h => h.pressure != null).length : 0, a.barometer ? a.barometer.hPa + ' hPa, ' + a.barometer.stationName : '-', (a.problems||[]).join('; ') || '-'].join(' | ') + ' |');
-          }
-          for (const [o, f] of Object.entries(d.afd || {})) { lines.push('', '#### NWS ' + o + ' discussion ' + f.issued + ' (front lines)', ''); f.lines.forEach(l => lines.push('- ' + l)); if (!f.lines.length) lines.push('- none'); }
-          try { const c = require('./site/data/candidates.json'); lines.push('', 'Candidates: ' + c.candidates.length + ' (' + c.candidates.filter(x => x.depthKnown).length + ' with chart depth). Sources: ' + Object.values(c.sources).map(s => s.label + ' ' + s.features).join('; ') + '. Problems: ' + (c.problems.join('; ') || 'none') + '. Depth check: ' + JSON.stringify(c.demCheck)); const z = {}; c.candidates.forEach(x => { z[x.name.split(' ').slice(-3)[0]] = 1; }); ['shell_edge','flat_edge','channel','drain','pass'].flatMap(k => c.candidates.filter(x => x.type === k || x.id.includes('-' + k + '-')).slice(0, 5)).forEach(x => lines.push('- ' + x.name + ' | ' + x.type + ' | ' + x.depthShallowFt + '-' + x.depthDeepFt + ' ft | ' + x.basis)); } catch (e) { lines.push('', 'Candidates: MISSING ' + e.message); }
-          try { const sh = require('./site/data/shoreline.json'); lines.push('', 'Shoreline: ' + sh.lines.length + ' lines, ' + sh.lines.reduce((t, l) => t + l.length, 0) + ' points, ' + (require('fs').statSync('./site/data/shoreline.json').size / 1e6).toFixed(1) + ' MB, fetched ' + sh.fetched); } catch (e) { lines.push('', 'Shoreline: MISSING'); }
-          for (const a of Object.values(d.areas)) {
-            lines.push('', '#### Stations near ' + a.name, '', '| ID | Name | mi | Tide pred | WL gauge | Temp listed |', '|---|---|---|---|---|---|');
-            for (const s of a.nearbyStations.slice(0, 12)) lines.push('| ' + [s.id, s.name, s.miles, s.tidePredictions ? (s.subordinate ? 'sub' : 'yes') : '', s.waterLevel ? 'yes' : '', s.waterTempListed ? 'yes' : ''].join(' | ') + ' |');
-          }
-          require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
-          console.log(lines.join('\n'));
-          "
+        run: node collector/ci-summary.mjs
       - name: Esri imagery key check (loads from the site; refused from elsewhere if referrer-locked)
         if: always()
         run: |
