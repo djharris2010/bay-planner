@@ -1,11 +1,11 @@
 # Suggested spots snapshot
 
-Generated 2026-12-17T11:00:36.991Z. 397 spots, 369 with known depth.
+Generated 2026-12-23T16:03:07.295Z. 396 spots, 379 with known depth.
 
 | Zone | reef | grass | channel | drain | pass | structure | narrows | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| ? | 67 | 78 | 87 | 70 | 8 | 54 | 33 | 397 |
-| **All** | **67** | **78** | **87** | **70** | **8** | **54** | **33** | **397** |
+| ? | 67 | 78 | 87 | 69 | 8 | 54 | 33 | 396 |
+| **All** | **67** | **78** | **87** | **69** | **8** | **54** | **33** | **396** |
 
 ## Problems
 
@@ -55,4 +55,5 @@ Generated 2026-12-17T11:00:36.991Z. 397 spots, 369 with known depth.
 - upper: Dropped Channel edge, Gulf Intracoastal Waterway - Colorado River Crossing ROQ, Matagorda Bay east, 1.3 mi WNW of Colorado: topobathy has it 2+ ft above MLLW (land) and no water within 528 ft
 - upper: Dropped Channel edge, Gulf Intracoastal Waterway - San Bernard River to Colorado River LOQ, East Matagorda, 4.9 mi ENE of Caney Creek: in the Gulf surf after the pin moved
 - mid: Dropped grass Grass edge, Mesquite Bay / Cedar Bayou, 28.091, -96.889: no water 35 ft off the bank within 600 ft
+- mid: Dropped Drain mouth, Elm Bayou, Upper San Antonio / Guadalupe Bay, 3.1 mi WNW of Hog Bayou Ramp: topobathy has it 2+ ft above MLLW (land) and no water within 528 ft
 - sabine: Dropped Drain mouth, Gallier Canal, Sabine Lake north, 4.1 mi N of Taylors Bayou: topobathy has it 2+ ft above MLLW (land) and no water within 528 ft
