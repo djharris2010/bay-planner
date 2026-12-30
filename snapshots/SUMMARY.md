@@ -1,11 +1,11 @@
 # Suggested spots snapshot
 
-Generated 2026-12-23T16:03:07.295Z. 396 spots, 379 with known depth.
+Generated 2026-12-23T21:51:30.820Z. 399 spots, 382 with known depth.
 
 | Zone | reef | grass | channel | drain | pass | structure | narrows | Total |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| ? | 67 | 78 | 87 | 69 | 8 | 54 | 33 | 396 |
-| **All** | **67** | **78** | **87** | **69** | **8** | **54** | **33** | **396** |
+| ? | 67 | 78 | 87 | 71 | 8 | 55 | 33 | 399 |
+| **All** | **67** | **78** | **87** | **71** | **8** | **55** | **33** | **399** |
 
 ## Problems
 
@@ -57,3 +57,4 @@ Generated 2026-12-23T16:03:07.295Z. 396 spots, 379 with known depth.
 - mid: Dropped grass Grass edge, Mesquite Bay / Cedar Bayou, 28.091, -96.889: no water 35 ft off the bank within 600 ft
 - mid: Dropped Drain mouth, Elm Bayou, Upper San Antonio / Guadalupe Bay, 3.1 mi WNW of Hog Bayou Ramp: topobathy has it 2+ ft above MLLW (land) and no water within 528 ft
 - sabine: Dropped Drain mouth, Gallier Canal, Sabine Lake north, 4.1 mi N of Taylors Bayou: topobathy has it 2+ ft above MLLW (land) and no water within 528 ft
+- Held out 1 new pin(s) near a hand-dropped point: cand-drain-29_6154--95_0104 (536 ft from cand-drain-29_6132--95_0091)
